@@ -781,22 +781,179 @@
     };
   })());
 
-  /* ================================================================ 12. 4줄 리듬 게임 */
+  /* ================================================================ 12. 4줄 리듬 게임 (펌프처럼: 곡 4개 · 난이도 4단계 · 롱노트, 원장님 2026-12-01) */
+  // 곡은 모두 이 파일에서 직접 만든 연주(코드 진행 · 베이스 · 멜로디 · 드럼)예요. 남의 노래는 안 씀.
+  var TRACKS = [
+    { id: "sunny", name: "Sunny Step", genre: "팝", bpm: 112, seed: 11, key: 60, bars: 32,
+      prog: [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12]], lead: "triangle", color: "#F2C14E" },
+    { id: "funk", name: "Midnight Funk", genre: "펑크", bpm: 118, seed: 23, key: 57, bars: 32,
+      prog: [[0, 3, 7, 10], [5, 9, 12, 15], [3, 7, 10, 14], [7, 11, 14, 17]], lead: "square", color: "#9CC5A1" },
+    { id: "neon", name: "Neon Rush", genre: "EDM", bpm: 128, seed: 37, key: 53, bars: 36,
+      prog: [[0, 3, 7], [8, 12, 15], [3, 7, 10], [10, 14, 17]], lead: "sawtooth", color: "#7FB7E6" },
+    { id: "boss", name: "Final Stage", genre: "보스", bpm: 150, seed: 53, key: 62, bars: 40,
+      prog: [[0, 3, 7], [10, 14, 17], [8, 12, 15], [7, 11, 14]], lead: "square", color: "#E7867A" }
+  ];
+  var LEVELS = [
+    { id: "easy", name: "쉬움", lv: 3, travel: 1.8, step: 4, double: 0, hold: false, trill: false },
+    { id: "normal", name: "보통", lv: 6, travel: 1.45, step: 2, double: 0.12, hold: false, trill: false },
+    { id: "hard", name: "어려움", lv: 10, travel: 1.15, step: 1, double: 0.25, hold: true, trill: false },
+    { id: "crazy", name: "지옥", lv: 14, travel: 0.95, step: 1, double: 0.4, hold: true, trill: true }
+  ];
+  /** 곡 하나의 악보: 16분음표 칸마다 드럼 · 베이스 · 코드 · 멜로디. 같은 씨앗이면 늘 같은 곡. */
+  function compose(tr) {
+    var seed = tr.seed;
+    function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+    var bars = tr.bars, steps = bars * 16, ev = [], mel = [];
+    // 구간: 인트로 4 · 벌스 · 후렴 · 쉬는 2마디 · 후렴 · 끝 2마디
+    function part(b) {
+      if (b < 4) return "intro";
+      if (b >= bars - 2) return "outro";
+      var mid = Math.floor((bars - 6) / 2) + 4;
+      if (b < mid - 4) return "verse";
+      if (b < mid) return "chorus";
+      if (b < mid + 2) return "break";
+      return "chorus2";
+    }
+    // 2마디 리듬 모티프(16칸 × 2) — 구간마다 하나씩 만들어 되풀이 (+ 살짝 바꾸기)
+    function motif(dense) {
+      var m = [];
+      for (var i = 0; i < 32; i++) {
+        var strong = i % 4 === 0 ? 0.85 : i % 2 === 0 ? 0.45 : 0.15;
+        m.push(rnd() < strong * dense ? (rnd() < 0.25 && i % 2 === 0 ? 2 : 1) : 0);
+      }
+      m[0] = 1;
+      return m;
+    }
+    var motifs = { verse: motif(0.75), chorus: motif(1.15), chorus2: motif(1.3) };
+    var scale = [0, 2, 3, 5, 7, 8, 10, 12, 14, 15, 17, 19]; // 자연단음계 기준 (밝은 곡은 아래서 바꿈)
+    if (tr.id === "sunny") scale = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19];
+    var prevNote = 7;
+    for (var b = 0; b < bars; b++) {
+      var p = part(b), ch = tr.prog[b % tr.prog.length];
+      for (var i = 0; i < 16; i++) {
+        var s = b * 16 + i, d = [];
+        // 드럼
+        if (p !== "break" || i < 8) {
+          if (i % 4 === 0 && (p !== "intro" || i === 0 || b >= 2)) d.push("k");
+          if (tr.id === "funk" && (i === 10 || i === 3)) d.push("k");
+          if (tr.id === "neon" && p.indexOf("chorus") === 0 && i % 4 === 0) d.push("k");
+          if (i % 8 === 4 && p !== "intro") d.push("s");
+          if (p !== "intro" || b >= 2) d.push(i % 2 === 0 || tr.bpm >= 128 || p.indexOf("chorus") === 0 ? "h" : "");
+          if (p === "outro" && b === bars - 1 && i > 0) d = [];
+        }
+        if (p === "break" && b % 2 === 1 && i >= 8 && i % 2 === 0) d.push("s"); // 쉬는 구간 끝 스네어 몰아치기
+        // 베이스 · 코드
+        var bass = null, chord = null;
+        if (p !== "break" && !(p === "outro" && b === bars - 1 && i > 0)) {
+          if (tr.id === "funk" ? [0, 3, 6, 10, 12, 14].indexOf(i) >= 0 : i % 4 === 0 || (tr.bpm >= 128 && i % 2 === 0)) bass = tr.key - 24 + ch[0] + (i === 14 && tr.id === "funk" ? 12 : 0);
+          if (i === 0 || (p.indexOf("chorus") === 0 && (i === 6 || i === 10)) || (tr.id === "funk" && (i === 4 || i === 12))) chord = ch;
+        }
+        // 멜로디 (벌스 · 후렴에서만)
+        var note = null, len = 1;
+        if (motifs[p]) {
+          var hit = motifs[p][s % 32];
+          if (b % 4 === 3 && i >= 12) hit = i === 12 ? 2 : 0; // 4마디마다 숨 쉬기
+          if (hit) {
+            var tones = ch.map(function (x) { return x % 12; });
+            var target = prevNote + Math.round((rnd() - 0.5) * 6);
+            target = Math.max(0, Math.min(scale.length - 1, target));
+            if (i % 4 === 0) { // 센박은 코드 음으로
+              var bestI = target, bd = 99;
+              scale.forEach(function (v, k) { if (tones.indexOf(v % 12) >= 0 && Math.abs(k - target) < bd) { bd = Math.abs(k - target); bestI = k; } });
+              target = bestI;
+            }
+            prevNote = target;
+            note = tr.key + 12 + scale[target];
+            len = hit === 2 ? 4 : 1;
+          }
+        }
+        ev.push({ s: s, drum: d.filter(Boolean), bass: bass, chord: chord, note: note, len: len, part: p });
+        if (note != null) mel.push({ s: s, note: note, len: len, part: p });
+      }
+    }
+    return { ev: ev, mel: mel, steps: steps };
+  }
+  /** 난이도별 노트: 멜로디 · 드럼에서 고르고, 음 높이로 줄을 정함 (높으면 오른쪽). */
+  function makeChart(tr, lvIdx) {
+    var L = LEVELS[lvIdx], song = compose(tr), sp = 60 / tr.bpm / 4, notes = [], lastT = [-9, -9, -9, -9], holdTill = [-9, -9, -9, -9];
+    var seed = tr.seed * 7 + lvIdx;
+    function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+    var lo = tr.key + 12, prevLane = 1, prevPitch = null;
+    function laneOf(pitch) {
+      var l = Math.max(0, Math.min(3, Math.floor((pitch - lo) / 5)));
+      if (prevPitch != null && pitch !== prevPitch && l === prevLane) l = pitch > prevPitch ? Math.min(3, l + 1) : Math.max(0, l - 1);
+      if (prevPitch != null && pitch === prevPitch && L.step === 1 && rnd() < 0.5) l = (prevLane + 2) % 4;
+      prevPitch = pitch; prevLane = l;
+      return l;
+    }
+    function add(t, lane, len) {
+      if (t - lastT[lane] < 0.11 || t < holdTill[lane] + 0.08) return false;
+      notes.push({ t: t, lane: lane, len: len || 0 });
+      lastT[lane] = t; holdTill[lane] = t + (len || 0);
+      return true;
+    }
+    song.ev.forEach(function (e) {
+      var t = e.s * sp, onGrid = e.s % L.step === 0, chorus = e.part.indexOf("chorus") === 0;
+      if (e.note != null && onGrid) {
+        var lane = laneOf(e.note), hold = L.hold && e.len >= 4 ? e.len * sp * 0.9 : 0;
+        if (add(t, lane, hold) && chorus && e.s % 16 === 0 && rnd() < L.double * 2) add(t, (lane + 2) % 4, 0);
+        else if (chorus && e.s % 8 === 0 && rnd() < L.double) add(t, 3 - lane === lane ? (lane + 1) % 4 : 3 - lane, 0);
+      } else if (e.note == null && e.drum.indexOf("s") >= 0 && onGrid && e.part !== "intro") {
+        add(t, e.s % 32 < 16 ? 1 : 2, 0);
+      } else if (e.note == null && e.drum.indexOf("k") >= 0 && e.s % (L.step * 4) === 0 && e.part !== "outro") {
+        add(t, e.s % 32 < 16 ? 0 : 3, 0);
+      }
+      // 지옥: 후렴 마지막 마디는 16분음표 연타(트릴)
+      if (L.trill && chorus && e.s % 64 >= 56 && e.s % 2 === 0) add(t, (e.s / 2) % 2 ? 1 : 2, 0);
+      // 쉬는 구간 스네어 몰아치기 → 어려움부터
+      if (e.part === "break" && L.step === 1 && e.drum.indexOf("s") >= 0) add(t, [0, 1, 2, 3][(e.s / 2) % 4], 0);
+    });
+    notes.sort(function (a, b) { return a.t - b.t || a.lane - b.lane; });
+    return { song: song, notes: notes, sp: sp, end: song.steps * sp };
+  }
+
   A.register("lanes", (function () {
-    var f = frame("lanes", "위에서 떨어지는 노트가 선에 닿을 때 눌러요. PC는 D · F · J · K, 휴대폰은 줄을 톡!");
-    var c = canvas(f.box, 380), r = row(), go = btn("시작");
-    r.appendChild(go);
+    var f = frame("lanes", "곡과 난이도를 고르고 시작! 노트가 선에 닿을 때 눌러요. 롱노트는 끝까지 꾹. PC는 D · F · J · K 또는 ← ↓ ↑ →, 휴대폰은 줄을 톡!");
+    var pickT = el("div", "g2__lpick"), pickL = el("div", "g2__lpick"), info = el("p", "g2__linfo");
+    f.box.appendChild(pickT); f.box.appendChild(pickL); f.box.appendChild(info);
+    var c = canvas(f.box, 440), r = row(), go = btn("시작"), quit = btn("그만하기", "game__btn--ghost");
+    quit.hidden = true;
+    r.appendChild(go); r.appendChild(quit);
     f.box.appendChild(r);
-    var s = null, raf = 0, noiseBuf = null, BPM = 108, TRAVEL = 1.5, KEYS = ["KeyD", "KeyF", "KeyJ", "KeyK"];
+    c.cv.style.touchAction = "none";
+    var ti = 0, li = 1, s = null, raf = 0, noiseBuf = null, KEYS = [["KeyD", "ArrowLeft"], ["KeyF", "ArrowDown"], ["KeyJ", "ArrowUp"], ["KeyK", "ArrowRight"]];
+    var ARROW = ["◀", "▼", "▲", "▶"], LANE_COL = ["#E7867A", "#7FB7E6", "#9CC5A1", "#F2C14E"];
+    function bestKey() { return "lanes_" + TRACKS[ti].id + "_" + LEVELS[li].id; }
+    function drawPick() {
+      pickT.textContent = ""; pickL.textContent = "";
+      pickT.appendChild(el("span", "g2__llab", "곡"));
+      TRACKS.forEach(function (tr, i) {
+        var b = btn(tr.name + " · " + tr.genre + " " + tr.bpm, "game__btn--ghost g2__lbtn" + (i === ti ? " is-on" : ""));
+        b.setAttribute("aria-pressed", String(i === ti));
+        b.addEventListener("click", function () { if (s) return; ti = i; drawPick(); draw(0); });
+        pickT.appendChild(b);
+      });
+      pickL.appendChild(el("span", "g2__llab", "난이도"));
+      LEVELS.forEach(function (L, i) {
+        var b = btn(L.name + " Lv." + L.lv, "game__btn--ghost g2__lbtn g2__lbtn--" + L.id + (i === li ? " is-on" : ""));
+        b.setAttribute("aria-pressed", String(i === li));
+        b.addEventListener("click", function () { if (s) return; li = i; drawPick(); });
+        pickL.appendChild(b);
+      });
+      var ch = makeChart(TRACKS[ti], li), bst = A.best(bestKey());
+      info.textContent = "노트 " + ch.notes.length + "개" + (LEVELS[li].hold ? " (롱노트 " + ch.notes.filter(function (n) { return n.len; }).length + ")" : "") +
+        " · " + Math.round(ch.end) + "초 · " + (bst ? "이 곡 · 난이도 최고 " + bst + "%" : "아직 기록 없음");
+    }
     function noise() {
       if (noiseBuf) return noiseBuf;
       var a = A.audio(), b = a.createBuffer(1, a.sampleRate * 0.4, a.sampleRate), d = b.getChannelData(0);
       for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       return (noiseBuf = b);
     }
-    function drum(kind, at) {
+    function hz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+    function drum(out, kind, at) {
       var a = A.audio(), g = a.createGain();
-      g.connect(a.destination);
+      g.connect(out);
       if (kind === "k") {
         var o = a.createOscillator();
         o.frequency.setValueAtTime(150, at); o.frequency.exponentialRampToValueAtTime(45, at + 0.15);
@@ -807,92 +964,186 @@
         src.buffer = noise();
         fl.type = kind === "h" ? "highpass" : "bandpass";
         fl.frequency.value = kind === "h" ? 7000 : 1800;
-        g.gain.setValueAtTime(kind === "h" ? 0.18 : 0.5, at); g.gain.exponentialRampToValueAtTime(0.001, at + (kind === "h" ? 0.05 : 0.16));
+        g.gain.setValueAtTime(kind === "h" ? 0.14 : 0.45, at); g.gain.exponentialRampToValueAtTime(0.001, at + (kind === "h" ? 0.05 : 0.16));
         src.connect(fl).connect(g); src.start(at); src.stop(at + 0.2);
       }
     }
-    function chart() {
-      var notes = [], e = 60 / BPM / 2, bars = 16, seed = 7;
-      function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
-      for (var b = 0; b < bars; b++) {
-        var dense = b < 4 ? 0.0 : b < 10 ? 0.25 : 0.45;
-        for (var i = 0; i < 8; i++) {
-          var on = i % 2 === 0 ? rnd() < 0.8 : rnd() < dense;
-          if (on) notes.push({ t: (b * 8 + i) * e, lane: Math.floor(rnd() * 4), done: false });
+    function voice(out, type, midi, at, dur, vol, cut) {
+      var a = A.audio(), o = a.createOscillator(), g = a.createGain(), fl = a.createBiquadFilter();
+      o.type = type; o.frequency.setValueAtTime(hz(midi), at);
+      fl.type = "lowpass"; fl.frequency.value = cut || 2400;
+      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.012);
+      g.gain.setValueAtTime(vol, at + Math.max(0.02, dur - 0.05)); g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+      o.connect(fl).connect(g).connect(out); o.start(at); o.stop(at + dur + 0.02);
+    }
+    /** 앞으로 0.3초 안에 칠 소리만 그때그때 예약 (휴대폰이 한꺼번에 수천 개를 들고 있지 않게). */
+    function schedule() {
+      var a = A.audio(), tr = TRACKS[s.ti], song = s.chart.song, sp = s.chart.sp;
+      while (s.next < song.ev.length) {
+        var e = song.ev[s.next], at = s.t0 + e.s * sp;
+        if (at > a.currentTime + 0.3) break;
+        if (at > a.currentTime - 0.02) {
+          e.drum.forEach(function (k) { drum(s.out, k, at); });
+          if (e.bass != null) voice(s.out, "triangle", e.bass, at, sp * 1.8, 0.32, 900);
+          if (e.chord) e.chord.forEach(function (x) { voice(s.out, "sine", tr.key + x, at, sp * (e.part.indexOf("chorus") === 0 ? 1.6 : 3.5), 0.06, 1800); });
+          if (e.note != null) voice(s.out, tr.lead, e.note, at, sp * e.len * 0.92, tr.lead === "sawtooth" || tr.lead === "square" ? 0.07 : 0.14, 3200);
         }
+        s.next++;
       }
-      return notes;
+    }
+    function arrow(g, x, y, w, h, lane, col, glow) {
+      g.save();
+      g.translate(x + w / 2, y);
+      g.rotate([-Math.PI / 2, Math.PI, 0, Math.PI / 2][lane]);
+      var s2 = Math.min(w, h) / 2;
+      g.beginPath();
+      g.moveTo(0, -s2); g.lineTo(s2, 0); g.lineTo(s2 * 0.45, 0); g.lineTo(s2 * 0.45, s2); g.lineTo(-s2 * 0.45, s2); g.lineTo(-s2 * 0.45, 0); g.lineTo(-s2, 0); g.closePath();
+      g.fillStyle = col; g.fill();
+      if (glow) { g.lineWidth = 2; g.strokeStyle = "#FFF6E0"; g.stroke(); }
+      g.restore();
     }
     function draw(t) {
-      var g = c.g, W = c.d.W, H = c.d.H, lw = W / 4, hitY = H - 50;
-      g.fillStyle = "#2E231F"; g.fillRect(0, 0, W, H);
+      var g = c.g, W = c.d.W, H = c.d.H, lw = W / 4, hitY = H - 64, tr = TRACKS[s ? s.ti : ti];
+      g.fillStyle = "#1F1A17"; g.fillRect(0, 0, W, H);
       for (var l = 0; l < 4; l++) {
-        g.fillStyle = s && s.flash[l] > t ? "rgba(232,194,122,.25)" : l % 2 ? "#33271F" : "#2A201B";
+        var held = s && s.down[l];
+        g.fillStyle = s && s.flash[l] > t ? "rgba(232,194,122,.22)" : held ? "rgba(232,194,122,.12)" : l % 2 ? "#2A221D" : "#251E1A";
         g.fillRect(l * lw, 0, lw, H);
-        g.fillStyle = "rgba(246,235,221,.5)"; g.font = "13px \'Gmarket Sans\', sans-serif"; g.textAlign = "center";
-        g.fillText("DFJK"[l], l * lw + lw / 2, H - 16);
+        g.globalAlpha = held ? 0.95 : 0.35;
+        arrow(g, l * lw, hitY, lw, 44, l, LANE_COL[l], held);
+        g.globalAlpha = 1;
+        g.fillStyle = "rgba(246,235,221,.45)"; g.font = "12px 'Gmarket Sans', sans-serif"; g.textAlign = "center";
+        g.fillText("DFJK"[l] + " " + ARROW[l], l * lw + lw / 2, H - 10);
       }
-      g.fillStyle = "#E8C27A"; g.fillRect(0, hitY - 2, W, 4);
-      if (!s) return;
+      g.fillStyle = tr.color; g.fillRect(0, hitY - 1, W, 2);
+      if (!s) {
+        g.fillStyle = "#F6EBDD"; g.textAlign = "center"; g.font = "bold 18px 'Gmarket Sans', sans-serif";
+        g.fillText(tr.name + " · " + LEVELS[li].name, W / 2, H / 2 - 10);
+        g.font = "13px 'Gmarket Sans', sans-serif"; g.fillStyle = "rgba(246,235,221,.7)";
+        g.fillText("시작을 누르면 2초 뒤에 노트가 내려와요", W / 2, H / 2 + 16);
+        return;
+      }
+      var TR = s.travel, nh = 30;
       s.notes.forEach(function (n) {
-        if (n.done) return;
-        var yy = hitY - (n.t - t) / TRAVEL * hitY;
-        if (yy < -20 || yy > H) return;
-        g.fillStyle = ["#E7B9A7", "#9CC5A1", "#9CC5A1", "#E7B9A7"][n.lane];
-        g.fillRect(n.lane * lw + 8, yy - 9, lw - 16, 18);
+        if (n.gone) return;
+        var y = hitY - (n.t - t) / TR * hitY, x = n.lane * lw;
+        if (n.len) {
+          var y2 = hitY - (n.t + n.len - t) / TR * hitY, top = Math.max(-10, y2), bot = n.holding ? hitY : y;
+          if (bot > -10 && top < H) {
+            g.fillStyle = n.broken ? "rgba(120,110,100,.5)" : LANE_COL[n.lane] + (n.holding ? "CC" : "88");
+            g.fillRect(x + lw * 0.3, top, lw * 0.4, Math.max(0, bot - top));
+          }
+          if (n.holding) return;
+        }
+        if (n.hit || y < -40 || y > H + 20) return;
+        arrow(g, x + 6, y, lw - 12, nh + 8, n.lane, LANE_COL[n.lane], true);
       });
-      g.fillStyle = "#F6EBDD"; g.textAlign = "left"; g.font = "bold 15px \'Gmarket Sans\', sans-serif";
-      g.fillText(s.combo > 2 ? s.combo + " 콤보" : "", 10, 22);
-      g.textAlign = "center"; g.font = "bold 20px \'Gmarket Sans\', sans-serif";
-      if (s.label && s.labelT > t - 0.5) g.fillText(s.label, W / 2, H / 2);
+      // 위: 진행 막대 · 점수 · 콤보
+      g.fillStyle = "rgba(255,255,255,.12)"; g.fillRect(0, 0, W, 5);
+      g.fillStyle = tr.color; g.fillRect(0, 0, W * Math.min(1, Math.max(0, t / s.chart.end)), 5);
+      g.fillStyle = "#F6EBDD"; g.textAlign = "left"; g.font = "bold 14px 'Gmarket Sans', sans-serif";
+      g.fillText(s.score.toLocaleString() + "점", 10, 24);
+      g.textAlign = "right"; g.fillText(LEVELS[s.li].name + " Lv." + LEVELS[s.li].lv, W - 10, 24);
+      g.textAlign = "center";
+      if (s.combo > 4) { g.font = "bold 30px 'Gmarket Sans', sans-serif"; g.fillStyle = "rgba(246,235,221,.9)"; g.fillText(s.combo, W / 2, H * 0.36); g.font = "12px 'Gmarket Sans', sans-serif"; g.fillText("COMBO", W / 2, H * 0.36 + 18); }
+      if (s.label && s.labelT > t - 0.45) {
+        g.font = "bold 22px 'Gmarket Sans', sans-serif";
+        g.fillStyle = { Perfect: "#F2C14E", Great: "#9CC5A1", Good: "#7FB7E6", Miss: "#E7867A" }[s.label] || "#F6EBDD";
+        g.fillText(s.label, W / 2, H * 0.5);
+      }
+      if (t < 0) { g.font = "bold 40px 'Gmarket Sans', sans-serif"; g.fillStyle = "#F6EBDD"; g.fillText(String(Math.ceil(-t)), W / 2, H * 0.62); }
     }
-    function judge(lane) {
-      if (!s) return;
-      var t = A.audio().currentTime - s.lat - s.t0, best = null;
-      s.flash[lane] = t + 0.08;
-      s.notes.forEach(function (n) { if (!n.done && n.lane === lane && Math.abs(n.t - t) < 0.16 && (!best || Math.abs(n.t - t) < Math.abs(best.t - t))) best = n; });
-      if (!best) return;
-      best.done = true;
-      var ms = Math.abs(best.t - t) * 1000, gr = ms <= 50 ? "Perfect" : ms <= 100 ? "Great" : "Good";
-      s.count[gr]++; s.combo++; s.maxCombo = Math.max(s.maxCombo, s.combo);
+    function grade(gr, t) {
+      s.count[gr]++;
+      if (gr === "Miss") { s.combo = 0; } else { s.combo++; s.maxCombo = Math.max(s.maxCombo, s.combo); s.score += { Perfect: 1000, Great: 700, Good: 400 }[gr] + Math.min(500, s.combo * 5); }
       s.label = gr; s.labelT = t;
+    }
+    function nowT() { return A.audio().currentTime - s.lat - s.t0; }
+    function press(lane) {
+      if (!s) return;
+      var t = nowT(), best = null;
+      s.down[lane] = true; s.flash[lane] = t + 0.08;
+      s.notes.forEach(function (n) { if (!n.hit && !n.gone && n.lane === lane && Math.abs(n.t - t) < 0.15 && (!best || Math.abs(n.t - t) < Math.abs(best.t - t))) best = n; });
+      if (!best) return;
+      best.hit = true;
+      var ms = Math.abs(best.t - t) * 1000;
+      grade(ms <= 45 ? "Perfect" : ms <= 90 ? "Great" : "Good", t);
+      if (best.len) best.holding = true; else best.gone = true;
+    }
+    function release(lane) {
+      if (!s) return;
+      s.down[lane] = false;
+      var t = nowT();
+      s.notes.forEach(function (n) {
+        if (n.holding && n.lane === lane) {
+          n.holding = false; n.gone = true;
+          if (t >= n.t + n.len - 0.12) grade("Perfect", t); else { n.broken = true; grade("Miss", t); }
+        }
+      });
     }
     function tick() {
       if (!s) return;
-      var t = A.audio().currentTime - s.lat - s.t0;
-      s.notes.forEach(function (n) { if (!n.done && t - n.t > 0.16) { n.done = true; s.count.Miss++; s.combo = 0; s.label = "Miss"; s.labelT = t; } });
+      schedule();
+      var t = nowT();
+      s.notes.forEach(function (n) {
+        if (!n.hit && !n.gone && t - n.t > 0.15) { n.gone = true; grade("Miss", t); if (n.len) grade("Miss", t); }
+        else if (n.holding && t >= n.t + n.len) { n.holding = false; n.gone = true; grade("Perfect", t); }
+      });
       draw(t);
-      if (t > s.end) return end();
+      if (t > s.chart.end + 0.6) return end(false);
       raf = requestAnimationFrame(tick);
     }
-    function end() {
+    function silence() {
+      if (!s) return;
+      try { var a = A.audio(); s.out.gain.setValueAtTime(0, a.currentTime); s.out.disconnect(); } catch (e) {}
+    }
+    function end(stopped) {
       cancelAnimationFrame(raf);
-      var n = s.notes.length, k = s.count, acc = Math.round((k.Perfect * 100 + k.Great * 80 + k.Good * 50) / n), nb = record("lanes", acc);
-      go.hidden = false;
-      A.result(f.panel, ["정확도 " + acc + "%" + (nb && acc ? " · 새 기록!" : ""), "Perfect " + k.Perfect + " · Great " + k.Great + " · Good " + k.Good + " · Miss " + k.Miss + " · 최대 " + s.maxCombo + " 콤보"],
-        "4줄 리듬 게임 정확도 " + acc + "%! 🎮");
+      silence();
+      var k = s.count, judged = k.Perfect + k.Great + k.Good + k.Miss, total = s.total;
+      var acc = Math.round((k.Perfect * 100 + k.Great * 80 + k.Good * 50) / Math.max(1, stopped ? judged : total));
+      var rank = acc >= 95 && !k.Miss ? "SSS" : acc >= 95 ? "S" : acc >= 88 ? "A" : acc >= 78 ? "B" : acc >= 65 ? "C" : "D";
+      var tr = TRACKS[s.ti], L = LEVELS[s.li], key = "lanes_" + tr.id + "_" + L.id, nb = false;
+      if (!stopped || judged >= total * 0.9) { nb = record(key, acc); record("lanes", acc); }
+      go.hidden = false; quit.hidden = true;
+      pickT.hidden = pickL.hidden = info.hidden = false;
+      A.result(f.panel, [
+        (stopped ? "중간에 멈췄어요 · " : "") + tr.name + " " + L.name + " · 랭크 " + rank + " · 정확도 " + acc + "%" + (nb && acc ? " · 새 기록!" : ""),
+        "점수 " + s.score.toLocaleString() + " · 최대 " + s.maxCombo + " 콤보",
+        "Perfect " + k.Perfect + " · Great " + k.Great + " · Good " + k.Good + " · Miss " + k.Miss,
+        acc >= 90 && s.li < 3 ? "이 정도면 다음 난이도(" + LEVELS[s.li + 1].name + ")도 도전해 봐요! 🔥" : ""
+      ].filter(Boolean), "4줄 리듬 게임 " + tr.name + " " + L.name + " 랭크 " + rank + " (" + acc + "%)! 🎮");
       s = null;
+      drawPick();
+      draw(0);
     }
     go.addEventListener("click", function () {
-      var a = A.audio();
-      go.hidden = true; f.hideResult(); c.d.fit();
-      var e = 60 / BPM / 2, t0 = a.currentTime + TRAVEL + 0.5;
-      s = { notes: chart(), t0: t0, lat: a.outputLatency || a.baseLatency || 0, count: { Perfect: 0, Great: 0, Good: 0, Miss: 0 }, combo: 0, maxCombo: 0, flash: [0, 0, 0, 0] };
-      s.end = 16 * 8 * e + 0.5;
-      for (var i = 0; i < 16 * 8; i++) {
-        var at = t0 + i * e;
-        if (i % 8 === 0 || i % 8 === 5) drum("k", at);
-        if (i % 4 === 2) drum("s", at);
-        drum("h", at);
-      }
+      var a = A.audio(), tr = TRACKS[ti], L = LEVELS[li], ch = makeChart(tr, li), out = a.createGain();
+      out.gain.value = 0.55; out.connect(a.destination);
+      go.hidden = true; quit.hidden = false; f.hideResult(); c.d.fit();
+      pickT.hidden = pickL.hidden = info.hidden = true;
+      try { c.cv.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (x) {}
+      var total = ch.notes.length + ch.notes.filter(function (n) { return n.len; }).length;
+      s = { ti: ti, li: li, chart: ch, notes: ch.notes.map(function (n) { return { t: n.t, lane: n.lane, len: n.len }; }), total: total,
+        t0: a.currentTime + 2.2, lat: a.outputLatency || a.baseLatency || 0, travel: L.travel, out: out, next: 0,
+        count: { Perfect: 0, Great: 0, Good: 0, Miss: 0 }, combo: 0, maxCombo: 0, score: 0, flash: [0, 0, 0, 0], down: [false, false, false, false] };
       raf = requestAnimationFrame(tick);
     });
-    c.cv.addEventListener("pointerdown", function (e) { e.preventDefault(); var rc = c.cv.getBoundingClientRect(); judge(Math.min(3, Math.floor((e.clientX - rc.left) / rc.width * 4))); });
-    window.addEventListener("keydown", function (e) { var l = KEYS.indexOf(e.code); if (A.current() === "lanes" && l >= 0 && s && !e.repeat) { e.preventDefault(); judge(l); } });
+    quit.addEventListener("click", function () { if (s) end(true); });
+    var ptr = {};
+    function laneAt(e) { var rc = c.cv.getBoundingClientRect(); return Math.max(0, Math.min(3, Math.floor((e.clientX - rc.left) / rc.width * 4))); }
+    c.cv.addEventListener("pointerdown", function (e) { e.preventDefault(); var l = laneAt(e); ptr[e.pointerId] = l; try { c.cv.setPointerCapture(e.pointerId); } catch (x) {} press(l); });
+    function up(e) { if (ptr[e.pointerId] == null) return; var l = ptr[e.pointerId]; delete ptr[e.pointerId]; release(l); }
+    c.cv.addEventListener("pointerup", up);
+    c.cv.addEventListener("pointercancel", up);
+    function laneOfKey(code) { for (var i = 0; i < 4; i++) if (KEYS[i].indexOf(code) >= 0) return i; return -1; }
+    window.addEventListener("keydown", function (e) { var l = laneOfKey(e.code); if (A.current() === "lanes" && l >= 0 && s) { e.preventDefault(); if (!e.repeat) press(l); } });
+    window.addEventListener("keyup", function (e) { var l = laneOfKey(e.code); if (A.current() === "lanes" && l >= 0 && s) { e.preventDefault(); release(l); } });
+    drawPick();
     return {
-      show: function () { c.d.fit(); draw(0); },
+      show: function () { c.d.fit(); drawPick(); draw(0); },
       bestText: function (v) { return v + "%"; },
-      stop: function () { cancelAnimationFrame(raf); s = null; go.hidden = false; }
+      stop: function (hidden) { if (s) { if (hidden) end(true); else { cancelAnimationFrame(raf); silence(); s = null; } } go.hidden = false; quit.hidden = true; pickT.hidden = pickL.hidden = info.hidden = false; }
     };
   })());
 
@@ -958,75 +1209,295 @@
     return { bestText: function (v) { return v + "/8"; } };
   })());
 
-  /* ================================================================ 14. 오디션 시뮬레이터 */
-  var SIM = [
-    ["🎵 오디션 곡을 골라요", [
-      ["내 음역에 맞고 제일 잘 부르는 곡", 3, "곡이 목소리랑 잘 어울리네요. 편하게 들려요."],
-      ["요즘 제일 유행하는 고음 많은 곡", 1, "도전은 좋아요. 그런데 고음에서 많이 흔들렸어요."],
-      ["심사위원이 좋아한다는 옛날 명곡", 2, "곡은 좋은데, 본인 색깔이 더 보였으면 해요."]]],
+  /* ================================================================ 14. 오디션 시뮬레이터 (기획사별 · 10문제 · 제한 시간, 원장님 2026-12-01 "더 많이 어렵게, JYP에 맞는 곡") */
+  // [질문, [[고르는 것, 점수 0~3, 심사위원 반응] …4개], 💡 포인트]
+  // 기획사 특징은 흔히 알려진 경향으로 학원이 만든 연습용 문제예요 (실제 심사 기준과 다를 수 있음).
+  var SIM_AG = {
+    JYP: { name: "JYP", emoji: "🟢", qs: [
+      ["🎵 JYP 오디션 자유곡을 골라요", [
+        ["R&B · 소울 느낌 곡을 말하듯 담백하게, 리듬(그루브)을 살려서", 3, "리듬을 타면서 편하게 부르네요. 본인 목소리가 잘 들려요."],
+        ["고음이 계속 나오는 발라드로 가창력을 최대한", 1, "고음은 좋은데, 힘이 많이 들어가서 본인 목소리가 안 보였어요."],
+        ["JYP 가수 곡을 원곡 창법 그대로 따라 하기", 1, "원곡이랑 너무 똑같아요. 본인만의 색이 궁금해요."],
+        ["제일 편한 곡을 내 스타일로 살짝 편곡해서", 2, "편하게 잘 불렀어요. 리듬감이 조금 더 보였으면 해요."]],
+        "JYP는 흔히 '말하듯 자연스러운 노래'와 리듬감을 중요하게 본다고 알려져 있어요. 힘 빼고, 내 목소리로!"],
+      ["🗣 심사위원: \"공기 반 소리 반으로 다시 한 번 해 볼래요?\"", [
+        ["숨을 섞어 힘을 빼고, 말하듯 편하게 다시", 3, "바로 바뀌네요! 지금 소리가 훨씬 좋아요."],
+        ["더 크게 질러서 성량을 보여 주기", 0, "아까보다 더 힘이 들어갔어요. 반대로 해 볼까요?"],
+        ["속삭이듯 아주 작게, 숨소리만 많이", 1, "숨은 늘었는데 소리가 너무 작아졌어요."],
+        ["같은 방법으로 한 번 더, 실수만 줄여서", 1, "바뀐 게 잘 안 보여요."]],
+        "디렉션을 받으면 '바로 바뀌는 모습'을 봐요. 질러서 보여 주는 것보다 힘을 빼고 편하게."],
+      ["💃 보컬로 지원했는데 춤도 보여 달래요", [
+        ["준비한 짧은 안무를 자신 있게, 표정까지 살려서", 3, "준비를 해 왔네요. 무대가 즐거워 보여요."],
+        ["\"보컬 지원이라 춤은 못 해요\"라고 말하기", 0, "보컬이어도 무대에서 움직이는 모습은 필요해요."],
+        ["음악에 맞춰 즉흥으로 리듬 타며 움직이기", 2, "준비는 안 됐지만 리듬감은 좋네요."],
+        ["어려운 아이돌 안무를 하다가 중간에 틀리기", 1, "욕심은 좋은데, 할 수 있는 걸 깔끔하게 보여 줘요."]],
+        "보컬 지원이어도 기본 리듬감 · 무대 표현은 같이 보는 경우가 많아요. 30초짜리 짧은 춤 하나는 늘 준비!"],
+      ["🙂 \"노래 말고, 요즘 본인 이야기를 하나 해 볼래요?\"", [
+        ["꾸미지 않고, 요즘 진짜 노력하는 것 한 가지를 짧게", 3, "솔직해서 좋네요. 어떤 사람인지 보여요."],
+        ["멋있어 보이려고 외운 대본 그대로", 1, "외운 티가 나요. 본인 말로 편하게 해 봐요."],
+        ["\"특별한 건 없어요\"", 0, "사소한 것도 괜찮아요. 본인이 궁금해서 물어본 거예요."],
+        ["가족 이야기부터 꿈까지 길게", 1, "좋은 이야기지만 조금 길어요. 핵심만 해 볼까요?"]],
+        "JYP는 흔히 진정성 · 인성을 자주 이야기한다고 알려져 있어요. 꾸민 말보다 솔직한 한 가지!"]
+    ] },
+    SM: { name: "SM", emoji: "🩷", qs: [
+      ["🎵 SM 오디션 곡을 골라요", [
+        ["음정이 정확하게 떨어지는 곡을 깔끔하게, 고음은 되는 만큼만", 3, "음정이 안정적이에요. 기본기가 좋네요."],
+        ["음역보다 높은 곡에 도전해서 가성으로 버티기", 1, "높은 데서 많이 흔들렸어요. 편한 키가 더 좋아요."],
+        ["랩이 대부분인 힙합 곡", 1, "보컬 지원인데 노래 부분이 너무 짧았어요."],
+        ["콘셉트가 강한 곡을 표정 · 손동작까지 살려서", 2, "콘셉트 표현은 좋은데, 음정이 조금 흔들렸어요."]],
+        "SM은 흔히 정확한 음정 · 안정감 · 콘셉트 표현을 본다고 알려져 있어요. 실수 없는 곡이 먼저!"],
+      ["📸 카메라 테스트를 한대요", [
+        ["카메라를 편하게 보고, 정면 · 옆 · 웃는 얼굴을 자연스럽게", 3, "카메라 앞에서 편안하네요. 좋아요."],
+        ["긴장해서 바닥만 보기", 0, "고개 들고 카메라를 한 번 봐 줄래요?"],
+        ["셀카 찍듯 각도를 계속 바꾸며 포즈", 1, "포즈가 너무 많아요. 자연스러운 얼굴이 궁금해요."],
+        ["무표정하게 정면만", 1, "또렷한데, 웃는 얼굴도 보고 싶어요."]],
+        "카메라 테스트는 '자연스러운 얼굴'을 봐요. 거울 앞에서 정면 · 옆 · 미소를 미리 연습!"],
+      ["🎤 고음에서 음이 살짝 나갔어요", [
+        ["표정 변화 없이 다음 소절부터 바로 안정적으로", 3, "흔들려도 바로 잡네요. 무대 경험이 느껴져요."],
+        ["\"죄송합니다\" 하고 처음부터 다시", 1, "괜찮아요. 무대에선 멈추지 않는 게 더 중요해요."],
+        ["다음 고음은 더 세게 질러서 만회", 0, "더 세게 하니까 더 흔들렸어요."],
+        ["다음 고음은 가성으로 바꿔서 안전하게", 2, "판단이 빠르네요. 연결이 조금 더 자연스러우면 좋겠어요."]],
+        "실수는 누구나 해요. 심사위원은 '실수 다음'을 봐요. 표정 지키고 이어서!"],
+      ["✨ \"SM과 어울리는 본인 매력은 뭐예요?\"", [
+        ["내 음색 특징 + 잘 어울리는 콘셉트를 구체적으로", 3, "자기를 잘 알고 있네요."],
+        ["\"외모 칭찬을 자주 들어요\"", 1, "좋아요. 노래 쪽 매력도 듣고 싶어요."],
+        ["좋아하는 SM 가수 이름만 말하기", 1, "그 가수 말고, 본인 이야기가 궁금해요."],
+        ["\"잘 모르겠어요\"", 0, "장점은 미리 생각해 와야 해요."]],
+        "'어느 회사에 어울리는지'는 내 음색 · 이미지로 설명해요. 한 문장으로 미리 준비!"]
+    ] },
+    YG: { name: "YG", emoji: "🖤", qs: [
+      ["🎵 YG 오디션 곡을 골라요", [
+        ["힙합 · R&B 곡을 내 스타일로, 자신감 있게 리듬 타며", 3, "자기 스타일이 확실하네요. 에너지 좋아요."],
+        ["조용한 발라드를 차분하게", 1, "잘 불렀는데, 무대 에너지가 더 보고 싶어요."],
+        ["인기 걸그룹 곡을 원곡 그대로", 1, "원곡 느낌이 너무 강해요. 본인 색이 궁금해요."],
+        ["팝송을 개성 있게 바꿔서", 2, "개성은 좋은데, 리듬이 조금 더 살았으면 해요."]],
+        "YG는 흔히 개성 · 자신감 · 힙합/R&B 감성을 본다고 알려져 있어요. '나만의 색'이 제일 중요!"],
+      ["😎 \"본인만의 스타일이 뭐예요?\"", [
+        ["즐겨 듣는 음악 · 좋아하는 스타일을 내 말로 짧게, 노래로도 살짝", 3, "말이랑 노래가 같은 사람이네요. 좋아요."],
+        ["\"뭐든 다 할 수 있어요\"", 1, "다 잘하는 것보다 한 가지 색이 궁금해요."],
+        ["좋아하는 가수 이름만 말하기", 1, "그 가수랑 본인이 어떻게 다른지 궁금해요."],
+        ["말없이 웃기", 0, "긴장했죠? 한 단어라도 괜찮아요."]],
+        "'스타일'은 옷만이 아니라 음악 취향 · 말투 · 노래 느낌까지예요."],
+      ["🎧 비트를 틀어 줄 테니 즉흥으로 리듬을 타 보래요", [
+        ["비트를 듣고 고개 · 어깨부터 자연스럽게, 허밍 애드리브도", 3, "리듬 감각이 좋네요!"],
+        ["가만히 서서 박자만 세기", 0, "몸으로도 보여 줄래요?"],
+        ["연습한 안무를 비트와 상관없이", 1, "준비한 건 좋은데, 지금 비트를 들어 봐요."],
+        ["크게 박수 치며 분위기 띄우기", 1, "에너지는 좋은데 비트를 더 들어 봐요."]],
+        "즉흥은 '잘 듣는 것'부터예요. 평소 노래 들을 때 몸으로 박자 타는 연습!"],
+      ["👕 오디션 옷을 골라요", [
+        ["내 스타일이 보이는 캐주얼 (몸선은 보이게)", 3, "스타일이 본인이랑 잘 어울려요."],
+        ["흰 티 · 청바지 기본", 2, "깔끔해요. 본인 스타일이 조금 더 보였으면 해요."],
+        ["반짝이는 무대 의상", 1, "옷이 먼저 보여요."],
+        ["몸이 다 가려지는 큰 후드티", 1, "움직임이 잘 안 보여요."]],
+        "기본은 '몸선이 보이는 깔끔한 옷', 거기에 내 색을 한 가지만 더해요."]
+    ] },
+    HYBE: { name: "하이브", emoji: "💜", qs: [
+      ["🎵 하이브 계열 오디션 곡을 골라요", [
+        ["가사 뜻을 잘 아는 곡을 내 이야기처럼 담아서", 3, "노래에 마음이 담겨 있어요."],
+        ["기교를 최대한 많이 넣은 곡", 1, "기교보다 노래에 담긴 마음이 궁금해요."],
+        ["유행하는 챌린지 곡 짧게", 1, "짧아서 실력을 보기 어려웠어요."],
+        ["안정적인 발라드를 정확하게", 2, "안정적이에요. 감정이 조금 더 보였으면 해요."]],
+        "하이브 계열은 흔히 자기 이야기 · 진정성 · 성장 가능성을 본다고 알려져 있어요."],
+      ["📝 \"아티스트가 되면 어떤 이야기를 전하고 싶어요?\"", [
+        ["내 경험에서 나온 메시지를 짧고 진심 있게", 3, "본인 이야기라서 와닿아요."],
+        ["\"유명해지고 싶어요\"", 1, "솔직하네요. 그다음 이야기도 궁금해요."],
+        ["\"아직 생각 안 해 봤어요\"", 0, "미리 한 번 생각해 오면 좋아요."],
+        ["롤모델 이야기만 길게", 1, "롤모델 말고 본인 이야기가 궁금해요."]],
+        "'왜 노래하는지'를 한두 문장으로 정리해 두면 어떤 질문에도 흔들리지 않아요."],
+      ["🕺 처음 보는 안무를 10분 배우고 보여 달래요", [
+        ["틀려도 끝까지, 배운 부분은 정확하게 + 표정까지", 3, "끝까지 하는 모습 좋아요. 습득이 빠르네요."],
+        ["느리지만 동작 하나하나 정확하게", 2, "정확해요. 속도도 조금 더 따라와 볼까요?"],
+        ["틀리자마자 멈추고 다시", 1, "멈추지 말고 끝까지 가 봐요."],
+        ["\"완벽하지 않아서 못 하겠어요\"", 0, "완벽하지 않아도 괜찮아요. 배우는 모습을 보고 싶어요."]],
+        "안무 습득 테스트는 '완벽함'보다 '배우는 속도와 태도'를 봐요."],
+      ["💪 \"연습생 생활이 힘들 텐데 괜찮겠어요?\"", [
+        ["지금 하는 연습 루틴을 예로 들며 담담하게", 3, "말에 근거가 있네요. 믿음이 가요."],
+        ["\"무조건 다 할 수 있어요!\"만 크게", 2, "열정 좋아요. 근거가 있으면 더 좋아요."],
+        ["\"솔직히 걱정돼요…\"", 1, "솔직한 건 좋아요. 그래도 해 보고 싶은 이유가 궁금해요."],
+        ["\"잘 모르겠어요\"", 0, "한 번 생각해 보고 와요."]],
+        "각오는 큰소리보다 '지금 하고 있는 것'으로 보여 주는 게 좋아요."]
+    ] }
+  };
+  var SIM_COMMON = [
     ["👕 오디션 옷을 골라요", [
-      ["깔끔한 기본 옷 (흰 티 · 청바지)", 3, "몸선과 움직임이 잘 보여서 좋아요."],
+      ["깔끔한 기본 옷 (몸선이 보이게)", 3, "몸선과 움직임이 잘 보여서 좋아요."],
       ["반짝이는 화려한 무대 의상", 1, "옷이 먼저 보여서 본인이 덜 보였어요."],
-      ["편한 트레이닝복", 2, "편해 보이지만 준비가 조금 덜 된 느낌이에요."]]],
+      ["편한 트레이닝복", 1, "편해 보이지만 준비가 덜 된 느낌이에요."],
+      ["좋아하는 가수가 입었던 옷 그대로", 2, "센스는 좋은데, 본인 느낌이 더 보였으면 해요."]],
+      "옷은 '나를 가리지 않게'. 몸선 · 얼굴이 잘 보이는 깔끔한 옷이 기본이에요."],
     ["🙋 자기소개를 해요", [
-      ["이름 · 나이 · 지원 분야를 짧고 또렷하게", 3, "목소리도 또렷하고 자신감 있어요."],
-      ["노래를 시작한 사연을 길게", 1, "이야기는 좋지만 조금 길었어요. 짧게 해볼까요?"],
-      ["긴장해서 작은 목소리로", 1, "많이 떨었죠? 괜찮아요, 크게 한 번 더 해볼래요?"]]],
+      ["이름 · 나이 · 지원 분야를 짧고 또렷하게, 눈 맞추며", 3, "목소리도 또렷하고 자신감 있어요."],
+      ["노래를 시작한 사연을 길게", 1, "이야기는 좋지만 길었어요. 짧게 해 볼까요?"],
+      ["긴장해서 작은 목소리로", 1, "많이 떨었죠? 크게 한 번 더 해 볼래요?"],
+      ["이름만 말하고 바로 노래 시작", 2, "시원시원하네요. 지원 분야도 말해 주면 좋아요."]],
+      "자기소개는 5초 안에! 이름 · 나이 · 지원 분야 · 곡 제목 순서로 연습해요."],
     ["😱 노래하다 가사를 잊었어요!", [
-      ["웃으며 다음 소절부터 이어서 끝까지", 3, "실수를 잘 넘겼어요. 무대 매너 좋아요!"],
-      ["멈추고 다시 해도 되는지 물어보기", 2, "다시 할 기회를 줄게요. 다음엔 이어서 해봐요."],
-      ["그대로 멈춰 버리기", 0, "괜찮아요. 무대에선 멈추지 않는 연습이 필요해요."]]],
-    ["🤔 마지막 질문: \"본인의 장점은 뭐예요?\"", [
-      ["\"중음이 따뜻해요. 발라드에서 제일 잘 보여요\"처럼 구체적으로", 3, "자기를 잘 알고 있네요. 좋아요!"],
+      ["웃으며 허밍이나 '라라라'로 이어서 끝까지", 3, "실수를 잘 넘겼어요. 무대 매너 좋아요!"],
+      ["멈추고 다시 해도 되는지 물어보기", 2, "다시 할 기회를 줄게요. 다음엔 이어서 해 봐요."],
+      ["그대로 멈춰 버리기", 0, "괜찮아요. 멈추지 않는 연습이 필요해요."],
+      ["다른 노래 가사로 바꿔서 이어 부르기", 1, "순발력은 좋은데 많이 어색했어요."]],
+      "가사를 잊어도 '음악은 계속'. 허밍으로 이어 가는 연습을 미리 해 둬요."],
+    ["🤔 \"본인의 장점은 뭐예요?\"", [
+      ["\"중음이 따뜻해서 발라드에서 제일 잘 보여요\"처럼 구체적으로", 3, "자기를 잘 알고 있네요. 좋아요!"],
       ["\"잘 모르겠어요…\"", 0, "자기 장점은 미리 생각해 와야 해요."],
-      ["\"다른 친구들보다 연습을 많이 해요\"", 2, "성실함 좋아요. 노래에서의 장점도 말해 줘요."]]]
+      ["\"다른 친구들보다 연습을 많이 해요\"", 2, "성실함 좋아요. 노래 쪽 장점도 말해 줘요."],
+      ["\"다 잘해요!\"", 1, "자신감 좋아요. 그중 제일 자신 있는 하나는요?"]],
+      "장점은 '어떤 소리 + 어떤 곡에서'처럼 구체적으로 말하면 기억에 남아요."],
+    ["🎼 반주(MR) 키가 생각보다 높게 나와요!", [
+      ["바로 말씀드리고 준비해 간 내 키 MR로 바꿔 달라고 하기", 3, "준비를 잘 해 왔네요."],
+      ["그냥 가성으로 버티며 부르기", 1, "힘들어 보였어요. 키를 바꿔도 돼요."],
+      ["무반주로 내 키로 부르겠다고 하기", 2, "좋은 판단이에요. 음정이 끝까지 버티네요."],
+      ["당황해서 멈추기", 0, "괜찮아요. 다음엔 꼭 말해 줘요."]],
+      "MR은 늘 내 키로 2개(원키 · 내 키) 준비해 가면 안전해요."],
+    ["⏱ \"1분만 들을게요\" — 어디부터 부를까요?", [
+      ["내 장점이 제일 잘 보이는 부분(후렴 등)부터 바로", 3, "짧은데 장점이 다 보였어요."],
+      ["처음 전주부터", 1, "전주에서 시간이 많이 갔어요."],
+      ["제일 높은 고음 부분만 10초", 1, "고음만 들어서 다른 소리가 궁금해요."],
+      ["벌스로 감정을 쌓고 후렴까지", 2, "흐름은 좋은데, 1분 안에 조금 빠듯했어요."]],
+      "오디션 곡은 '1분 버전'을 미리 잘라서 연습해 둬요."],
+    ["😰 대기실에서 너무 떨려요", [
+      ["천천히 숨 쉬고, 첫 소절만 작게 입 풀기", 3, "들어올 때부터 편안해 보여요."],
+      ["목을 풀려고 대기실에서 크게 고음 연습", 1, "목이 조금 지친 것 같아요."],
+      ["다른 지원자 노래를 계속 들으며 비교", 0, "많이 긴장한 게 보여요."],
+      ["휴대폰으로 가사 다시 보기", 2, "가사는 정확한데, 표정이 조금 굳었어요."]],
+      "대기실에선 '몸 풀기 + 숨 고르기'. 소리를 세게 쓰면 정작 무대에서 지쳐요."],
+    ["🎤 마이크를 받았어요", [
+      ["입에서 주먹 하나 거리, 고음에서 살짝 떼기", 3, "소리가 깨끗하게 들려요."],
+      ["입에 딱 붙여서", 1, "소리가 너무 뭉개졌어요."],
+      ["가슴 높이로 멀리", 0, "소리가 잘 안 들려요."],
+      ["손으로 마이크 머리 부분을 감싸 쥐기", 1, "소리가 웅웅거려요. 손잡이를 잡아요."]],
+      "마이크는 주먹 하나 거리! 고음 · 큰 소리에서는 살짝 떼요."],
+    ["🙇 노래가 끝났어요", [
+      ["잠깐 여운을 두고 인사, 심사위원 말을 기다리기", 3, "마무리까지 깔끔하네요."],
+      ["끝나자마자 \"죄송해요, 실수했어요\"", 0, "실수를 먼저 말할 필요는 없어요."],
+      ["바로 웃으며 \"감사합니다\"만", 2, "좋아요. 여운이 조금 더 있었으면 해요."],
+      ["다음 곡도 준비했다며 바로 부르기", 1, "열정은 좋은데, 지시를 기다려 줘요."]],
+      "끝난 뒤 2초, 노래의 여운을 지키는 것도 무대예요."],
+    ["🧑‍⚖️ \"다른 곡 하나 더 있어요?\"", [
+      ["분위기가 다른 두 번째 곡을 바로 (미리 준비)", 3, "다른 모습도 보여서 좋네요."],
+      ["\"없어요\"", 0, "다음엔 두 곡 준비해 와요."],
+      ["같은 곡을 한 번 더", 1, "다른 곡도 듣고 싶었어요."],
+      ["\"조금만 생각해 볼게요…\" 한참 고민", 1, "시간이 많이 걸렸어요."]],
+      "오디션엔 늘 분위기가 다른 곡 2개(예: 발라드 + 리듬 곡)를 준비해요."],
+    ["📹 영상 오디션을 찍어요", [
+      ["밝은 창가 · 조용한 방에서, 얼굴과 상반신이 보이게", 3, "얼굴도 소리도 잘 보여요."],
+      ["노래방 에코를 크게 넣고", 1, "에코 때문에 진짜 목소리를 알기 어려워요."],
+      ["필터 · 보정을 많이", 1, "본래 모습이 궁금해요."],
+      ["어두운 방에서 분위기 있게", 1, "얼굴이 잘 안 보여요."]],
+      "영상 오디션은 '밝게 · 조용히 · 꾸밈없이'. 에코 · 필터는 빼요."],
+    ["🍯 오디션 전날 밤", [
+      ["평소처럼 자고, 목 따뜻하게, 곡은 가볍게 한 번", 3, "컨디션이 좋아 보여요."],
+      ["밤새 연습", 0, "목이 많이 지쳐 있어요."],
+      ["노래는 전혀 안 하고 쉬기만", 2, "목은 편한데, 몸이 조금 덜 풀렸어요."],
+      ["새 곡으로 바꾸기", 0, "곡이 아직 몸에 안 익었어요."]],
+      "전날엔 새로운 걸 하지 말고, 잠 · 목 컨디션이 최우선이에요."],
+    ["👀 노래 중간에 심사위원이 \"그만\"이라고 했어요", [
+      ["웃으며 인사하고 다음 말을 기다리기", 3, "태도가 좋네요."],
+      ["\"조금만 더 들어 주세요!\"", 1, "충분히 들었어요."],
+      ["표정이 굳어서 대답 못 하기", 0, "괜찮아요, 끊는 건 흔한 일이에요."],
+      ["왜 끊었는지 물어보기", 1, "시간 때문이에요. 다음 질문으로 갈게요."]],
+      "중간에 끊는 건 '떨어져서'가 아니라 '충분히 들어서'인 경우가 많아요."],
+    ["🎶 \"좋아하는 가수가 누구예요?\"", [
+      ["가수 이름 + 그 가수에게 배우고 싶은 점을 구체적으로", 3, "보는 눈이 있네요."],
+      ["지원한 회사 가수만 말하기", 1, "좋아요. 왜 좋은지가 궁금해요."],
+      ["\"딱히 없어요\"", 0, "음악을 많이 들어 보면 좋겠어요."],
+      ["가수 10명을 쭉", 1, "많이 듣네요. 한 명만 골라 볼까요?"]],
+      "좋아하는 가수 질문은 '내가 어떤 음악을 하고 싶은지' 묻는 거예요."]
   ];
+  var SIM_TIME = 15, SIM_ROUNDS = 10;
   A.register("sim", (function () {
-    var f = frame("sim", "기획사 오디션 날! 고르는 것마다 심사위원 반응이 나와요. 1차 합격에 도전해요.");
-    var stage = el("div", "g2__sim"), r = row(), go = btn("오디션장 들어가기");
+    var f = frame("sim", "기획사를 고르고 오디션장에 들어가요! 10문제 · 문제마다 15초. 답이 다 그럴듯해서 어려워요.");
+    var pickBox = el("div", "g2__lpick"), stage = el("div", "g2__sim"), r = row(), go = btn("오디션장 들어가기");
+    f.box.appendChild(pickBox);
     f.box.appendChild(stage);
     r.appendChild(go);
     f.box.appendChild(r);
-    var st = null;
+    f.box.appendChild(el("p", "game__note", "※ 기획사 문제는 흔히 알려진 특징을 바탕으로 학원이 만든 연습용이에요. 실제 심사 기준은 회사 · 해마다 다를 수 있어요."));
+    var ag = "JYP", st = null, timer = 0;
+    function drawPick() {
+      pickBox.textContent = "";
+      pickBox.appendChild(el("span", "g2__llab", "기획사"));
+      Object.keys(SIM_AG).concat(["RANDOM"]).forEach(function (k) {
+        var label = k === "RANDOM" ? "🎲 랜덤" : SIM_AG[k].emoji + " " + SIM_AG[k].name;
+        var b = btn(label, "game__btn--ghost g2__lbtn" + (k === ag ? " is-on" : ""));
+        b.setAttribute("aria-pressed", String(k === ag));
+        b.addEventListener("click", function () { if (st) return; ag = k; drawPick(); });
+        pickBox.appendChild(b);
+      });
+    }
+    function clear() { clearInterval(timer); timer = 0; }
     function step() {
+      clear();
       stage.textContent = "";
-      if (st.i >= SIM.length) return end();
-      var sc = SIM[st.i];
-      f.status.textContent = (st.i + 1) + " / " + SIM.length;
+      if (st.i >= st.qs.length) return end();
+      var sc = st.qs[st.i], left = SIM_TIME, done = false;
+      f.status.textContent = st.name + " 오디션 · " + (st.i + 1) + " / " + st.qs.length + " · 지금 " + st.score + "점";
       stage.appendChild(el("h3", "g2__q", sc[0]));
+      var bar = el("div", "g2__timer"), fill = el("i");
+      bar.appendChild(fill);
+      stage.appendChild(bar);
       var list = el("div", "g2__opts2");
+      function decide(op, b) {
+        if (done) return;
+        done = true; clear();
+        var pts = op ? op[1] : 0;
+        st.score += pts;
+        if (pts === 3) st.best++;
+        list.querySelectorAll("button").forEach(function (x) { x.disabled = true; });
+        if (b) b.classList.add(pts >= 3 ? "is-right" : pts <= 1 ? "is-wrong" : "is-on");
+        list.querySelectorAll("button").forEach(function (x) { if (x._pts === 3 && x !== b) x.classList.add("is-right"); });
+        stage.appendChild(el("p", "g2__judge", "🧑‍⚖️ 심사위원: \"" + (op ? op[2] : "대답이 너무 늦었어요. 오디션에선 망설이는 것도 보여요.") + "\""));
+        stage.appendChild(el("p", "g2__tip", "💡 " + sc[2]));
+        var n = btn(st.i + 1 < st.qs.length ? "다음" : "결과 보기");
+        n.addEventListener("click", function () { st.i++; step(); });
+        var rr = row();
+        rr.appendChild(n);
+        stage.appendChild(rr);
+      }
       shuffle(sc[1]).forEach(function (op) {
         var b = btn(op[0], "game__btn--ghost g2__opt");
-        b.addEventListener("click", function () {
-          st.score += op[1];
-          list.querySelectorAll("button").forEach(function (x) { x.disabled = true; });
-          b.classList.add(op[1] >= 3 ? "is-right" : op[1] <= 1 ? "is-wrong" : "is-on");
-          var say = el("p", "g2__judge", "🧑‍⚖️ 심사위원: \"" + op[2] + "\"");
-          stage.appendChild(say);
-          var n = btn(st.i + 1 < SIM.length ? "다음" : "결과 보기");
-          n.addEventListener("click", function () { st.i++; step(); });
-          var rr = row();
-          rr.appendChild(n);
-          stage.appendChild(rr);
-        });
+        b._pts = op[1];
+        b.addEventListener("click", function () { decide(op, b); });
         list.appendChild(b);
       });
       stage.appendChild(list);
+      fill.style.width = "100%";
+      timer = setInterval(function () {
+        left -= 0.1;
+        fill.style.width = Math.max(0, left / SIM_TIME * 100) + "%";
+        fill.className = left < 5 ? "is-low" : "";
+        if (left <= 0) decide(null, null);
+      }, 100);
     }
     function end() {
-      var max = SIM.length * 3, sc = st.score, nb = record("sim", sc);
-      var verdict = sc >= 13 ? "🎉 1차 합격!" : sc >= 9 ? "🤔 보류 (다음에 한 번 더!)" : "😢 이번엔 아쉬워요";
+      clear();
+      var max = st.qs.length * 3, sc = st.score, nb = record("sim", sc);
+      var verdict = sc >= 26 ? "🏆 최종 합격 후보!" : sc >= 22 ? "🎉 1차 합격!" : sc >= 17 ? "🤔 보류 (다음에 한 번 더!)" : "😢 이번엔 아쉬워요";
+      stage.textContent = "";
       stage.appendChild(el("p", "g2__q", verdict));
-      go.hidden = false;
+      f.status.textContent = st.name + " 오디션 끝!";
+      go.hidden = false; pickBox.hidden = false;
       go.textContent = "다시 도전하기";
       A.result(f.panel, [verdict + " · " + sc + "/" + max + "점" + (nb ? " · 새 기록!" : ""),
-        "진짜 오디션 준비 팁은 원포인트 레슨 '오디션 잘 보는 법'에 있어요.", "학원에서는 선곡 · 스타일링 · 자기소개 · 무대 매너까지 같이 준비해요."],
-        "오디션 시뮬레이터 결과: " + verdict + " 너도 도전해 볼래?");
+        "최고의 선택 " + st.best + " / " + st.qs.length + "개 · 22점부터 1차 합격, 26점부터 최종 합격 후보",
+        "학원에서는 선곡 · 스타일링 · 자기소개 · 무대 매너까지 같이 준비해요."],
+        st.name + " 오디션 시뮬레이터 결과: " + verdict + " 너도 도전해 볼래?");
       var a = el("a", "game__btn game__btn--ghost", "오디션 잘 보는 법 보기");
       a.href = LESSON(223314503415);
       f.panel.querySelector(".game__result").appendChild(a);
+      st = null;
     }
-    go.addEventListener("click", function () { go.hidden = true; f.hideResult(); st = { i: 0, score: 0 }; step(); });
-    return { bestText: function (v) { return v + "/15점"; } };
+    go.addEventListener("click", function () {
+      var k = ag === "RANDOM" ? pick(Object.keys(SIM_AG)) : ag, A2 = SIM_AG[k];
+      go.hidden = true; f.hideResult(); pickBox.hidden = true;
+      var qs = shuffle(A2.qs).concat(shuffle(SIM_COMMON).slice(0, SIM_ROUNDS - A2.qs.length));
+      st = { name: A2.name, qs: shuffle(qs), i: 0, score: 0, best: 0 };
+      step();
+    });
+    drawPick();
+    return {
+      bestText: function (v) { return v + "점"; },
+      stop: function () { clear(); st = null; stage.textContent = ""; go.hidden = false; pickBox.hidden = false; go.textContent = "오디션장 들어가기"; }
+    };
   })());
 })();

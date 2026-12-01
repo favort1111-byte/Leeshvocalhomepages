@@ -208,3 +208,14 @@
 @media (max-width:640px){
   .arcade__evrow{grid-template-columns:1fr;gap:4px;}
 }
+/* 4줄 리듬 게임 곡 · 난이도 고르기 · 오디션 시뮬레이터 기획사 고르기 (2026-12-01) */
+.g2__lpick{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;margin:0 auto 8px;max-width:640px;}
+.g2__llab{font-size:13px;font-weight:700;margin-right:4px;opacity:.75;}
+.game .g2__lbtn{height:auto;min-height:40px;padding:6px 12px;font-size:14px;border-radius:999px;}
+.game .g2__lbtn--hard:not(.is-on){border-color:#B0412F;color:#B0412F;}
+.game .g2__lbtn--crazy:not(.is-on){background:#2B2522;color:#F6EBDD;border-color:#2B2522;}
+.g2__linfo{margin:0 0 10px;text-align:center;font-size:13px;opacity:.8;}
+.g2__timer{height:8px;max-width:520px;margin:0 auto 12px;border-radius:999px;background:rgba(0,0,0,.1);overflow:hidden;}
+.g2__timer i{display:block;height:100%;background:#2E6B45;transition:width .1s linear;}
+.g2__timer i.is-low{background:#B0412F;}
+.g2__tip{margin:8px auto 0;max-width:520px;padding:8px 14px;border-left:4px solid #E8C27A;font-size:14px;line-height:1.55;}
