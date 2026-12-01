@@ -160,7 +160,7 @@
         head.appendChild(add);
       }
       box.appendChild(pad);
-      if (!items.length) box.appendChild(el("p", "sys-note", r.write ? "아직 홈페이지에서 쓴 기록이 없어요. 위 버튼을 누르면 시트와 같은 순서(" + FIELDS.join(" → ") + ")로 바로 쓸 수 있어요." : "아직 홈페이지에서 쓴 기록이 없어요."));
+      if (!items.length) box.appendChild(el("p", "sys-note", r.write ? "아직 홈페이지에서 쓴 기록이 없어요. 위 버튼을 누르면 시트와 같은 순서(" + FIELDS.join(" → ") + ")로 바로 쓸 수 있어요." : "아직 원장님이 쓴 컨설팅 결과가 없어요. 원장님이 결과를 쓰면 여기에 바로 보여요."));
       items.forEach(function (n, i) {
         var card = el("article", "cn__card");
         var h = el("p", "cn__cardhead");

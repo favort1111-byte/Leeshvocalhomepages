@@ -2564,7 +2564,7 @@
         var mine = now.filter(function (x) { return (x.teacher || "담당 없음") === t; });
         var g = el("optgroup");
         g.label = t + " 선생님" + (left(t) ? " (퇴사)" : "") + " · " + mine.length + "명";
-        mine.forEach(function (x) { var o = el("option", null, x.name + " · " + (x.klass || x.section) + " · " + x.count + "회"); o.value = x.gid; g.appendChild(o); });
+        mine.forEach(function (x) { var o = el("option", null, x.name + " · " + (x.klass || x.section) + " · " + (x.pending ? "결과 아직" : x.count + "회")); o.value = x.gid; g.appendChild(o); });
         sel.appendChild(g);
       });
       // 시트의 "퇴원>" 뒤 탭 (원장님 2026-11-19 "백데이터 모두"): 원장님 · 관리자만 봄

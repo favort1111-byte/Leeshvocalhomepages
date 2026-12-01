@@ -484,12 +484,12 @@
             return x.section === sec && (!w || (x.name + " " + (x.klass || "")).indexOf(w) !== -1);
           });
           if (!hit.length) return;
-          groups.appendChild(el("p", "rv__label", sec === "일반" ? "일반 학생 (심화반 밖 · 홈페이지 결과) " + hit.length + "명" : sec + "반 " + hit.length + "명"));
+          groups.appendChild(el("p", "rv__label", sec === "일반" ? "일반 학생 (심화반 밖 · 컨설팅 신청) " + hit.length + "명" : sec + "반 " + hit.length + "명"));
           var row = el("div", "cs__chips");
           hit.forEach(function (x) {
             var b = button("", "sys-chip cs__chip" + (cur === x.gid ? " is-on" : ""));
             b.appendChild(el("b", null, x.name));
-            b.appendChild(el("span", null, [x.klass, x.teacher && "담당 " + x.teacher, x.count + "회"].filter(Boolean).join(" · ")));
+            b.appendChild(el("span", null, [x.klass, x.teacher && "담당 " + x.teacher, x.pending ? "결과 아직" : x.count + "회"].filter(Boolean).join(" · ")));
             b.addEventListener("click", function () { cur = x.gid; draw(); openOne(x); });
             row.appendChild(b);
           });
@@ -519,7 +519,7 @@
       var mine = now.filter(function (x) { return (x.teacher || "담당 없음") === t; });
       var g = el("optgroup");
       g.label = t + " 선생님" + (mine[0].left ? " (퇴사)" : "") + " · " + mine.length + "명";
-      mine.forEach(function (x) { var o = el("option", null, x.name + " · " + (x.klass || x.section) + " · " + x.count + "회"); o.value = x.gid; g.appendChild(o); });
+      mine.forEach(function (x) { var o = el("option", null, x.name + " · " + (x.klass || x.section) + " · " + (x.pending ? "결과 아직" : x.count + "회")); o.value = x.gid; g.appendChild(o); });
       sel.appendChild(g);
     });
     // 시트의 "퇴원>" 뒤 탭 (원장님 2026-11-19 "백데이터 모두"): 원장님 · 관리자에게만 옴
