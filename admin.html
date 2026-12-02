@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/system.css?v=ec012319">
+<link rel="stylesheet" href="css/system.css?v=24c46b7c">
 <link rel="stylesheet" href="css/admin.css?v=fdb414d3">
 </head>
 <body class="sys adm">
@@ -61,6 +61,7 @@
       <button type="button" role="tab" data-tab="journal" aria-selected="false">연습 일지 <span class="adm__badge" id="journalBadge" hidden></span></button>
       <button type="button" role="tab" data-tab="reviews" aria-selected="false">오디션 후기 <span class="adm__badge" id="reviewBadge" hidden></span></button>
       <button type="button" role="tab" data-tab="director" aria-selected="false">원장 컨설팅</button>
+      <button type="button" role="tab" data-tab="ipsi" aria-selected="false">입시 컨설팅</button>
       <button type="button" role="tab" data-tab="dropouts" aria-selected="false">퇴원·휴원 학생</button>
       <button type="button" role="tab" data-tab="feedback" aria-selected="false">컨설팅 신청</button>
       <button type="button" role="tab" data-tab="partners" aria-selected="false">제휴 신청 <span class="adm__badge" id="partnerBadge" hidden></span></button>
@@ -499,6 +500,13 @@
       <div class="cs__detail" id="dcDetail"></div>
     </section>
 
+    <!-- 입시 컨설팅 리포트 (원장님 2026-12-02): 원장님(선생님 화면 "원장님")만 쓰고, 관리자는 보기만 (js/ipsireport.js) -->
+    <section class="sys-card" data-panel="ipsi" hidden>
+      <h3 class="sys-h">입시 컨설팅 리포트</h3>
+      <p class="sys-note">원장님이 입시반 컨설팅 미팅 때 쓰는 리포트예요. 쓰기 · 고치기는 선생님 화면 "원장님" 계정에서만 되고, 관리자는 보기만 해요. 선생님은 담당 학생 것만, 학생 · 학부모에게는 안 보여요.</p>
+      <div id="ipBox"></div>
+    </section>
+
     <!-- 퇴원 · 휴원 학생 (원장님 2026-11-27): 선생님 「학생현황 확인」 시트의 '퇴원·휴원 학생' 탭, 1시간마다 (js/dropouts.js) -->
     <section class="sys-card" data-panel="dropouts" hidden>
       <h3 class="sys-h">퇴원 · 휴원 학생 (선생님별)</h3>
@@ -756,7 +764,8 @@
 <script src="js/fbstatus.js?v=dcea5374"></script>
 <script src="js/lessonroom.js?v=9eb107be"></script>
 <script src="js/dropouts.js?v=4b9bac5a"></script>
+<script src="js/ipsireport.js?v=544ba725"></script>
 <script src="js/consultnote.js?v=31a53b1b"></script>
-<script src="js/admin.js?v=70af51e0"></script>
+<script src="js/admin.js?v=9cbbe80d"></script>
 </body>
 </html>

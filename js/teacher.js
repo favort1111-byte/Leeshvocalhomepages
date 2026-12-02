@@ -140,6 +140,12 @@
     var cons = button("🎯 원장 컨설팅", "sys-link");
     cons.addEventListener("click", consultPage);
     side.appendChild(cons);
+    // 입시 컨설팅 리포트 (원장님 2026-12-02): 원장님만 쓰고, 선생님은 담당 학생 것만 보기 (js/ipsireport.js)
+    if (window.LeeshIpsi) {
+      var ipb = button("📝 입시 컨설팅", "sys-link");
+      ipb.addEventListener("click", ipsiPage);
+      side.appendChild(ipb);
+    }
     // 퇴원 · 휴원 학생 (원장님 2026-11-27): 선생님 「학생현황 확인」 시트의 탭을 1시간마다 가져와 보기만 (js/dropouts.js)
     if (window.LeeshDropouts) {
       var dpb = button("📋 퇴원·휴원 학생", "sys-link");
@@ -414,6 +420,19 @@
     var box = el("div");
     app.appendChild(box);
     LeeshLessonRoom.render(box, function (fn, args) { return LeeshAPI.rpc(fn, args); });
+  }
+
+  /* 입시 컨설팅 리포트 (원장님 2026-12-02): 원장님 종이 양식 그대로, 원장님만 쓰고 담당 선생님 · 관리자는 보기만 */
+  function ipsiPage() {
+    clear();
+    app.appendChild(header());
+    var back = button("← 담당 학생", "sys-link tch__back");
+    back.addEventListener("click", start);
+    app.appendChild(back);
+    app.appendChild(el("h3", "tch__name", "📝 입시 컨설팅 리포트"));
+    var box = el("div");
+    app.appendChild(box);
+    LeeshIpsi.render(box, function (fn, args) { return LeeshAPI.rpc(fn, args); });
   }
 
   /* 퇴원 · 휴원 학생 (원장님 2026-11-27): 자기 「학생현황 확인」 시트 탭 그대로, 원장님은 선생님 고르기 */

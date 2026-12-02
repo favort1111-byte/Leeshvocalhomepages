@@ -1038,6 +1038,40 @@
       save();
       return { ok: true };
     },
+    // 입시 컨설팅 리포트 (체험): 체험 관리자는 써 볼 수 있음 (실제는 선생님 화면 "원장님"만), 체험 선생님 안유정은 담당 학생 것만 보기
+    ipsi_reports_list: function (a, uid) {
+      var t = myTeacher(uid);
+      if (uid && !t) return fail("선생님 · 관리자만 볼 수 있어요.");
+      ipsiSeed();
+      var w = !uid || t.name === "원장님";
+      return { ok: true, write: w, items: db.ipsi.filter(function (r) { return ipsiCan(r, uid); }).map(ipsiJson).sort(function (x, y) { return x.day < y.day ? 1 : -1; }),
+        students: w ? db.members.filter(function (m) { return ["재원", "휴원", "외부"].indexOf(m.status) >= 0; }).map(function (m) {
+          return { id: m.id, name: m.name, status: m.status, teacher: /담당\s*(\S+)/.test(m.memo || "") ? RegExp.$1 : null }; }) : null };
+    },
+    ipsi_report_get: function (a, uid) {
+      ipsiSeed();
+      var r = db.ipsi.filter(function (x) { return x.id === a.p_id; })[0];
+      if (!r || !ipsiCan(r, uid)) return fail("이 리포트를 볼 수 없어요.");
+      var t = myTeacher(uid);
+      return { ok: true, write: !uid || (t && t.name === "원장님"), item: Object.assign(ipsiJson(r), { data: r.data }) };
+    },
+    ipsi_report_save: function (a, uid) {
+      if (uid && (myTeacher(uid) || {}).name !== "원장님") return fail("입시 컨설팅 리포트는 원장님만 쓸 수 있어요.");
+      ipsiSeed();
+      var r = a.p_id ? db.ipsi.filter(function (x) { return x.id === a.p_id; })[0] : null;
+      if (!r) { r = { id: ++db.next }; db.ipsi.push(r); }
+      r.member = a.p_member || null; r.name = a.p_name || ((db.members.filter(function (m) { return m.id === a.p_member; })[0] || {}).name) || "";
+      if (!r.name) return fail("학생 이름을 적어주세요.");
+      r.day = a.p_day; r.data = a.p_data; r.updated = new Date().toISOString();
+      save();
+      return { ok: true, id: r.id };
+    },
+    ipsi_report_delete: function (a, uid) {
+      if (uid && (myTeacher(uid) || {}).name !== "원장님") return fail("원장님만 지울 수 있어요.");
+      db.ipsi = (db.ipsi || []).filter(function (x) { return x.id !== a.p_id; });
+      save();
+      return { ok: true };
+    },
     admin_feedback_cancel: function (a) { db.fb.bookings = db.fb.bookings.filter(function (y) { return y.id !== a.p_booking; }); save(); return { ok: true }; },
     admin_feedback_slot: function (a) {
       fbSeed();
@@ -1930,6 +1964,29 @@
     return { st: st, en: st + n };
   }
   function lrDate(v) { return /^\d{4}-\d{2}-\d{2}$/.test(v || "") ? v : null; }
+  function ipsiSeed() {
+    if (db.ipsi) return;
+    db.ipsi = [{ id: ++db.next, member: "S002", name: "이하늘", day: addDays(todayStr(), -3), updated: new Date().toISOString(), data: {
+      info: { school: "○○중 3", year: "2027", month: "10", teacher: "안유정", kind: ["예고 입시", "오디션 병행"] },
+      targets: [{ school: "○○예고 실용음악과", p: true, s: true }, { school: "△△예고 뮤지컬과", p: true, t: true }, { school: "" }],
+      diag: { "음정": "강점", "박자 · 리듬": "보통", "발성 · 호흡": "보완", "내추럴 보이스": "강점", "고음": "보완", "톤 메이킹": "보통", "감정 표현": "강점", "표정": "보통", "스피치": "보완", "의상": "보통" },
+      strong: "음정이 정확하고 목소리 결이 자연스러워요. 감정 전달이 좋아요.", grow: "호흡을 먼저 채우고 고음에서 턱 힘 빼기. 시창 · 청음 기초부터.",
+      base: { "시창": "보완", "청음": "보통", "화성학 · 기초이론": "보완", "피아노 · 미디": "보통" }, special: ["댄스"], specialEtc: "",
+      classes: ["must:입시 모의실기", "pick:건반화성학", "extra:멘탈 관리"], road: "상시 레슨",
+      memo: "1지망 실기곡 2곡 정하기 (발라드 1 · 미디엄 1).\n12월부터 시창 · 청음 주 1회." } }];
+    save();
+  }
+  function todayStr() { return new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10); }
+  function ipsiCan(r, uid) {
+    if (!uid) return true;
+    var t = myTeacher(uid);
+    return !!t && (t.name === "원장님" || (!!r.member && teaches(t, r.member)));
+  }
+  function ipsiJson(r) {
+    var m = db.members.filter(function (x) { return x.id === r.member; })[0];
+    return { id: r.id, member: r.member, name: r.name, day: r.day, updated: r.updated, status: m ? m.status : null,
+      teacher: m && /담당\s*(\S+)/.test(m.memo || "") ? RegExp.$1 : null, kind: (r.data && r.data.info && r.data.info.kind) || [], school: (r.data && r.data.info && r.data.info.school) || "" };
+  }
   function myTeacher(uid) { return uid ? db.teachers.filter(function (x) { return x.kakao_user === uid && x.active; })[0] || null : null; }
   function teaches(t, mid) {
     var m = db.members.filter(function (x) { return x.id === mid; })[0];
