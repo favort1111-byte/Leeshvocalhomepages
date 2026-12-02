@@ -1038,10 +1038,10 @@
       save();
       return { ok: true };
     },
-    // 입시 컨설팅 리포트 (체험): 체험 관리자는 써 볼 수 있음 (실제는 선생님 화면 "원장님"만), 체험 선생님 안유정은 담당 학생 것만 보기
+    // 입시 컨설팅 리포트 (체험): 실제와 같게 관리자 · 원장님만 (체험 선생님 안유정은 못 봄)
     ipsi_reports_list: function (a, uid) {
       var t = myTeacher(uid);
-      if (uid && !t) return fail("선생님 · 관리자만 볼 수 있어요.");
+      if (uid && (!t || t.name !== "원장님")) return fail("입시 컨설팅 리포트는 지금 원장님 · 관리자만 볼 수 있어요.");
       ipsiSeed();
       var w = !uid || t.name === "원장님";
       return { ok: true, write: w, items: db.ipsi.filter(function (r) { return ipsiCan(r, uid); }).map(ipsiJson).sort(function (x, y) { return x.day < y.day ? 1 : -1; }),
@@ -1056,7 +1056,7 @@
       return { ok: true, write: !uid || (t && t.name === "원장님"), item: Object.assign(ipsiJson(r), { data: r.data }) };
     },
     ipsi_report_save: function (a, uid) {
-      if (uid && (myTeacher(uid) || {}).name !== "원장님") return fail("입시 컨설팅 리포트는 원장님만 쓸 수 있어요.");
+      if (uid && (myTeacher(uid) || {}).name !== "원장님") return fail("입시 컨설팅 리포트는 원장님 · 관리자만 쓸 수 있어요.");
       ipsiSeed();
       var r = a.p_id ? db.ipsi.filter(function (x) { return x.id === a.p_id; })[0] : null;
       if (!r) { r = { id: ++db.next }; db.ipsi.push(r); }
@@ -1067,7 +1067,7 @@
       return { ok: true, id: r.id };
     },
     ipsi_report_delete: function (a, uid) {
-      if (uid && (myTeacher(uid) || {}).name !== "원장님") return fail("원장님만 지울 수 있어요.");
+      if (uid && (myTeacher(uid) || {}).name !== "원장님") return fail("원장님 · 관리자만 지울 수 있어요.");
       db.ipsi = (db.ipsi || []).filter(function (x) { return x.id !== a.p_id; });
       save();
       return { ok: true };
@@ -1979,8 +1979,7 @@
   function todayStr() { return new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10); }
   function ipsiCan(r, uid) {
     if (!uid) return true;
-    var t = myTeacher(uid);
-    return !!t && (t.name === "원장님" || (!!r.member && teaches(t, r.member)));
+    return (myTeacher(uid) || {}).name === "원장님";
   }
   function ipsiJson(r) {
     var m = db.members.filter(function (x) { return x.id === r.member; })[0];

@@ -16,6 +16,8 @@ window.LEESH = {
   studentNotes: true,
   // 레슨실 (A1~A4, 원장님 2026-11-24): true = 선생님 화면에 "🎹 레슨실" 메뉴. 예약 · 바꾸기는 서버 settings.lesson_rooms_open(관리자 → 레슨실 "선생님 예약 열기"), 그 전엔 보기만.
   lessonRooms: true,
+  // 입시 컨설팅 리포트 선생님 보기 (2026-12-02 지금은 원장님 · 관리자만 → 열 때 서버 settings.ipsi_teachers도 true)
+  ipsiTeachers: false,
   // 연습실 예약 켜기. 원장님 2026-11-05: 학생들 다 가입시킨 뒤 한 번에 시작 → 잠깐 멈춤 ("준비 중", 서버도 settings.booking_open = false라 booking_create가 막음).
   // 다시 열 때는 둘 다: bookingOpen: true + update public.settings set booking_open = true;
   bookingOpen: false,

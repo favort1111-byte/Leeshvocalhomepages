@@ -140,8 +140,8 @@
     var cons = button("🎯 원장 컨설팅", "sys-link");
     cons.addEventListener("click", consultPage);
     side.appendChild(cons);
-    // 입시 컨설팅 리포트 (원장님 2026-12-02): 원장님만 쓰고, 선생님은 담당 학생 것만 보기 (js/ipsireport.js)
-    if (window.LeeshIpsi) {
+    // 입시 컨설팅 리포트 (원장님 2026-12-02): 지금은 원장님 · 관리자만 (선생님 보기는 나중에 cfg.ipsiTeachers + 서버 settings.ipsi_teachers)
+    if (window.LeeshIpsi && (me === "원장님" || cfg.ipsiTeachers)) {
       var ipb = button("📝 입시 컨설팅", "sys-link");
       ipb.addEventListener("click", ipsiPage);
       side.appendChild(ipb);
@@ -422,7 +422,7 @@
     LeeshLessonRoom.render(box, function (fn, args) { return LeeshAPI.rpc(fn, args); });
   }
 
-  /* 입시 컨설팅 리포트 (원장님 2026-12-02): 원장님 종이 양식 그대로, 원장님만 쓰고 담당 선생님 · 관리자는 보기만 */
+  /* 입시 컨설팅 리포트 (원장님 2026-12-02): 원장님 종이 양식 그대로, 지금은 원장님 · 관리자만 보고 씀 */
   function ipsiPage() {
     clear();
     app.appendChild(header());
