@@ -1,22 +1,13 @@
 /* 연말 소원나무 마을 (3D 미리보기)
    홈페이지 트리를 누르면 화면이 나무 쪽으로 열리며(줌인) 8비트 블록(복셀) 눈 마을로 들어감.
    땅을 누르면 걸어가고, 끌면 둘러보기 → 나무 앞에서 "소원 빌기" → 나무에 쪽지가 걸리고 "모두의 소원"에 익명으로.
-   미리보기라 서버에 안 보냄: 예시 소원 + 내가 쓴 소원은 이 기기(localStorage)에만. three.js r128 (cdnjs). WebGL이 안 되면 2D 소원나무로. */
+   소원은 서버(js/wishdata.js · public.wishes)에 · 보기는 누구나, 쓰기 · ♡는 로그인한 학원생 · 선생님. three.js r128 (cdnjs). WebGL이 안 되면 2D 소원나무로. */
 (function () {
+  if (Date.now() >= Date.parse('2026-12-26T00:00:00+09:00')) return; // 크리스마스까지만
   var THREE_URL = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
-  var KEY = 'leesh_wt_demo';
-  var SEED = [
-    ['내년에는 꼭 오디션 최종 합격하고 싶어요!', 24], ['고음에서 목 안 조이고 편하게 부르기 ♡', 17],
-    ['실기 시험 날 떨지 않고 연습한 만큼만 보여주기', 21], ['연습실에서 매일 1시간씩 꾸준히 연습하기', 9],
-    ['월말평가 단계 하나 올라가기!', 13], ['우리 학원 친구들 모두 원하는 곳에 합격하길 ✨', 30],
-    ['무대에서 자신감 있게 웃으면서 노래하고 싶어요', 15], ['가족들 모두 건강하고 행복하게 ♡', 19],
-    ['내가 만든 자작곡 한 곡 완성하기', 8], ['선생님이 해 주신 말 잊지 않고 계속 도전하기', 11]
-  ].map(function (s, i) { return { id: 's' + i, text: s[0], base: s[1], at: Date.now() - (i + 1) * 3600e3 * 5 }; });
-  function load() { try { var d = JSON.parse(localStorage.getItem(KEY) || '{}'); return { mine: d.mine || [], liked: d.liked || {} }; } catch (e) { return { mine: [], liked: {} }; } }
-  var st = load();
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
-  function all() { return st.mine.concat(SEED).sort(function (a, b) { return b.at - a.at; }); }
-  function likes(w) { return (w.base || 0) + (st.liked[w.id] ? 1 : 0); }
+  var D = window.LeeshWishData;
+  function all() { return D.items(); }
+  function likes(w) { return w.likes || 0; }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function ago(t) { var m = Math.round((Date.now() - t) / 60000); return m < 1 ? '방금' : m < 60 ? m + '분 전' : m < 1440 ? Math.round(m / 60) + '시간 전' : Math.round(m / 1440) + '일 전'; }
   var touch = matchMedia('(hover:none)').matches;
@@ -35,14 +26,15 @@
     '<div class="w3__mapw"><span class="w3__mapbow" aria-hidden="true"></span><canvas class="w3__map" width="240" height="240" aria-label="마을 지도 · 누르면 그곳으로 걸어가요"></canvas><p class="w3__maplab">✦ 마을 지도 ✦</p></div>' +
     '<button type="button" class="w3__lb">💌 모두의 소원 <b></b></button>' +
     '<aside class="w3__panel" hidden><div class="w3__ph"><b>💌 모두의 소원</b><span>작성자는 익명으로 보여요</span><button type="button" class="w3__pc" aria-label="닫기">✕</button></div><ul class="w3__list"></ul>' +
-      '<p class="w3__demo">🔎 미리보기 · 예시 소원 10개, 내가 쓴 소원은 이 기기에만 남아요</p></aside>' +
+      '<p class="w3__demo"></p></aside>' +
     '<div class="w3__pop" hidden></div><div class="w3__toast" hidden></div>' +
     '<div class="w3__load"><span>❄</span> 소원나무 마을로 가는 중…</div>' +
     '<div class="w3__modal" hidden><div class="w3__duo"><div class="w3__box" role="dialog" aria-modal="true" aria-labelledby="w3T">' +
       '<div class="w3__bow" aria-hidden="true"></div><p class="w3__mt" id="w3T">✏️ 소원 남기기</p>' +
       '<p class="w3__note"><b>익명</b>으로 남겨지는 연말 소원 메모 ♡<br><span>✓ 작성자 정보는 공개되지 않아요!</span></p>' +
       '<div class="w3__paper"><textarea maxlength="100" rows="4" placeholder="올해의 소원을 남겨 주세요. ♡"></textarea><span class="w3__cnt">0 / 100</span></div>' +
-      '<p class="w3__lock">🔒 소원 메모는 모두에게 공개되지만 작성자는 <b>익명</b>으로 표시돼요.</p>' +
+      '<p class="w3__lock">🔒 소원 메모는 모두에게 공개되지만 작성자는 <b>익명</b>으로 표시돼요. (12월 25일까지)</p>' +
+      '<p class="w3__err" hidden></p><button type="button" class="w3__login" hidden>💛 카카오로 로그인하러 가기</button>' +
       '<div class="w3__row"><button type="button" class="w3__no">취소</button><button type="button" class="w3__ok">✦ 남기기 ♡ ✦</button></div></div>' +
       // 소원 쓰는 창 옆: 다른 친구들이 남긴 익명 소원
       '<aside class="w3__side"><div class="w3__sh"><b>💌 모두의 소원 <i></i></b><span>작성자는 익명으로 보여요 · ♡로 응원해 주세요</span></div><ul class="w3__list w3__list--side"></ul></aside>' +
@@ -714,17 +706,32 @@
     lb.querySelector('b').textContent = ws.length; q('.w3__sh i').textContent = ws.length + '개';
     list.innerHTML = sideList.innerHTML = ws.map(function (w, i) {
       return '<li data-id="' + w.id + '"><span class="w3__ic w3__ic--' + (i % 3) + '">♥</span><div><p class="w3__who">익명' + (w.mine ? ' <em>내 소원</em>' : '') + ' · ' + ago(w.at) + '</p><p class="w3__txt">' + esc(w.text) + '</p></div>' +
-        '<button type="button" class="w3__like' + (st.liked[w.id] ? ' is-on' : '') + '" aria-label="응원하기">' + (st.liked[w.id] ? '♥' : '♡') + ' ' + likes(w) + '</button></li>';
-    }).join('');
+        (w.mine ? '<button type="button" class="w3__del" aria-label="내 소원 지우기">지우기</button>' : '') +
+        '<button type="button" class="w3__like' + (w.liked ? ' is-on' : '') + '" aria-label="응원하기">' + (w.liked ? '♥' : '♡') + ' ' + likes(w) + '</button></li>';
+    }).join('') || '<li class="w3__empty">아직 걸린 소원이 없어요. 첫 소원을 걸어 주세요 ♡</li>';
+    var inf = D.info();
+    q('.w3__demo').textContent = inf.can_write ? '내 소원은 노란 쪽지로 걸려요 · 하루 3개까지 · 12월 25일까지' : (inf.open ? '✏️ 소원 쓰기 · ♡ 응원은 학원생이 카카오로 로그인하면 할 수 있어요' : '소원나무는 크리스마스까지만 열려 있었어요 ♡');
   }
-  function find(id) { return all().filter(function (w) { return w.id === id; })[0]; }
-  function toggle(id) { if (st.liked[id]) delete st.liked[id]; else st.liked[id] = 1; save(); drawList(); if (popId === id) showPop(id); }
-  function likeClick(e) { var b = e.target.closest('.w3__like'); if (b) toggle(b.closest('li').dataset.id); }
+  function find(id) { return D.find(id); }
+  function toggle(id) {
+    if (!D.info().can_write) { toast('💛 <b>응원(♡)은 학원생만</b> 할 수 있어요<span>내 폴더에서 카카오로 로그인하면 돼요</span>'); return; }
+    D.like(id).then(function (r) { if (!r.ok) toast(r.error || '잠깐 연결이 안 됐어요'); drawList(); if (popId === id) showPop(id); });
+  }
+  function likeClick(e) {
+    var d = e.target.closest('.w3__del');
+    if (d) {
+      if (d.dataset.sure !== '1') { d.dataset.sure = '1'; d.textContent = '정말 지울까요?'; return; }
+      var id = d.closest('li').dataset.id;
+      D.del(id).then(function (r) { if (!r.ok) { toast(r.error || '잠깐 연결이 안 됐어요'); return; } if (popId === id) hidePop(); drawTags(); drawList(); });
+      return;
+    }
+    var b = e.target.closest('.w3__like'); if (b) toggle(b.closest('li').dataset.id);
+  }
   list.addEventListener('click', likeClick); sideList.addEventListener('click', likeClick);
   function showPop(id) {
     var w = find(id); popObj = tagById(id); if (!w || !popObj) return;
     popId = id;
-    pop.innerHTML = '<p class="w3__who">익명' + (w.mine ? ' <em>내 소원</em>' : '') + '</p><p class="w3__txt">' + esc(w.text) + '</p><button type="button" class="w3__like' + (st.liked[id] ? ' is-on' : '') + '">' + (st.liked[id] ? '♥' : '♡') + ' ' + likes(w) + '</button>';
+    pop.innerHTML = '<p class="w3__who">익명' + (w.mine ? ' <em>내 소원</em>' : '') + '</p><p class="w3__txt">' + esc(w.text) + '</p><button type="button" class="w3__like' + (w.liked ? ' is-on' : '') + '">' + (w.liked ? '♥' : '♡') + ' ' + likes(w) + '</button>';
     pop.hidden = false; placePop();
   }
   function hidePop() { pop.hidden = true; popId = null; popObj = null; }
@@ -742,21 +749,35 @@
   q('.w3__pc').addEventListener('click', function () { panel.hidden = true; });
 
   // ---------- 소원 쓰기 ----------
-  function openModal() { drawList(); sideList.scrollTop = 0; panel.hidden = true; modal.hidden = false; ta.value = ''; cnt.textContent = '0 / 100'; keys = {}; hidePop(); setTimeout(function () { ta.focus(); }, 60); }
+  var errEl = q('.w3__err'), loginBtn = q('.w3__login'), okBtn = q('.w3__ok');
+  function showErr(msg, needLogin) { errEl.textContent = msg || ''; errEl.hidden = !msg; loginBtn.hidden = !needLogin; }
+  function openModal() {
+    drawList(); sideList.scrollTop = 0; panel.hidden = true; modal.hidden = false; ta.value = ''; cnt.textContent = '0 / 100'; keys = {}; hidePop();
+    var inf = D.info();
+    ta.disabled = okBtn.disabled = !inf.can_write;
+    if (!inf.open) showErr('소원나무는 크리스마스까지만 열려 있었어요. 고마워요 ♡', false);
+    else if (!inf.can_write) showErr('소원은 학원생만 남길 수 있어요. 내 폴더에서 카카오로 로그인한 뒤 다시 와 주세요 ♡', true);
+    else { showErr(''); setTimeout(function () { ta.focus(); }, 60); }
+  }
+  loginBtn.addEventListener('click', function () { D.login(); });
   function closeModal() { modal.hidden = true; }
   ta.addEventListener('input', function () { cnt.textContent = ta.value.length + ' / 100'; });
   q('.w3__no').addEventListener('click', closeModal);
   modal.addEventListener('click', function (e) { if (e.target === modal || e.target.classList.contains('w3__duo')) closeModal(); });
-  q('.w3__ok').addEventListener('click', function () {
+  okBtn.addEventListener('click', function () {
     var v = ta.value.trim();
     if (!v) { ta.focus(); ta.placeholder = '소원을 한 줄이라도 적어 주세요 ♡'; return; }
-    var w = { id: 'm' + Date.now(), text: v, base: 0, at: Date.now(), mine: true };
-    st.mine.unshift(w); st.mine = st.mine.slice(0, 20); save();
-    modal.hidden = true;
-    drawTags(); drawList();
-    var t = tagById(w.id);
-    if (t) { var p = new T.Vector3(); t.getWorldPosition(p); p.y -= 0.5; burst(p); t.scale.set(0.01, 0.01, 0.01); t.userData.grow = 0; }
-    setTimeout(function () { showPop(w.id); if (root.clientWidth >= 760) { panel.hidden = false; list.scrollTop = 0; } }, 700);
+    okBtn.disabled = true; showErr('');
+    D.add(v).then(function (r) {
+      okBtn.disabled = false;
+      if (!r.ok) { showErr(r.error || '잠깐 연결이 안 됐어요. 한 번 더 눌러 주세요.', /로그인/.test(r.error || '')); return; }
+      var id = String(r.id);
+      modal.hidden = true;
+      drawTags(); drawList();
+      var t = tagById(id);
+      if (t) { var p = new T.Vector3(); t.getWorldPosition(p); p.y -= 0.5; burst(p); t.scale.set(0.01, 0.01, 0.01); t.userData.grow = 0; }
+      setTimeout(function () { showPop(id); if (root.clientWidth >= 760) { panel.hidden = false; list.scrollTop = 0; } }, 700);
+    });
   });
 
   // ---------- 걷기 · 시점 ----------
@@ -919,6 +940,7 @@
       try { if (!built) build(); } catch (err) { console.error(err); close(); if (window.LeeshWishTree) window.LeeshWishTree.open(); return; }
       pos = { x: 0, z: 28 }; face = Math.PI; yaw = 0; pitch = 0.3; dist = 17; goal = null; keys = {}; setNear(false);
       drawTags(); drawList(); resize();
+      D.refresh().then(function () { if (!root.hidden) { drawTags(); drawList(); } });
       requestAnimationFrame(function () {
         root.classList.add('is-open'); loadEl.hidden = true; titleEl.classList.remove('is-fold'); clearTimeout(foldT); if (root.clientWidth < 700) foldT = setTimeout(function () { titleEl.classList.add('is-fold'); }, 9000);
         tOpen = performance.now(); last = 0; if (!raf) raf = requestAnimationFrame(loop);
@@ -973,6 +995,11 @@
     '.w3__txt{margin:0;font-size:14px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}' +
     '.w3__like{flex:none;border:0;background:none;color:#C9787A;font:700 13px "Gmarket Sans",sans-serif;cursor:pointer;padding:4px 2px;min-height:32px}.w3__like.is-on{color:#E8546E}' +
     '.w3__demo{margin:0;padding:8px 12px 12px;font-size:11px;color:#A88E8A;text-align:center}' +
+    '.w3__empty{display:block!important;padding:18px 12px;text-align:center;color:#8A6E6B;font-size:13px}' +
+    '.w3__del{flex:none;align-self:center;margin-right:4px;padding:3px 7px;border:0;background:#F1E4DE;color:#8A5A55;font:inherit;font-size:11px;cursor:pointer}' +
+    '.w3__ok:disabled,.w3__go:disabled{opacity:.45;cursor:default}.w3__paper textarea:disabled{background:#F4EEEC}' +
+    '.w3__err{margin:10px 0 0;font-size:13px;line-height:1.5;text-align:center;color:#C0392B}' +
+    '.w3__login{display:block;margin:8px auto 0;padding:9px 14px;border:0;background:#FEE500;color:#3A1D1D;font:inherit;font-size:14px;font-weight:700;cursor:pointer}.w3__login[hidden]{display:none}' +
     '.w3__pop{position:absolute;z-index:2;width:min(240px,70vw);transform:translate(-50%,calc(-100% - 14px));padding:10px 12px;background:#FFF8EE;color:#3E2C2E;box-shadow:' + PX('#3E2C2E', 3) + ',6px 6px 0 3px rgba(0,0,0,.3)}' +
     '.w3__toast{position:absolute;left:50%;top:96px;transform:translateX(-50%);z-index:3;max-width:min(440px,calc(100% - 24px));padding:12px 16px;text-align:center;font-size:15px;line-height:1.45;background:#FFF8EE;color:#3E2C2E;box-shadow:' + PX('#D62B35', 3) + ',6px 6px 0 3px rgba(0,0,0,.3)}' +
     '.w3__toast b{color:#D62B35}.w3__toast span{display:block;margin-top:3px;font-size:11.5px;color:#8A6E6B}' +

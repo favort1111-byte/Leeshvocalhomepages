@@ -1,25 +1,11 @@
-/* 연말 소원나무 (미리보기): 나무를 누르면 펼쳐지는 8비트 소원나무 화면
+/* 연말 소원나무 (WebGL이 안 될 때 2D): 나무를 누르면 펼쳐지는 8비트 소원나무 화면
    캐릭터를 걸어서 나무 앞까지 → 소원 남기기 → 나무에 쪽지가 걸리고 "모두의 소원"에 익명으로 올라감
-   미리보기라 서버에 안 보냄: 예시 소원 + 내가 쓴 소원은 이 기기(localStorage)에만 */
+   소원은 서버(js/wishdata.js)에 · 쓰기 · ♡는 로그인한 학원생 · 선생님만 · 12/25까지 */
 (function () {
-  var KEY = 'leesh_wt_demo';
-  var SEED = [
-    ['내년에는 꼭 오디션 최종 합격하고 싶어요!', 24],
-    ['고음에서 목 안 조이고 편하게 부르기 ♡', 17],
-    ['실기 시험 날 떨지 않고 연습한 만큼만 보여주기', 21],
-    ['연습실에서 매일 1시간씩 꾸준히 연습하기', 9],
-    ['월말평가 단계 하나 올라가기!', 13],
-    ['우리 학원 친구들 모두 원하는 곳에 합격하길 ✨', 30],
-    ['무대에서 자신감 있게 웃으면서 노래하고 싶어요', 15],
-    ['가족들 모두 건강하고 행복하게 ♡', 19],
-    ['내가 만든 자작곡 한 곡 완성하기', 8],
-    ['선생님이 해 주신 말 잊지 않고 계속 도전하기', 11]
-  ].map(function (s, i) { return { id: 's' + i, text: s[0], base: s[1], at: Date.now() - (i + 1) * 3600e3 * 5 }; });
-  function load() { try { var d = JSON.parse(localStorage.getItem(KEY) || '{}'); return { mine: d.mine || [], liked: d.liked || {} }; } catch (e) { return { mine: [], liked: {} }; } }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
-  var st = load();
-  function all() { return st.mine.concat(SEED).sort(function (a, b) { return b.at - a.at; }); }
-  function likes(w) { return (w.base || 0) + (st.liked[w.id] ? 1 : 0); }
+  if (Date.now() >= Date.parse('2026-12-26T00:00:00+09:00')) return; // 크리스마스까지만
+  var D = window.LeeshWishData;
+  function all() { return D.items(); }
+  function likes(w) { return w.likes || 0; }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function ago(t) { var m = Math.round((Date.now() - t) / 60000); return m < 1 ? '방금' : m < 60 ? m + '분 전' : m < 1440 ? Math.round(m / 60) + '시간 전' : Math.round(m / 1440) + '일 전'; }
 
@@ -65,11 +51,11 @@
           '<p class="wt__ss">작성자는 익명으로 보여요</p><ul class="wt__list"></ul></aside>' +
       '</div>' +
       '<div class="wt__info">' +
-        '<div><b>🎁 이벤트 안내</b><span>소원을 익명으로 적어 소원나무에 걸어 보세요. 친구 소원에 ♡로 응원할 수 있어요.</span></div>' +
-        '<div><b>🌱 참여 기간</b><span>12월 ○일 ~ 12월 31일 <i>(예시 · 정하기)</i></span></div>' +
-        '<div><b>♡ 참여 혜택</b><span>참여한 학생 중 추첨 선물 <i>(예시 · 정하기)</i></span></div>' +
+        '<div><b>🎄 연말 소원나무</b><span>소원을 익명으로 적어 소원나무에 걸어 보세요. 친구 소원에 ♡로 응원할 수 있어요.</span></div>' +
+        '<div><b>🌱 기간</b><span>12월 25일(금) 크리스마스까지</span></div>' +
+        '<div><b>💛 참여</b><span>학원생은 카카오로 로그인하면 소원을 쓰고 응원할 수 있어요 (하루 3개)</span></div>' +
       '</div>' +
-      '<p class="wt__demo">🔎 미리보기예요. 위의 소원 10개는 예시이고, 내가 쓴 소원은 이 기기에만 남아요 (서버로 안 보냄).</p>' +
+      '<p class="wt__demo"></p>' +
     '</div>' +
     '<div class="wt__modal" hidden><div class="wt__box" role="dialog" aria-modal="true" aria-labelledby="wtT">' +
       '<div class="wt__bow" aria-hidden="true"></div>' +
@@ -77,6 +63,7 @@
       '<p class="wt__note"><b>익명</b>으로 남겨지는 연말 소원 메모 ♡<br><span>✓ 작성자 정보는 공개되지 않아요!</span></p>' +
       '<div class="wt__paper"><textarea maxlength="100" rows="4" placeholder="올해의 소원을 남겨 주세요. ♡"></textarea><span class="wt__cnt">0 / 100</span></div>' +
       '<p class="wt__lock">🔒 소원 메모는 모두에게 공개되지만 작성자는 <b>익명</b>으로 표시돼요.</p>' +
+      '<p class="wt__err" hidden></p><button type="button" class="wt__login" hidden>💛 카카오로 로그인하러 가기</button>' +
       '<div class="wt__row"><button type="button" class="wt__no">취소</button><button type="button" class="wt__go">✦ 남기기 ♡ ✦</button></div>' +
     '</div></div>';
   document.body.appendChild(root);
@@ -187,17 +174,32 @@
     }).join('');
     list.innerHTML = ws.map(function (w, i) {
       return '<li data-id="' + w.id + '"><span class="wt__ic wt__ic--' + (i % 3) + '">♥</span><div><p class="wt__who">익명' + (w.mine ? ' <em>내 소원</em>' : '') + ' · ' + ago(w.at) + '</p><p class="wt__txt">' + esc(w.text) + '</p></div>' +
-        '<button type="button" class="wt__like' + (st.liked[w.id] ? ' is-on' : '') + '" aria-label="응원하기">' + (st.liked[w.id] ? '♥' : '♡') + ' ' + likes(w) + '</button></li>';
-    }).join('');
+        (w.mine ? '<button type="button" class="wt__del">지우기</button>' : '') +
+        '<button type="button" class="wt__like' + (w.liked ? ' is-on' : '') + '" aria-label="응원하기">' + (w.liked ? '♥' : '♡') + ' ' + likes(w) + '</button></li>';
+    }).join('') || '<li class="wt__empty">아직 걸린 소원이 없어요. 첫 소원을 걸어 주세요 ♡</li>';
+    var inf = D.info();
+    q('.wt__demo').textContent = inf.can_write ? '내 소원은 노란 쪽지로 걸려요 · 하루 3개까지' : (inf.open ? '✏️ 소원 쓰기 · ♡ 응원은 학원생이 카카오로 로그인하면 할 수 있어요' : '소원나무는 크리스마스까지만 열려 있었어요 ♡');
   }
-  function find(id) { return all().filter(function (w) { return w.id === id; })[0]; }
-  function toggle(id) { if (st.liked[id]) delete st.liked[id]; else st.liked[id] = 1; save(); draw(); if (!pop.hidden && pop.dataset.id === id) showPop(id); }
-  list.addEventListener('click', function (e) { var b = e.target.closest('.wt__like'); if (b) toggle(b.closest('li').dataset.id); });
+  function find(id) { return D.find(id); }
+  function toggle(id) {
+    if (!D.info().can_write) { alert('응원(♡)은 학원생만 할 수 있어요. 내 폴더에서 카카오로 로그인해 주세요.'); return; }
+    D.like(id).then(function (r) { if (!r.ok) alert(r.error || '잠깐 연결이 안 됐어요'); draw(); if (!pop.hidden && pop.dataset.id === id) showPop(id); });
+  }
+  list.addEventListener('click', function (e) {
+    var d = e.target.closest('.wt__del');
+    if (d) {
+      if (d.dataset.sure !== '1') { d.dataset.sure = '1'; d.textContent = '정말 지울까요?'; return; }
+      var id = d.closest('li').dataset.id;
+      D.del(id).then(function (r) { if (!r.ok) { alert(r.error || '잠깐 연결이 안 됐어요'); return; } pop.hidden = true; draw(); });
+      return;
+    }
+    var b = e.target.closest('.wt__like'); if (b) toggle(b.closest('li').dataset.id);
+  });
   function showPop(id) {
     var w = find(id), t = tags.querySelector('[data-id="' + id + '"]'); if (!w || !t) return;
     pop.dataset.id = id;
     pop.innerHTML = '<p class="wt__who">익명' + (w.mine ? ' <em>내 소원</em>' : '') + '</p><p class="wt__txt">' + esc(w.text) + '</p>' +
-      '<button type="button" class="wt__like' + (st.liked[id] ? ' is-on' : '') + '">' + (st.liked[id] ? '♥' : '♡') + ' ' + likes(w) + '</button>';
+      '<button type="button" class="wt__like' + (w.liked ? ' is-on' : '') + '">' + (w.liked ? '♥' : '♡') + ' ' + likes(w) + '</button>';
     var sb = stage.getBoundingClientRect(), tb = t.getBoundingClientRect();
     var x = (tb.left + tb.width / 2 - sb.left) / sb.width * 100, y = (tb.top + tb.height / 2 - sb.top) / sb.height * 100;
     pop.style.left = Math.max(16, Math.min(84, x)) + '%'; pop.style.top = y + '%';
@@ -208,34 +210,48 @@
   pop.addEventListener('click', function (e) { if (e.target.closest('.wt__like')) toggle(pop.dataset.id); });
 
   // 소원 쓰기 창
-  function openModal() { modal.hidden = false; ta.value = ''; cnt.textContent = '0 / 100'; dir = 0; keys = {}; setTimeout(function () { ta.focus(); }, 60); }
+  var errEl = q('.wt__err'), loginBtn = q('.wt__login'), goBtn = q('.wt__go');
+  function showErr(msg, needLogin) { errEl.textContent = msg || ''; errEl.hidden = !msg; loginBtn.hidden = !needLogin; }
+  function openModal() {
+    modal.hidden = false; ta.value = ''; cnt.textContent = '0 / 100'; dir = 0; keys = {};
+    var inf = D.info();
+    ta.disabled = goBtn.disabled = !inf.can_write;
+    if (!inf.open) showErr('소원나무는 크리스마스까지만 열려 있었어요. 고마워요 ♡', false);
+    else if (!inf.can_write) showErr('소원은 학원생만 남길 수 있어요. 내 폴더에서 카카오로 로그인한 뒤 다시 와 주세요 ♡', true);
+    else { showErr(''); setTimeout(function () { ta.focus(); }, 60); }
+  }
+  loginBtn.addEventListener('click', function () { D.login(); });
   function closeModal() { modal.hidden = true; stage.focus({ preventScroll: true }); }
   ta.addEventListener('input', function () { cnt.textContent = ta.value.length + ' / 100'; });
   q('.wt__no').addEventListener('click', closeModal);
   modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
-  q('.wt__go').addEventListener('click', function () {
+  goBtn.addEventListener('click', function () {
     var v = ta.value.trim();
     if (!v) { ta.focus(); ta.placeholder = '소원을 한 줄이라도 적어 주세요 ♡'; return; }
     var from = ta.getBoundingClientRect();
-    var w = { id: 'm' + Date.now(), text: v, base: 0, at: Date.now(), mine: true };
-    st.mine.unshift(w); st.mine = st.mine.slice(0, 20); save();
-    modal.hidden = true;
-    // 별이 나무로 날아가서 쪽지가 됨
-    var b = treeL.getBoundingClientRect(), s = SLOTS[0];
-    var star = document.createElement('div'); star.className = 'wt__star';
-    star.style.left = (from.left + from.width / 2) + 'px'; star.style.top = (from.top + from.height / 2) + 'px';
-    document.body.appendChild(star);
-    var tx = b.left + b.width * s[0] / 100, ty = b.top + b.height * s[1] / 100;
-    requestAnimationFrame(function () { requestAnimationFrame(function () { star.style.transform = 'translate(' + (tx - parseFloat(star.style.left)) + 'px,' + (ty - parseFloat(star.style.top)) + 'px) scale(.7)'; }); });
-    setTimeout(function () {
-      star.remove(); draw();
-      var t = tags.querySelector('[data-id="' + w.id + '"]'); if (t) t.classList.add('is-new');
-      showPop(w.id);
-      list.scrollTop = 0;
-    }, 1250);
+    goBtn.disabled = true; showErr('');
+    D.add(v).then(function (r) {
+      goBtn.disabled = false;
+      if (!r.ok) { showErr(r.error || '잠깐 연결이 안 됐어요. 한 번 더 눌러 주세요.', /로그인/.test(r.error || '')); return; }
+      var id = String(r.id);
+      modal.hidden = true;
+      // 별이 나무로 날아가서 쪽지가 됨
+      var b = treeL.getBoundingClientRect(), s = SLOTS[0];
+      var star = document.createElement('div'); star.className = 'wt__star';
+      star.style.left = (from.left + from.width / 2) + 'px'; star.style.top = (from.top + from.height / 2) + 'px';
+      document.body.appendChild(star);
+      var tx = b.left + b.width * s[0] / 100, ty = b.top + b.height * s[1] / 100;
+      requestAnimationFrame(function () { requestAnimationFrame(function () { star.style.transform = 'translate(' + (tx - parseFloat(star.style.left)) + 'px,' + (ty - parseFloat(star.style.top)) + 'px) scale(.7)'; }); });
+      setTimeout(function () {
+        star.remove(); draw();
+        var t = tags.querySelector('[data-id="' + id + '"]'); if (t) t.classList.add('is-new');
+        showPop(id);
+        list.scrollTop = 0;
+      }, 1250);
+    });
   });
 
-  function open() { root.hidden = false; document.documentElement.style.overflow = 'hidden'; draw(); drawBar(); place(); t0 = 0; run(); setTimeout(function () { stage.focus({ preventScroll: true }); }, 80); }
+  function open() { root.hidden = false; document.documentElement.style.overflow = 'hidden'; draw(); drawBar(); place(); t0 = 0; run(); D.refresh().then(function () { if (!root.hidden) draw(); }); setTimeout(function () { stage.focus({ preventScroll: true }); }, 80); }
   function close() { root.hidden = true; modal.hidden = true; pop.hidden = true; document.documentElement.style.overflow = ''; dir = 0; dz = 0; keys = {}; goal = null; }
   q('.wt__x').addEventListener('click', close);
   root.addEventListener('click', function (e) { if (e.target === root) close(); });
@@ -303,6 +319,11 @@
     '.wt__info>div{background:#FFF8EE;color:#3E2C2E;padding:12px 14px;box-shadow:' + PX('#E8C7C0', 3) + '}' +
     '.wt__info b{display:block;font-size:15px;margin-bottom:5px}.wt__info span{font-size:13px;line-height:1.5}.wt__info i{font-style:normal;color:#C9787A}' +
     '.wt__demo{margin:14px 0 0;font-size:12px;color:#D9C2B8;text-align:center}' +
+    '.wt__empty{display:block!important;padding:16px 10px;text-align:center;color:#8A6E6B;font-size:13px}' +
+    '.wt__del{flex:none;align-self:center;margin-right:4px;padding:3px 7px;border:0;background:#F1E4DE;color:#8A5A55;font:inherit;font-size:11px;cursor:pointer}' +
+    '.wt__ok:disabled,.wt__go:disabled{opacity:.45;cursor:default}.wt__paper textarea:disabled{background:#F4EEEC}' +
+    '.wt__err{margin:10px 0 0;font-size:13px;line-height:1.5;text-align:center;color:#C0392B}' +
+    '.wt__login{display:block;margin:8px auto 0;padding:9px 14px;border:0;background:#FEE500;color:#3A1D1D;font:inherit;font-size:14px;font-weight:700;cursor:pointer}.wt__login[hidden]{display:none}' +
     '.wt__modal{position:fixed;inset:0;z-index:9100;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(20,10,14,.6)}' +
     '.wt__box{position:relative;width:min(440px,100%);background:#FFF4F2;color:#3E2C2E;padding:28px 20px 18px;box-sizing:border-box;box-shadow:' + PX('#E8B4BC', 4) + ',10px 10px 0 4px rgba(0,0,0,.35);animation:xpop .3s steps(3)}' +
     '.wt__bow{position:absolute;left:50%;top:-22px;width:64px;height:30px;margin-left:-32px;background:' +

@@ -185,6 +185,7 @@
     if (name === "lroom" && window.LeeshLessonRoom) LeeshLessonRoom.render($("#lroomBox"), rpcCall);
     if (name === "adminlog") loadLog();
     if (name === "gameevent") loadGameEvent();
+    if (name === "wishes") loadWishes();
     if (name === "kakao") loadKakao();
     if (name === "partners") loadPartners();
     if (name === "teachers") { loadTeachers(); loadLessonSync(); }
@@ -3336,6 +3337,38 @@
     });
   }
   $("#gameEventReload").addEventListener("click", function () { loadGameEvent(); });
+
+  // 연말 소원나무 (원장님 2026-12-04): 누가 썼는지는 여기서만 · 숨기기 / 다시 보이기
+  function loadWishes() {
+    var list = $("#wishList");
+    list.textContent = ""; list.appendChild(el("li", "sys-empty", "불러오는 중…"));
+    api("rpc/admin_wishes", { method: "POST", body: {} }).then(function (res) {
+      var d = res.data || {};
+      list.textContent = "";
+      if (!res.ok || !d.ok) { list.appendChild(el("li", "sys-msg sys-msg--error", d.error || friendly(res, "불러오지 못했어요."))); return; }
+      var items = d.items || [], hid = items.filter(function (w) { return w.hidden; }).length;
+      $("#wishCount").textContent = "소원 " + items.length + "개" + (hid ? " · 숨긴 것 " + hid + "개" : "");
+      if (!items.length) { list.appendChild(el("li", "sys-empty", "아직 걸린 소원이 없어요.")); return; }
+      items.forEach(function (w) {
+        var li = el("li", "adm__card" + (w.hidden ? " is-done" : ""));
+        li.appendChild(el("p", "adm__meta", logTime(w.at) + " · " + w.who + " · ♡ " + w.likes + (w.hidden ? " · 숨김" : "")));
+        li.appendChild(el("p", null, w.text));
+        var b = el("button", "sys-btn sys-btn--ghost", w.hidden ? "다시 보이기" : "숨기기");
+        b.type = "button";
+        b.addEventListener("click", function () {
+          b.disabled = true;
+          api("rpc/admin_wish_hide", { method: "POST", body: { p_id: w.id, p_hide: !w.hidden } }).then(function (r) {
+            b.disabled = false;
+            if (!r.ok || !(r.data || {}).ok) { alert(((r.data || {}).error) || "바꾸지 못했어요."); return; }
+            loadWishes();
+          });
+        });
+        li.appendChild(b);
+        list.appendChild(li);
+      });
+    });
+  }
+  $("#wishReload").addEventListener("click", function () { loadWishes(); });
 
   function loadLog(more) {
     var list = $("#logList"), last = logState.items[logState.items.length - 1];

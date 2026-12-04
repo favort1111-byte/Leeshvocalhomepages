@@ -335,6 +335,25 @@
     return { ok: true, id: m.id, name: m.name, via: via, mustChange: via !== "kakao" && !!m.must_change_pin };
   }
   // 예약 · 취소 · 내 폴더: a temporary 0000 PIN has to be changed first (private.check_ready)
+  // 소원나무 (체험)
+  function wishDb() {
+    if (!db.wishes) {
+      var ago = function (h) { return new Date(Date.now() - h * 36e5).toISOString(); };
+      db.wishes = { seq: 4, items: [
+        { id: 1, text: '내년에는 오디션 최종 합격! (체험 모드 예시)', at: ago(30), who: '예시', likes: ['x1', 'x2', 'x3'], hidden: false },
+        { id: 2, text: '고음에서 목 안 조이고 편하게 부르기 ♡ (체험 모드 예시)', at: ago(20), who: '예시', likes: ['x1'], hidden: false },
+        { id: 3, text: '월말평가 단계 하나 올라가기 (체험 모드 예시)', at: ago(8), who: '예시', likes: [], hidden: false },
+        { id: 4, text: '숨긴 소원 예시 (관리자 화면에서만 보여요)', at: ago(3), who: '예시', likes: [], hidden: true }
+      ] };
+    }
+    return db.wishes;
+  }
+  function wishMe(uid) {
+    if (!uid) return null;
+    var m = checkMember('', '', uid); if (m && m.ok) return m.name + ' (' + m.id + ')';
+    var t = (db.teachers || []).filter(function (x) { return x.kakao_user === uid; })[0];
+    return t ? 't:' + t.name : null;
+  }
   function checkReady(id, pin, uid) {
     var who = checkMember(id, pin, uid);
     if (who.ok && who.mustChange) return { ok: false, code: "must_change", error: "처음 비밀번호를 새로 정해주세요." };
@@ -519,6 +538,44 @@
       db.practice_photos = db.practice_photos.filter(function (x) { return x !== p; });
       save();
       return { ok: true, path: p.path };
+    },
+    // 연말 소원나무 (체험): 가짜 소원 몇 개 · 학생 · 선생님은 쓰기 · ♡
+    wish_list: function (a, uid) {
+      var me = wishMe(uid), w = wishDb();
+      return { ok: true, open: true, login: !!uid, can_write: !!me, items: w.items.filter(function (x) { return !x.hidden; }).map(function (x) {
+        return { id: x.id, text: x.text, at: x.at, likes: x.likes.length, mine: !!me && x.who === me, liked: !!uid && x.likes.indexOf(uid) >= 0 };
+      }).sort(function (x, y) { return x.at < y.at ? 1 : -1; }) };
+    },
+    wish_add: function (a, uid) {
+      var me = wishMe(uid), w = wishDb(), v = String(a.p_text || '').trim().replace(/\s+/g, ' ');
+      if (!me) return fail('소원은 학원생만 남길 수 있어요. 내 폴더에서 카카오로 로그인해 주세요.');
+      if (!v) return fail('소원을 한 줄이라도 적어 주세요.');
+      if (v.length > 100) return fail('100자까지 쓸 수 있어요.');
+      if (w.items.filter(function (x) { return x.who === me && Date.now() - Date.parse(x.at) < 864e5; }).length >= 3) return fail('소원은 하루에 3개까지 남길 수 있어요.');
+      var id = ++w.seq; w.items.push({ id: id, text: v, at: new Date().toISOString(), who: me, likes: [], hidden: false }); save();
+      return { ok: true, id: id };
+    },
+    wish_delete: function (a, uid) {
+      var me = wishMe(uid), w = wishDb(), n = w.items.length;
+      w.items = w.items.filter(function (x) { return !(x.id === +a.p_id && me && x.who === me); });
+      if (w.items.length === n) return fail('내가 남긴 소원만 지울 수 있어요.');
+      save(); return { ok: true };
+    },
+    wish_like: function (a, uid) {
+      if (!wishMe(uid)) return fail('응원은 학원생만 할 수 있어요. 내 폴더에서 카카오로 로그인해 주세요.');
+      var x = wishDb().items.filter(function (y) { return y.id === +a.p_id; })[0];
+      if (!x) return fail('없는 소원이에요.');
+      var i = x.likes.indexOf(uid); if (i >= 0) x.likes.splice(i, 1); else x.likes.push(uid);
+      save(); return { ok: true, liked: i < 0, likes: x.likes.length };
+    },
+    admin_wishes: function () {
+      return { ok: true, ends: '2026-12-25T15:00:00Z', items: wishDb().items.slice().sort(function (x, y) { return x.at < y.at ? 1 : -1; }).map(function (x) {
+        return { id: x.id, text: x.text, at: x.at, hidden: x.hidden, likes: x.likes.length, who: x.who.indexOf('t:') === 0 ? x.who.slice(2) + ' 선생님' : x.who };
+      }) };
+    },
+    admin_wish_hide: function (a) {
+      var x = wishDb().items.filter(function (y) { return y.id === +a.p_id; })[0];
+      if (!x) return fail('없는 소원이에요.'); x.hidden = !!a.p_hide; save(); return { ok: true };
     },
     teacher_visit_month: function (a) {
       // 신청 마감 = 마감일(없으면 전날) 오후 6시 (원장님 2026-11-25)

@@ -70,6 +70,7 @@
       <button type="button" role="tab" data-tab="suggest" aria-selected="false">건의함 <span class="adm__badge" id="suggestBadge" hidden></span></button>
       <button type="button" role="tab" data-tab="kakao" aria-selected="false">카톡 보내기</button>
       <button type="button" role="tab" data-tab="gameevent" aria-selected="false">오락실 이벤트</button>
+      <button type="button" role="tab" data-tab="wishes" aria-selected="false">소원나무</button>
       <button type="button" role="tab" data-tab="adminlog" aria-selected="false">작업 기록</button>
       <button type="button" role="tab" data-tab="settings" aria-selected="false">설정</button>
       <button type="button" class="sys-link adm__logout" id="logout">로그아웃</button>
@@ -667,6 +668,15 @@
       <div class="adm__gameboard" id="gameEventBoard"></div>
     </section>
 
+    <section class="sys-card" data-panel="wishes" hidden>
+      <h3 class="sys-h">🎄 연말 소원나무 (12월 25일까지)</h3>
+      <p class="sys-note">첫 화면 오른쪽 아래 트리 → 소원나무 마을에 걸린 소원이에요. 홈페이지에는 작성자 없이 익명으로 보이고, 여기서만 누가 썼는지 보여요. 쓰기 · ♡ 응원은 카카오로 로그인한 학원생 · 선생님만 (한 사람 하루 3개). 새 소원은 텔레그램 1시간 모아 보내기로 와요.</p>
+      <p class="sys-note">맞지 않는 내용이면 <b>숨기기</b> → 홈페이지에서 바로 사라져요 (다시 보이기 가능). 12월 26일 0시부터는 첫 화면에서 저절로 안 나와요.</p>
+      <div class="adm__bar"><button type="button" class="sys-btn sys-btn--ghost" id="wishReload">새로 고침</button></div>
+      <p class="sys-note" id="wishCount"></p>
+      <ul class="adm__cards" id="wishList"></ul>
+    </section>
+
     <!-- 관리자 작업 기록 (원장님 2026-11-10): 누가 · 언제 · 무엇을 추가 · 고침 · 지움. 서버가 저절로 남기고, 지울 수 없음 -->
     <section class="sys-card" data-panel="adminlog" hidden>
       <h3 class="sys-h">관리자 작업 기록</h3>
@@ -766,6 +776,6 @@
 <script src="js/dropouts.js?v=4b9bac5a"></script>
 <script src="js/ipsireport.js?v=ce615678"></script>
 <script src="js/consultnote.js?v=31a53b1b"></script>
-<script src="js/admin.js?v=9cbbe80d"></script>
+<script src="js/admin.js?v=3819a935"></script>
 </body>
 </html>
