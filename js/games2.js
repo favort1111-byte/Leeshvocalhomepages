@@ -75,18 +75,26 @@
   /* ================================================================ 1. 멜로디 따라치기 (사이먼) */
   A.register("simon", (function () {
     var f = frame("simon", "건반이 들려주는 멜로디를 순서대로 눌러요. 맞힐 때마다 한 음씩 길어져요.");
-    var KEYS = [[60, "도"], [62, "레"], [64, "미"], [67, "솔"], [69, "라"]];
+    // 난이도: 쉬움 = 건반 3개(도 미 솔) · 천천히 / 보통 = 5개 / 어려움 = 7개(도~시) · 빠르게
+    var KEYSET = { easy: [[60, "도"], [64, "미"], [67, "솔"]], normal: [[60, "도"], [62, "레"], [64, "미"], [67, "솔"], [69, "라"]],
+      hard: [[60, "도"], [62, "레"], [64, "미"], [65, "파"], [67, "솔"], [69, "라"], [71, "시"]] };
+    var KEYS = KEYSET.normal;
     var keys = el("div", "g2__keys"), seq = [], pos = 0, lock = true, timers = [];
     // 이벤트 점수 (원장님 2026-11-10 "동점 안 나오게"): 맞게 누를 때마다 100 + 빨리 누를수록 최대 50. 평소 화면엔 안 보임
     var pts = 0, lastT = 0;
-    KEYS.forEach(function (k, i) {
-      var b = el("button", "g2__key g2__key--" + i, k[1]);
-      b.type = "button";
-      b.disabled = true;
-      b.addEventListener("pointerdown", function (e) { e.preventDefault(); press(i); });
-      b.addEventListener("click", function (e) { if (e.detail === 0) press(i); }); // 키보드(Tab → Enter/스페이스)로도
-      keys.appendChild(b);
-    });
+    function buildKeys() {
+      KEYS = A.lv(KEYSET, "simon");
+      keys.textContent = "";
+      KEYS.forEach(function (k, i) {
+        var b = el("button", "g2__key g2__key--" + (i % 5), k[1]);
+        b.type = "button";
+        b.disabled = true;
+        b.addEventListener("pointerdown", function (e) { e.preventDefault(); press(i); });
+        b.addEventListener("click", function (e) { if (e.detail === 0) press(i); }); // 키보드(Tab → Enter/스페이스)로도
+        keys.appendChild(b);
+      });
+    }
+    buildKeys();
     f.box.appendChild(keys);
     var r = row(), go = btn("시작");
     r.appendChild(go);
@@ -98,7 +106,7 @@
       pos = 0;
       setLock(true);
       f.status.textContent = seq.length + "음 · 잘 들어 보세요";
-      var gap = Math.max(0.32, 0.6 - seq.length * 0.02), t = now() + 0.5;
+      var G = A.lv({ easy: [0.45, 0.8], normal: [0.32, 0.6], hard: [0.24, 0.48] }, "simon"), gap = Math.max(G[0], G[1] - seq.length * 0.02), t = now() + 0.5;
       seq.forEach(function (k, j) {
         A.tone(KEYS[k][0], t + j * gap, gap * 0.9);
         timers.push(setTimeout(function () { light(k, gap * 800); }, (0.5 + j * gap) * 1000));
@@ -123,10 +131,12 @@
       go.hidden = false;
       A.result(f.panel, [sc + "음까지 성공" + (nb && sc ? " · 새 기록!" : ""), sc >= 8 ? "기억력과 음감이 대단해요!" : "계이름을 속으로 따라 부르면 더 잘 외워져요."],
         "멜로디 따라치기 " + sc + "음 성공! 너도 해볼래?");
-      if (window.LeeshGameEvent) LeeshGameEvent.submit("simon", pts, f.panel); // 보컬오락실 이벤트 (2026-11-10)
+      if (window.LeeshGameEvent && A.level("simon") === "normal") LeeshGameEvent.submit("simon", pts, f.panel); // 보컬오락실 이벤트 (2026-11-10, 보통만)
     }
-    go.addEventListener("click", function () { A.audio(); go.hidden = true; f.hideResult(); seq = []; pts = 0; round(); });
+    go.addEventListener("click", function () { A.audio(); buildKeys(); go.hidden = true; f.hideResult(); seq = []; pts = 0; round(); });
     return {
+      lvHint: function (v) { return { easy: "건반 3개 · 천천히", normal: "건반 5개", hard: "건반 7개 · 빠르게" }[v]; },
+      level: function () { buildKeys(); },
       bestText: function (v) { return v + "음"; },
       // 게임 중에 창을 닫거나 다른 앱으로 넘어가면 (2026-11-14 점검): 그때까지 점수를 저장 · 이벤트에도 보냄
       stop: function () { var playing = go.hidden && seq.length > 0; timers.forEach(clearTimeout); timers = []; setLock(true); go.hidden = false; if (playing) end(true); }
@@ -146,16 +156,20 @@
     f.box.appendChild(choices);
     r.appendChild(go); r.appendChild(hard); r.appendChild(again);
     f.box.appendChild(r);
-    f.box.appendChild(el("p", "g2__hardnote", "🔥 어려움: 도~높은 도 8음에서 시작해, 3번 연속 맞히면 반음(#·♭)이 하나씩 늘어요. 최고 기록은 따로 남아요."));
+    hard.style.display = "none"; // 위 난이도 "어려움"으로 옮김 (2026-12-04)
+    var hardNote = el("p", "g2__hardnote", "🔥 어려움: 도~높은 도 8음에서 시작해, 3번 연속 맞히면 반음(#·♭)이 하나씩 늘어요.");
+    f.box.appendChild(hardNote);
+    function noteCheck() { hardNote.hidden = A.level("solfa") !== "hard"; }
+    noteCheck();
     // 이벤트 기간에만: 어려움 단계는 이벤트 점수에 안 들어간다는 안내 (원장님 2026-11-24 "제대로 된 문구")
-    var evNote = el("p", "g2__evnote", "⚠️ 🔥 어려움 단계 점수는 보컬오락실 이벤트 점수에 포함되지 않아요. 이벤트 순위에는 기본 단계(시작 버튼) 점수만 들어가요.");
+    var evNote = el("p", "g2__evnote", "⚠️ 보컬오락실 이벤트 순위에는 난이도 '보통' 점수만 들어가요. 쉬움 · 어려움 점수는 포함되지 않아요.");
     evNote.hidden = true;
     f.box.appendChild(evNote);
-    function evCheck() { evNote.hidden = !(window.LeeshGameEvent && LeeshGameEvent.on && LeeshGameEvent.on("solfa")); }
+    function evCheck() { evNote.hidden = !(window.LeeshGameEvent && LeeshGameEvent.on && LeeshGameEvent.on("solfa")) || A.level("solfa") === "normal"; }
     document.addEventListener("leesh:gameevent", evCheck);
     evCheck();
     var st = null, q = null, timers = [];
-    function lives() { f.box.querySelector(".g2__lives").textContent = st ? "♥".repeat(st.lives) + "♡".repeat(3 - st.lives) + " · 맞힌 개수 " + st.score : ""; }
+    function lives() { f.box.querySelector(".g2__lives").textContent = st ? "♥".repeat(st.lives) + "♡".repeat(Math.max(0, st.max - st.lives)) + " · 맞힌 개수 " + st.score : ""; }
     function build() {
       choices.textContent = "";
       POOL.slice(0, st.n).slice().sort(function (a, b) { return a[0] - b[0]; }).forEach(function (p) {
@@ -189,39 +203,44 @@
       if (ok) { st.score++; st.streak++; } else { st.lives--; st.streak = 0; }
       var qn = POOL.filter(function (p) { return p[0] === q.m; })[0][1]; // "높은 도"도 그대로
       f.status.textContent = ok ? "정답! " + qn + "였어요." : "아쉬워요. " + qn + "였어요.";
-      if (ok && st.streak >= 3 && st.n < POOL.length) { st.n++; st.streak = 0; f.status.textContent += " 새 음 '" + POOL[st.n - 1][1] + "'이 늘었어요!"; build(); }
+      if (ok && st.streak >= 3 && st.n < st.cap) { st.n++; st.streak = 0; f.status.textContent += " 새 음 '" + POOL[st.n - 1][1] + "'이 늘었어요!"; build(); }
       lives();
       if (st.lives <= 0) return timers.push(setTimeout(end, 900));
       timers.push(setTimeout(ask, 1300));
     }
     function end(stopped) {
-      var nb = record(st.hard ? "solfa_hard" : "solfa", st.score);
+      var nb = record("solfa", st.score); // 난이도마다 따로 (어려움 = 예전 🔥 어려움 기록을 이어받음)
       go.hidden = hard.hidden = false;
       f.status.textContent = stopped ? "멈춰서 여기까지 기록했어요." : "끝!";
       if (st.hard) {
-        var bh = A.best("solfa_hard");
+        var bh = A.best("solfa");
         A.result(f.panel, ["🔥 어려움 " + st.score + "개 맞힘" + (nb && st.score ? " · 새 기록!" : ""),
           "반음 " + (st.n - EASY.length) + "개까지 왔어요" + (bh ? " · 어려움 최고 " + bh + "개" : "") + ". 반음은 바로 옆 음보다 살짝 높거나 낮은 소리예요."],
           "계이름 맞히기 🔥어려움(샵·플랫) " + st.score + "개! 너는 몇 개?");
         // 어려움 단계는 이벤트 점수에 안 보냄 (이벤트 도중 규칙이 바뀌지 않게)
         if (window.LeeshGameEvent && LeeshGameEvent.on && LeeshGameEvent.on("solfa"))
-          LeeshGameEvent.notice(f.panel, "🎮 이 점수는 🔥 어려움 단계라 이벤트 점수에 포함되지 않아요. 이벤트에 참여하려면 기본 단계(시작 버튼)로 해 주세요.", "is-off");
+          LeeshGameEvent.notice(f.panel, "🎮 이 점수는 🔥 어려움 단계라 이벤트 점수에 포함되지 않아요. 이벤트에 참여하려면 난이도 '보통'으로 해 주세요.", "is-off");
         return;
       }
       A.result(f.panel, [st.score + "개 맞힘" + (nb && st.score ? " · 새 기록!" : ""), "음 " + st.n + "개까지 왔어요. 도에서 몇 칸 떨어졌는지 느껴 보는 게 비결이에요."],
         "계이름 맞히기 " + st.score + "개! 너는 몇 개?");
-      if (window.LeeshGameEvent) LeeshGameEvent.submit("solfa", st.pts, f.panel); // 보컬오락실 이벤트 (2026-11-10)
+      if (window.LeeshGameEvent && A.level("solfa") === "normal") LeeshGameEvent.submit("solfa", st.pts, f.panel); // 보컬오락실 이벤트 (2026-11-10, 보통만)
     }
     function start(isHard) {
       A.audio(); go.hidden = hard.hidden = true; f.hideResult();
+      // 난이도 (2026-12-04): 쉬움 = 도·미·솔에서 시작해 5음(도~솔)까지 · 기회 5번 / 보통 = 예전 그대로(8음까지) / 어려움 = 예전 🔥 어려움(8음 + 반음)
+      var L = A.level("solfa");
+      isHard = L === "hard";
       POOL = isHard ? HARD : EASY;
-      st = { n: isHard ? EASY.length : 3, lives: 3, score: 0, streak: 0, pts: 0, hard: isHard };
+      st = { n: isHard ? EASY.length : 3, cap: L === "easy" ? 5 : POOL.length, lives: L === "easy" ? 5 : 3, max: L === "easy" ? 5 : 3, score: 0, streak: 0, pts: 0, hard: isHard };
       build(); lives(); ask();
     }
     go.addEventListener("click", function () { start(false); });
     hard.addEventListener("click", function () { start(true); });
     again.addEventListener("click", function () { if (q && !q.lock) { q.lock = true; play(); } });
     return {
+      lvHint: function (v) { return { easy: "도~솔 5음까지 · 기회 5번", normal: "도~높은 도 8음까지", hard: "8음 + 샵 · 플랫(반음)" }[v]; },
+      level: function () { noteCheck(); evCheck(); },
       bestText: function (v) { return v + "개"; },
       stop: function () { var playing = st && go.hidden; timers.forEach(clearTimeout); timers = []; if (q) q.lock = true; go.hidden = hard.hidden = false; if (playing) end(true); }
     };
@@ -236,16 +255,23 @@
     f.box.appendChild(r1); f.box.appendChild(r2);
     bright.disabled = sad.disabled = true;
     var st = null, q = null, timers = [];
+    // 난이도: 쉬움 = 한 음씩 천천히 + 화음 / 보통 = 예전 그대로 / 어려움 = 한 번에 짧은 화음만 · 자리바꿈(전위)도 섞임
     function play() {
-      var t = now() + 0.15, tri = [0, q.minor ? 3 : 4, 7];
-      tri.forEach(function (d, i) { A.tone(q.root + d, t + i * 0.35, 0.6, 0.22); });
-      tri.forEach(function (d) { A.tone(q.root + d, t + 1.2, 1.3, 0.16); });
+      var t = now() + 0.15, tri = [0, q.minor ? 3 : 4, 7], L = A.level("mood");
+      if (L === "hard") {
+        if (q.inv === 1) tri = [tri[1], tri[2], 12]; else if (q.inv === 2) tri = [tri[2], 12, 12 + tri[1]];
+        tri.forEach(function (d) { A.tone(q.root + d, t, 0.9, 0.18); });
+      } else {
+        var gap = L === "easy" ? 0.55 : 0.35, at = L === "easy" ? 1.8 : 1.2;
+        tri.forEach(function (d, i) { A.tone(q.root + d, t + i * gap, L === "easy" ? 0.8 : 0.6, 0.22); });
+        tri.forEach(function (d) { A.tone(q.root + d, t + at, L === "easy" ? 1.6 : 1.3, 0.16); });
+      }
       bright.disabled = sad.disabled = true;
-      timers.push(setTimeout(function () { q.lock = false; bright.disabled = sad.disabled = false; }, 1500));
+      timers.push(setTimeout(function () { q.lock = false; bright.disabled = sad.disabled = false; }, L === "hard" ? 700 : L === "easy" ? 2100 : 1500));
     }
     function ask() {
       st.n++;
-      q = { root: 55 + Math.floor(Math.random() * 12), minor: Math.random() < 0.5, lock: true };
+      q = { root: 55 + Math.floor(Math.random() * 12), minor: Math.random() < 0.5, inv: Math.floor(Math.random() * 3), lock: true };
       f.status.textContent = st.n + " / 10 · 잘 들어 보세요";
       [bright, sad].forEach(function (b) { b.classList.remove("is-right", "is-wrong"); });
       play();
@@ -272,6 +298,7 @@
     go.addEventListener("click", function () { A.audio(); go.hidden = true; f.hideResult(); st = { n: 0, score: 0 }; ask(); });
     again.addEventListener("click", function () { if (q && !q.lock) { q.lock = true; play(); } });
     return {
+      lvHint: function (v) { return { easy: "한 음씩 천천히 들려줘요", normal: "보통", hard: "짧은 화음 한 번 · 자리바꿈" }[v]; },
       bestText: function (v) { return v + "/10"; },
       stop: function () { timers.forEach(clearTimeout); timers = []; if (q) q.lock = true; go.hidden = false; }
     };
@@ -355,7 +382,8 @@
       lvRow.appendChild(b);
       lvBtns.push(b);
     });
-    function mkQ(k) { return { k: k, bpm: 92 + Math.floor(Math.random() * 36), root: 57 + Math.floor(Math.random() * 6), lock: true }; }
+    // 난이도: 빠르기 (쉬움 76~95 · 보통 92~127 · 어려움 116~145) · 어려움은 "다시 듣기" 없이 한 번만
+    function mkQ(k) { var B = A.lv({ easy: [76, 20], normal: [92, 36], hard: [116, 30] }, "meter"); return { k: k, bpm: B[0] + Math.floor(Math.random() * B[1]), root: 57 + Math.floor(Math.random() * 6), lock: true }; }
     function choose(i) {
       lv = i;
       var L = LEVELS[i];
@@ -417,9 +445,13 @@
     }
     function stopAll() { timers.forEach(clearTimeout); timers = []; if (q) q.lock = true; }
     go.addEventListener("click", function () { A.audio(); go.hidden = true; f.hideResult(); st = { n: 0, score: 0 }; ask(); });
-    again.addEventListener("click", function () { if (q && !q.lock) { q.lock = true; play(); } });
+    again.addEventListener("click", function () {
+      if (A.level("meter") === "hard") { f.status.textContent = "어려움은 한 번만 들려줘요. 집중해서 들어 보세요!"; return; }
+      if (q && !q.lock) { q.lock = true; play(); }
+    });
     choose(0);
     return {
+      lvHint: function (v) { return { easy: "느린 빠르기", normal: "보통 빠르기", hard: "빠른 빠르기 · 다시 듣기 없음" }[v]; },
       bestText: function (v) { return v + "/8"; },
       stop: function () { stopAll(); go.hidden = false; }
     };
@@ -445,12 +477,12 @@
       g.textAlign = "right"; g.fillText(s ? s.total + "점" : "", W - 12, 22);
       if (cents != null) {
         var y = cy + Math.max(-110, Math.min(110, -cents * 1.1));
-        g.fillStyle = Math.abs(cents) < 35 ? "#2E6B45" : "#F2C14E";
+        g.fillStyle = Math.abs(cents) < (s && s.tol || 35) ? "#2E6B45" : "#F2C14E";
         g.beginPath(); g.arc(cx, y, 11, 0, 7); g.fill();
         g.fillStyle = "#2B2522"; g.textAlign = "center"; g.font = "13px \'Gmarket Sans\', sans-serif";
         g.fillText(cents > 0 ? "조금 높아요 ↓" : cents < 0 ? "조금 낮아요 ↑" : "", cx, H - 10);
       }
-      if (hold) { g.strokeStyle = "#2E6B45"; g.lineWidth = 6; g.beginPath(); g.arc(cx, cy, 108, -Math.PI / 2, -Math.PI / 2 + Math.min(1, hold / 2) * Math.PI * 2); g.stroke(); }
+      if (hold) { g.strokeStyle = "#2E6B45"; g.lineWidth = 6; g.beginPath(); g.arc(cx, cy, 108, -Math.PI / 2, -Math.PI / 2 + Math.min(1, hold / (s && s.need || 2)) * Math.PI * 2); g.stroke(); }
     }
     function playTarget() { var t = now() + 0.1; A.tone(s.target, t, 1.0, 0.3); s.listenFrom = performance.now() + 1200; }
     function next() {
@@ -466,12 +498,12 @@
       s.last = t;
       if (t > s.listenFrom && r.st != null) {
         cents = Math.round(fold(r.st - s.target) * 100);
-        if (Math.abs(cents) < 35) { s.hold += dt; s.sum += Math.abs(cents); s.n++; s.out = 0; }
+        if (Math.abs(cents) < s.tol) { s.hold += dt; s.sum += Math.abs(cents); s.n++; s.out = 0; }
         else { s.out += dt; if (s.out > 0.3) s.hold = Math.max(0, s.hold - dt * 2); }
       }
       draw(cents, s.hold);
       if (s.wait) { raf = requestAnimationFrame(tick); return; } // between notes: count each note once
-      if (s.hold >= 2) {
+      if (s.hold >= s.need) {
         s.wait = true;
         var pts = Math.max(30, 100 - Math.round(s.sum / Math.max(1, s.n)));
         s.total += pts; s.i++;
@@ -498,7 +530,9 @@
     go.addEventListener("click", function () {
       go.hidden = true; f.hideResult(); on = true;
       calibrate(f.status, function (base) {
-        s = { base: base - 2, i: 0, total: 0 };
+        // 난이도: 과녁 넓이 · 버티는 시간 (쉬움 ±50센트 1.5초 / 보통 ±35센트 2초 / 어려움 ±20센트 2.5초)
+        var T = A.lv({ easy: [50, 1.5], normal: [35, 2], hard: [20, 2.5] }, "target");
+        s = { base: base - 2, i: 0, total: 0, tol: T[0], need: T[1] };
         next();
         raf = requestAnimationFrame(tick);
       }, function () { return on; });
@@ -506,6 +540,7 @@
     again.addEventListener("click", function () { if (s && on && s.target != null) playTarget(); });
     return {
       show: function () { c.d.fit(); draw(null, 0); },
+      lvHint: function (v) { return { easy: "과녁 넓게 · 1.5초", normal: "보통", hard: "과녁 좁게 · 2.5초" }[v]; },
       bestText: function (v) { return v + "점"; },
       stop: function () { on = false; cancelAnimationFrame(raf); A.closeMic(); go.hidden = false; }
     };
@@ -542,11 +577,11 @@
       s.last = t;
       if (t > s.from && r.st != null) {
         cents = (r.st - target()) * 100;
-        if (Math.abs(cents) < 60) s.hold += dt;
+        if (Math.abs(cents) < s.tol) s.hold += dt;
       }
-      f.status.textContent = name(target()) + " 을(를) 불러요 · " + (cents == null ? "…" : Math.abs(cents) < 60 ? "좋아요!" : cents > 0 ? "조금 높아요" : "조금 낮아요");
+      f.status.textContent = name(target()) + " 을(를) 불러요 · " + (cents == null ? "…" : Math.abs(cents) < s.tol ? "좋아요!" : cents > 0 ? "조금 높아요" : "조금 낮아요");
       if (s.wait) { raf = requestAnimationFrame(tick); return; } // the next step's note is about to play
-      if (s.hold >= 0.7) {
+      if (s.hold >= s.need) {
         if (s.k >= MAX) return end();
         s.k++;
         s.wait = true;
@@ -559,7 +594,9 @@
     function start(dir) {
       up.hidden = down.hidden = true; f.hideResult(); on = true;
       calibrate(f.status, function (base) {
-        s = { dir: dir, k: 0, notes: [base] };
+        // 난이도: 맞았다고 보는 넓이 · 버티는 시간 (쉬움 ±90센트 0.5초 / 보통 ±60센트 0.7초 / 어려움 ±35센트 1초)
+        var T = A.lv({ easy: [90, 0.5], normal: [60, 0.7], hard: [35, 1] }, "stairs");
+        s = { dir: dir, k: 0, notes: [base], tol: T[0], need: T[1] };
         for (var i = 0; i < MAX; i++) s.notes.push(s.notes[i] + dir * (dir > 0 ? UP : DOWN)[i % 7]);
         build(dir); mark(); playStep();
         raf = requestAnimationFrame(tick);
@@ -568,8 +605,8 @@
     function end() {
       on = false; cancelAnimationFrame(raf); A.closeMic();
       up.hidden = down.hidden = false;
-      var reached = s.notes[s.k > 0 && s.hold < 0.7 ? s.k - 1 : s.k], key = s.dir > 0 ? "stairs" : "stairsdown";
-      var climbed = s.hold >= 0.7 ? s.k : Math.max(0, s.k - 1), nb = record(key, climbed);
+      var reached = s.notes[s.k > 0 && s.hold < s.need ? s.k - 1 : s.k], key = s.dir > 0 ? "stairs" : "stairsdown";
+      var climbed = s.hold >= s.need ? s.k : Math.max(0, s.k - 1), nb = record(key, climbed);
       A.result(f.panel, [climbed + "칸 " + (s.dir > 0 ? "올라갔어요" : "내려갔어요") + (nb && climbed ? " · 새 기록!" : ""),
         "편한 음 " + A.noteName(s.notes[0]) + "에서 " + (s.dir > 0 ? "위로 " : "아래로 ") + A.noteName(reached) + "까지 깨끗하게 냈어요.",
         "억지로 밀어 올리지 말고, 편하게 나는 곳까지가 지금의 음역대예요. 레슨에서 넓혀 가요."],
@@ -579,6 +616,7 @@
     down.addEventListener("click", function () { start(-1); });
     return {
       show: function () { if (!s) build(1); },
+      lvHint: function (v) { return { easy: "넉넉하게 · 0.5초", normal: "보통", hard: "정확하게 · 1초" }[v]; },
       bestText: function (v) { return "위로 " + v + "칸"; },
       stop: function () { on = false; cancelAnimationFrame(raf); A.closeMic(); up.hidden = down.hidden = false; }
     };
@@ -620,7 +658,7 @@
       var r = A.listen(), st = r.st == null ? null : curve(t) + fold(r.st - curve(t));
       s.trace.push({ t: t, st: st });
       s.n++;
-      if (st != null && Math.abs(st - curve(t)) < 1.5) s.hit++;
+      if (st != null && Math.abs(st - curve(t)) < s.tol) s.hit++;
       draw(t);
       if (t >= DUR) return end();
       raf = requestAnimationFrame(tick);
@@ -636,7 +674,8 @@
       go.hidden = true; f.hideResult(); on = true;
       calibrate(f.status, function (base) {
         c.d.fit();
-        s = { low: base - 3, h: Number(f.box.querySelector("[name=sirenh]:checked").value), trace: [], n: 0, hit: 0, t0: performance.now() + 3000, count: "3" };
+        // 난이도: 선에서 벗어나도 되는 넓이 (쉬움 ±2.5반음 / 보통 ±1.5반음 / 어려움 ±0.9반음)
+        s = { low: base - 3, h: Number(f.box.querySelector("[name=sirenh]:checked").value), trace: [], n: 0, hit: 0, t0: performance.now() + 3000, count: "3", tol: A.lv({ easy: 2.5, normal: 1.5, hard: 0.9 }, "siren") };
         A.tone(s.low, now() + 0.1, 1.2, 0.3);
         f.status.textContent = "첫 음 " + name(s.low) + "에서 시작! 노란 선을 따라 '우~'";
         raf = requestAnimationFrame(tick);
@@ -644,6 +683,7 @@
     });
     return {
       show: function () { c.d.fit(); draw(null); },
+      lvHint: function (v) { return { easy: "선 넓게", normal: "보통", hard: "선 좁게" }[v]; },
       bestText: function (v) { return v + "%"; },
       stop: function () { on = false; cancelAnimationFrame(raf); A.closeMic(); go.hidden = false; }
     };
@@ -683,7 +723,7 @@
         s.v = s.v * 0.8 + level(r.rms) * 0.2;
         s.trace.push({ t: t, v: s.v });
         s.n++;
-        if (Math.abs(s.v - guide(t)) < 0.15) s.hit++;
+        if (Math.abs(s.v - guide(t)) < s.tol) s.hit++;
         draw(t);
         if (t >= DUR) return end();
       }
@@ -701,13 +741,15 @@
       f.status.textContent = "마이크를 켜는 중…";
       A.openMic().then(function () {
         c.d.fit();
-        s = { phase: "max", peak: -100, t0: performance.now(), trace: [], n: 0, hit: 0, v: 0 };
+        // 난이도: 선에서 벗어나도 되는 넓이 (쉬움 0.25 / 보통 0.15 / 어려움 0.09)
+        s = { phase: "max", peak: -100, t0: performance.now(), trace: [], n: 0, hit: 0, v: 0, tol: A.lv({ easy: 0.25, normal: 0.15, hard: 0.09 }, "cresc") };
         f.status.textContent = "먼저 2초 동안 제일 큰 소리로 '아!' (크기를 맞춰요)";
         raf = requestAnimationFrame(tick);
       }, function () { go.hidden = false; f.status.textContent = LeeshArcade.micHelp(); });
     });
     return {
       show: function () { c.d.fit(); draw(null); },
+      lvHint: function (v) { return { easy: "선 넓게", normal: "보통", hard: "선 좁게" }[v]; },
       bestText: function (v) { return v + "%"; },
       stop: function () { on = false; cancelAnimationFrame(raf); A.closeMic(); go.hidden = false; }
     };
@@ -723,8 +765,8 @@
     r.appendChild(go);
     f.box.appendChild(r);
     f.box.appendChild(el("p", "game__note", "PC는 스페이스바로도 돼요."));
-    var st = null, run = null, raf = 0, BPM = 90, Q = 60 / BPM, E = Q / 2;
-    function lives() { f.box.querySelector(".g2__lives").textContent = st ? "♥".repeat(st.lives) + "♡".repeat(3 - st.lives) + " · " + st.level + "단계" : ""; }
+    var st = null, run = null, raf = 0, BPM = 90, Q = 60 / BPM, E = Q / 2, TOL = 0.13;
+    function lives() { f.box.querySelector(".g2__lives").textContent = st ? "♥".repeat(st.lives) + "♡".repeat(Math.max(0, st.max - st.lives)) + " · " + st.level + "단계" : ""; }
     function pattern(level) {
       var hits = Math.min(7, 3 + Math.floor(level / 2)), slots = level < 3 ? [0, 2, 4, 6] : [0, 1, 2, 3, 4, 5, 6, 7];
       var p = [0], rest = shuffle(slots.filter(function (x) { return x; }));
@@ -754,7 +796,7 @@
     function check() {
       var pat = run.pat, taps = run.taps.slice(), ok = 0;
       pat.forEach(function (k) {
-        var i = taps.findIndex(function (x) { return Math.abs(x - k) * E < 0.13; });
+        var i = taps.findIndex(function (x) { return Math.abs(x - k) * E < TOL; });
         if (i >= 0) { ok++; taps.splice(i, 1); }
       });
       run = null;
@@ -772,10 +814,16 @@
       A.result(f.panel, [lv + "단계 통과" + (nb && lv ? " · 새 기록!" : ""), "리듬을 속으로 '쿵 따 쿵'처럼 소리 내어 외우면 쉬워져요."], "리듬 메아리 " + lv + "단계! 🥁");
       st = null;
     }
-    go.addEventListener("click", function () { A.audio(); go.hidden = true; f.hideResult(); st = { level: 1, lives: 3 }; lives(); round(); });
+    // 난이도: 빠르기 · 판정 · 기회 (쉬움 80 · ±0.18초 · 5번 / 보통 90 · ±0.13초 · 3번 / 어려움 104 · ±0.09초 · 3번, 3단계부터)
+    go.addEventListener("click", function () {
+      var P = A.lv({ easy: [80, 0.18, 5, 1], normal: [90, 0.13, 3, 1], hard: [104, 0.09, 3, 3] }, "echo");
+      BPM = P[0]; Q = 60 / BPM; E = Q / 2; TOL = P[1];
+      A.audio(); go.hidden = true; f.hideResult(); st = { level: P[3], start: P[3], lives: P[2], max: P[2] }; lives(); round();
+    });
     pad.addEventListener("pointerdown", function (e) { e.preventDefault(); tap(); });
     window.addEventListener("keydown", function (e) { if (A.current() === "echo" && e.code === "Space" && run) { e.preventDefault(); if (!e.repeat) tap(); } });
     return {
+      lvHint: function (v) { return { easy: "느리게 · 판정 넉넉 · 기회 5번", normal: "보통", hard: "빠르게 · 판정 엄격 · 3단계부터" }[v]; },
       bestText: function (v) { return v + "단계"; },
       stop: function () { cancelAnimationFrame(raf); run = null; st = null; go.hidden = false; }
     };
@@ -1141,7 +1189,10 @@
     window.addEventListener("keyup", function (e) { var l = laneOfKey(e.code); if (A.current() === "lanes" && l >= 0 && s) { e.preventDefault(); release(l); } });
     drawPick();
     return {
-      show: function () { c.d.fit(); drawPick(); draw(0); },
+      // 위 난이도(쉬움 · 보통 · 어려움)를 고르면 곡 난이도도 같이 바뀜. 지옥은 아래 난이도 버튼으로 (2026-12-04)
+      lvHint: function () { return "아래에서 🔥 지옥도 고를 수 있어요"; },
+      level: function (v) { if (!s) li = { easy: 0, normal: 1, hard: 2 }[v]; },
+      show: function () { if (!s && li !== 3) li = { easy: 0, normal: 1, hard: 2 }[A.level("lanes")]; c.d.fit(); drawPick(); draw(0); },
       bestText: function (v) { return v + "%"; },
       stop: function (hidden) { if (s) { if (hidden) end(true); else { cancelAnimationFrame(raf); silence(); s = null; } } go.hidden = false; quit.hidden = true; pickT.hidden = pickL.hidden = info.hidden = false; }
     };
@@ -1173,9 +1224,13 @@
     [qn, r1, why, r2].forEach(function (n) { f.box.appendChild(n); });
     o.disabled = x.disabled = true; next.hidden = true;
     var st = null;
+    // 난이도: 문제 수 · 제한 시간 (쉬움 6문제 / 보통 8문제 / 어려움 12문제 · 문제마다 10초)
+    var oxT = 0;
     function ask() {
       var q = st.qs[st.i];
-      f.status.textContent = (st.i + 1) + " / 8";
+      clearTimeout(oxT);
+      f.status.textContent = (st.i + 1) + " / " + st.qs.length + (st.hard ? " · 10초 안에!" : "");
+      if (st.hard) oxT = setTimeout(function () { if (!o.disabled) answer(null, null); }, 10000);
       qn.textContent = q[0];
       why.textContent = "";
       o.disabled = x.disabled = false; next.hidden = true;
@@ -1183,11 +1238,12 @@
     }
     function answer(v, b) {
       var q = st.qs[st.i], ok = v === q[1];
+      clearTimeout(oxT);
       o.disabled = x.disabled = true;
       (q[1] ? o : x).classList.add("is-right");
-      if (!ok) b.classList.add("is-wrong"); else st.score++;
+      if (!ok) { if (b) b.classList.add("is-wrong"); } else st.score++;
       why.textContent = "";
-      why.appendChild(el("b", null, (ok ? "정답! " : "아쉬워요. ") + "답은 " + (q[1] ? "O" : "X")));
+      why.appendChild(el("b", null, (ok ? "정답! " : v === null ? "시간이 지났어요. " : "아쉬워요. ") + "답은 " + (q[1] ? "O" : "X")));
       why.appendChild(el("p", null, q[2]));
       var a = el("a", null, "▶ 원포인트 레슨: " + q[4]);
       a.href = LESSON(q[3]);
@@ -1195,18 +1251,24 @@
       a.rel = "noopener";
       why.appendChild(a);
       st.i++;
-      if (st.i >= 8) end(); else next.hidden = false;
+      if (st.i >= st.qs.length) end(); else next.hidden = false;
     }
     function end() {
       var nb = record("ox", st.score);
       go.hidden = false;
-      A.result(f.panel, ["8문제 중 " + st.score + "개" + (nb && st.score ? " · 새 기록!" : ""), st.score >= 7 ? "보컬 박사예요! 🎓" : "틀린 문제의 원포인트 레슨 영상을 꼭 봐요."], "보컬 OX 퀴즈 " + st.score + "/8! 너도 풀어 볼래?");
+      var N = st.qs.length;
+      A.result(f.panel, [N + "문제 중 " + st.score + "개" + (nb && st.score ? " · 새 기록!" : ""), st.score >= N - 1 ? "보컬 박사예요! 🎓" : "틀린 문제의 원포인트 레슨 영상을 꼭 봐요."], "보컬 OX 퀴즈 " + st.score + "/" + N + "! 너도 풀어 볼래?");
     }
     o.addEventListener("click", function () { answer(true, o); });
     x.addEventListener("click", function () { answer(false, x); });
     next.addEventListener("click", ask);
-    go.addEventListener("click", function () { go.hidden = true; f.hideResult(); st = { qs: shuffle(OX).slice(0, 8), i: 0, score: 0 }; ask(); });
-    return { bestText: function (v) { return v + "/8"; } };
+    function oxN() { return Math.min(OX.length, A.lv({ easy: 6, normal: 8, hard: 12 }, "ox")); }
+    go.addEventListener("click", function () { go.hidden = true; f.hideResult(); st = { qs: shuffle(OX).slice(0, oxN()), i: 0, score: 0, hard: A.level("ox") === "hard" }; ask(); });
+    return {
+      lvHint: function (v) { return { easy: "6문제", normal: "8문제", hard: "12문제 · 문제마다 10초" }[v]; },
+      bestText: function (v) { return v + "/" + oxN(); },
+      stop: function () { clearTimeout(oxT); if (st && st.i < st.qs.length) { o.disabled = x.disabled = true; next.hidden = true; go.hidden = false; st = null; } }
+    };
   })());
 
   /* ================================================================ 14. 오디션 시뮬레이터 (기획사별 · 10문제 · 제한 시간, 원장님 2026-12-01 "더 많이 어렵게, JYP에 맞는 곡") */
@@ -1404,7 +1466,9 @@
       ["가수 10명을 쭉", 1, "많이 듣네요. 한 명만 골라 볼까요?"]],
       "좋아하는 가수 질문은 '내가 어떤 음악을 하고 싶은지' 묻는 거예요."]
   ];
-  var SIM_TIME = 15, SIM_ROUNDS = 10;
+  // 난이도: 문제마다 제한 시간 (쉬움 25초 / 보통 15초 / 어려움 8초)
+  var SIM_ROUNDS = 10;
+  function simTime() { return A.lv({ easy: 25, normal: 15, hard: 8 }, "sim"); }
   A.register("sim", (function () {
     var f = frame("sim", "기획사를 고르고 오디션장에 들어가요! 10문제 · 문제마다 15초. 답이 다 그럴듯해서 어려워요.");
     var pickBox = el("div", "g2__lpick"), stage = el("div", "g2__sim"), r = row(), go = btn("오디션장 들어가기");
@@ -1430,7 +1494,7 @@
       clear();
       stage.textContent = "";
       if (st.i >= st.qs.length) return end();
-      var sc = st.qs[st.i], left = SIM_TIME, done = false;
+      var T = simTime(), sc = st.qs[st.i], left = T, done = false;
       f.status.textContent = st.name + " 오디션 · " + (st.i + 1) + " / " + st.qs.length + " · 지금 " + st.score + "점";
       stage.appendChild(el("h3", "g2__q", sc[0]));
       var bar = el("div", "g2__timer"), fill = el("i");
@@ -1464,7 +1528,7 @@
       fill.style.width = "100%";
       timer = setInterval(function () {
         left -= 0.1;
-        fill.style.width = Math.max(0, left / SIM_TIME * 100) + "%";
+        fill.style.width = Math.max(0, left / T * 100) + "%";
         fill.className = left < 5 ? "is-low" : "";
         if (left <= 0) decide(null, null);
       }, 100);
@@ -1496,6 +1560,7 @@
     });
     drawPick();
     return {
+      lvHint: function (v) { return { easy: "문제마다 25초", normal: "문제마다 15초", hard: "문제마다 8초" }[v]; },
       bestText: function (v) { return v + "점"; },
       stop: function () { clear(); st = null; stage.textContent = ""; go.hidden = false; pickBox.hidden = false; go.textContent = "오디션장 들어가기"; }
     };

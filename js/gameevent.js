@@ -64,7 +64,7 @@
       name.type = "button";
       name.addEventListener("click", function () { location.hash = g; var c = document.querySelector('[data-game="' + g + '"]'); if (c) c.click(); });
       li.appendChild(name);
-      if (g === "solfa" && !after) li.appendChild(el("p", "arcade__evrule", "※ 기본 단계(시작 버튼) 점수만 들어가요 · 🔥 어려움 단계는 이벤트 점수에 포함되지 않아요"));
+      if (!after) li.appendChild(el("p", "arcade__evrule", "※ 난이도 '보통' 점수만 들어가요 · 쉬움 · 어려움은 이벤트 점수에 포함되지 않아요"));
       li.appendChild(el("span", "arcade__evmine", b.mine != null ? "내 최고 " + score(g, b.mine) + " · " + b.rank + "위 / " + b.players + "명"
         : before ? "" : "내 기록 · 아직 없음"));
       // 1~5등 (원장님 2026-11-14): 이름은 가려서, 내 순위면 "나"

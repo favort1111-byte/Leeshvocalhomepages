@@ -219,3 +219,14 @@
 .g2__timer i{display:block;height:100%;background:#2E6B45;transition:width .1s linear;}
 .g2__timer i.is-low{background:#B0412F;}
 .g2__tip{margin:8px auto 0;max-width:520px;padding:8px 14px;border-left:4px solid #E8C27A;font-size:14px;line-height:1.55;}
+
+/* 난이도 쉬움 · 보통 · 어려움 (원장님 2026-12-04 "학생마다 실력 편차 → 모든 게임 3단계") */
+.game__lv{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0 0 14px;padding:10px 12px;border-radius:12px;background:#F6F1E7;border:1px solid #E4DACB;}
+.game__lvt{font-weight:700;font-size:14px;color:#5B4636;margin-right:2px;}
+.game__lvb{min-height:40px;min-width:64px;padding:6px 14px;border-radius:999px;border:2px solid #D9CDBB;background:#fff;color:#4A3B2F;font:inherit;font-size:15px;font-weight:700;cursor:pointer;}
+.game__lvb:focus-visible{outline:3px solid #2E6B45;outline-offset:2px;}
+.game__lvb--easy.is-on{background:#2E8B57;border-color:#2E8B57;color:#fff;}
+.game__lvb--normal.is-on{background:#E0A100;border-color:#E0A100;color:#fff;}
+.game__lvb--hard.is-on{background:#C2410C;border-color:#C2410C;color:#fff;}
+.game__lvh{flex:1 1 100%;font-size:13px;color:#6B5B4D;line-height:1.5;}
+@media (max-width:420px){.game__lv{padding:8px 10px;}.game__lvb{flex:1 1 0;min-width:0;padding:6px 8px;}.game__lvt{flex:1 1 100%;}}

@@ -67,8 +67,26 @@
       })();
     });
   }
-  function best(k) { try { return Number(localStorage.getItem("leesh_game_" + k)) || 0; } catch (e) { return 0; } }
-  function setBest(k, v) { try { localStorage.setItem("leesh_game_" + k, String(v)); } catch (e) { /* private mode */ } }
+  // 난이도 쉬움 · 보통 · 어려움 (원장님 2026-12-04 "학생마다 실력 편차가 있어서 모든 게임을 3단계로"):
+  // 게임마다 이 기기에 기억(leesh_lv_<게임>), 처음은 보통. 기록도 난이도마다 따로 (보통 = 예전 기록 그대로, 쉬움 · 어려움은 키 끝에 @easy · @hard)
+  var LVS = ["easy", "normal", "hard"], LV_NAME = { easy: "쉬움", normal: "보통", hard: "어려움" };
+  function level(g) {
+    g = g || current;
+    try { var v = localStorage.getItem("leesh_lv_" + g); return LVS.indexOf(v) >= 0 ? v : "normal"; } catch (e) { return "normal"; }
+  }
+  function setLevel(g, v) { try { localStorage.setItem("leesh_lv_" + g, v); } catch (e) { /* private mode */ } }
+  function lv(o, g) { return o[level(g)]; } // lv({ easy: …, normal: …, hard: … })
+  function lk(k) {
+    var g = String(k).split("_")[0];
+    if (g === "stairsdown") g = "stairs";
+    if (g === "lanes") return k; // 4줄 리듬 게임은 기록 키에 난이도가 이미 들어 있음
+    var v = level(g);
+    return v === "normal" ? k : k + "@" + v;
+  }
+  function best(k) { try { return Number(localStorage.getItem("leesh_game_" + lk(k))) || 0; } catch (e) { return 0; } }
+  function setBest(k, v) { try { localStorage.setItem("leesh_game_" + lk(k), String(v)); } catch (e) { /* private mode */ } }
+  // 예전 계이름 🔥 어려움 기록(solfa_hard)을 새 "어려움" 기록으로 옮김 (한 번만)
+  try { if (localStorage.getItem("leesh_game_solfa_hard") && !localStorage.getItem("leesh_game_solfa@hard")) localStorage.setItem("leesh_game_solfa@hard", localStorage.getItem("leesh_game_solfa_hard")); } catch (e) { /* private mode */ }
   function noteName(st) {
     var m = Math.round(st);
     return NOTE[((m % 12) + 12) % 12] + " (" + ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"][((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1) + ")";
@@ -211,8 +229,8 @@
   var games = {}, current = null;
   function showBest() {
     root.querySelectorAll("[data-best]").forEach(function (el) {
-      var k = el.getAttribute("data-best"), v = best(k), g = games[k];
-      el.textContent = v ? "최고 기록 " + (g && g.bestText ? g.bestText(v) : k === "breath" ? v.toFixed(1) + "초" : k === "rhythm" ? v + "%" : v + (k === "pitch" ? "단계" : "점")) : "아직 기록 없음";
+      var k = el.getAttribute("data-best"), v = best(k), g = games[k], L = k === "lanes" ? "" : " (" + LV_NAME[level(k)] + ")";
+      el.textContent = v ? "최고 기록" + L + " " + (g && g.bestText ? g.bestText(v) : k === "breath" ? v.toFixed(1) + "초" : k === "rhythm" ? v + "%" : v + (k === "pitch" ? "단계" : "점")) : "아직 기록 없음" + L;
     });
   }
   function open(name) {
@@ -220,12 +238,53 @@
     root.querySelectorAll("[data-panel]").forEach(function (p) { p.hidden = p.getAttribute("data-panel") !== name; });
     root.querySelectorAll("[data-game]").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-game") === name ? "true" : "false"); });
     current = name;
+    if (name) lvBar(name);
     if (name && games[name].show) games[name].show();
     if (name) {
       var p = $('[data-panel="' + name + '"]');
       p.scrollIntoView({ block: "start", behavior: "smooth" });
       try { history.replaceState(null, "", "#" + name); } catch (e) { /* sandboxed */ }
     }
+  }
+  // 게임 창 맨 위 난이도 고르기. 바꾸면 하던 판은 멈추고 그 난이도로 새로 시작할 준비
+  function lvBar(name) {
+    var p = $('[data-panel="' + name + '"]'), body = p && p.querySelector(".game__body");
+    if (!body) return;
+    var bar = body.querySelector(".game__lv");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.className = "game__lv";
+      bar.setAttribute("role", "radiogroup");
+      bar.setAttribute("aria-label", "난이도");
+      var t = document.createElement("span"); t.className = "game__lvt"; t.textContent = "난이도";
+      bar.appendChild(t);
+      LVS.forEach(function (v) {
+        var b = document.createElement("button");
+        b.type = "button"; b.className = "game__lvb game__lvb--" + v; b.textContent = LV_NAME[v];
+        b.setAttribute("data-lv", v); b.setAttribute("role", "radio");
+        b.addEventListener("click", function () {
+          if (level(name) === v) return;
+          if (games[name].stop) games[name].stop();
+          setLevel(name, v);
+          paint();
+          var r = $(".game__result", p); if (r) r.hidden = true;
+          if (games[name].level) games[name].level(v);
+          if (games[name].show) games[name].show();
+          showBest();
+        });
+        bar.appendChild(b);
+      });
+      var hint = document.createElement("small"); hint.className = "game__lvh";
+      bar.appendChild(hint);
+      body.insertBefore(bar, body.firstChild);
+    }
+    function paint() {
+      var cur = level(name), g = games[name];
+      bar.querySelectorAll("[data-lv]").forEach(function (b) { var on = b.getAttribute("data-lv") === cur; b.classList.toggle("is-on", on); b.setAttribute("aria-checked", on ? "true" : "false"); });
+      var h = bar.querySelector(".game__lvh"), r = name === "lanes" ? 0 : best(name); // 리듬 게임은 곡 · 난이도마다 따로 보여줌
+      h.textContent = (g && g.lvHint ? g.lvHint(cur) : "") + (r ? (g && g.lvHint ? " · " : "") + LV_NAME[cur] + " 최고 " + (g && g.bestText ? g.bestText(r) : r) : "");
+    }
+    paint();
   }
   root.querySelectorAll("[data-game]").forEach(function (b) {
     b.addEventListener("click", function () { if (games[b.getAttribute("data-game")]) open(b.getAttribute("data-game")); });
@@ -312,11 +371,11 @@
         s.y += s.vy * dt;
       }
       s.y = Math.max(14, Math.min(H - 14, s.y));
-      var speed = 120 + s.score * 4;
+      var P = s.P, speed = P.speed + s.score * P.accel;
       s.t += dt;
       if (s.t >= s.next) {
-        s.t = 0; s.next = Math.max(1.5, 2.3 - s.score * 0.03);
-        var gapSt = 4.5 - Math.min(1.5, s.score * 0.08), st = s.base + Math.round(Math.random() * 10 - 4);
+        s.t = 0; s.next = Math.max(P.minNext, P.next - s.score * 0.03);
+        var gapSt = P.gap - Math.min(P.shrink, s.score * 0.08), st = s.base + Math.round(Math.random() * 10 - 4);
         var top = yOf(st + gapSt / 2), bot = yOf(st - gapSt / 2);
         if (top < 20) { bot += 20 - top; top = 20; }
         if (bot > H - 20) { top -= bot - (H - 20); bot = H - 20; }
@@ -342,7 +401,11 @@
     function play(base, voice) {
       over.hidden = true;
       $(".game__result", panel).hidden = true;
-      s = { base: base, voice: voice, y: H / 2, vy: 0, pipes: [], t: 1.2, next: 2.2, score: 0, pts: 0, hold: false, st: null };
+      // 난이도: 쉬움 = 틈 넓고(6반음) 느리게 · 보통 = 예전 그대로 · 어려움 = 틈 좁고(3.5반음) 빠르게
+      var P = lv({ easy: { gap: 6, shrink: 1, speed: 95, accel: 2.5, next: 2.7, minNext: 1.9 },
+        normal: { gap: 4.5, shrink: 1.5, speed: 120, accel: 4, next: 2.3, minNext: 1.5 },
+        hard: { gap: 3.5, shrink: 1.2, speed: 145, accel: 5, next: 2.0, minNext: 1.25 } }, "fly");
+      s = { base: base, voice: voice, y: H / 2, vy: 0, pipes: [], t: 1.2, next: P.next, score: 0, pts: 0, hold: false, st: null, P: P };
       last = performance.now();
       raf = requestAnimationFrame(step);
     }
@@ -357,7 +420,7 @@
         s.voice ? "목소리 음높이로 날았어요. 기둥 위 글자가 지나갈 음이에요." : "다음엔 🎤 목소리로 도전해 보세요!"],
         "목소리로 날아라 " + sc + "점! 너도 해볼래?");
       // 보컬오락실 이벤트 (2026-11-10): 목소리로 한 판만 점수에 들어감
-      if (window.LeeshGameEvent) LeeshGameEvent.submit("fly", s.pts, panel, !s.voice);
+      if (window.LeeshGameEvent && level("fly") === "normal") LeeshGameEvent.submit("fly", s.pts, panel, !s.voice);
     }
 
     function calibrate() {
@@ -397,6 +460,7 @@
         over.hidden = false;
         msg.textContent = "🎤 목소리로: 높은 소리 = 위로, 낮은 소리 = 아래로 · 👆 터치로: 누르고 있으면 위로";
       },
+      lvHint: function (v) { return { easy: "틈이 넓고 느려요", normal: "보통 속도", hard: "틈이 좁고 빨라요" }[v]; },
       // 날고 있는 중에 창을 닫거나 다른 앱으로 넘어가면 (2026-11-14 점검): 그때까지 점수를 저장 · 이벤트에도 보냄
       stop: function () {
         var flying = raf && s && s.pts !== undefined;
@@ -413,7 +477,7 @@
     var q = null, st = null, timers = [];
 
     function render() {
-      lives.textContent = "♥".repeat(st.lives) + "♡".repeat(3 - st.lives);
+      lives.textContent = "♥".repeat(st.lives) + "♡".repeat(Math.max(0, st.max - st.lives));
       $(".pitch__level", panel).textContent = st.level + "단계 · 차이 " + Math.round(st.diff * 100) + "센트";
     }
     function ask() {
@@ -446,7 +510,7 @@
       if (ok) {
         st.level++;
         st.smallest = Math.min(st.smallest, st.diff);
-        st.diff = Math.max(0.05, st.diff * 0.72);
+        st.diff = Math.max(st.P.min, st.diff * st.P.shrink);
         status.textContent = "정답! " + (q.answer === 1 ? "첫 번째" : "두 번째") + " 소리가 더 높았어요.";
       } else {
         st.lives--;
@@ -471,14 +535,17 @@
       audio();
       this.hidden = true;
       $(".game__result", panel).hidden = true;
-      st = { level: 1, diff: 2, lives: 3, smallest: 3 };
+      // 난이도: 쉬움 = 3반음 차이부터 · 기회 5번 · 천천히 줄어듦 / 보통 = 예전 그대로 / 어려움 = 반음부터 · 기회 2번 · 빨리 줄어듦
+      var P = lv({ easy: { diff: 3, lives: 5, shrink: 0.82, min: 0.15 }, normal: { diff: 2, lives: 3, shrink: 0.72, min: 0.05 }, hard: { diff: 1, lives: 2, shrink: 0.62, min: 0.02 } }, "pitch");
+      st = { level: 1, diff: P.diff, lives: P.lives, max: P.lives, smallest: 3, P: P };
       render();
       ask();
     });
     $("[data-replay]", panel).addEventListener("click", function () { if (q && !q.locked) { q.locked = true; choices.forEach(function (c) { c.disabled = true; }); play(); } });
     choices.forEach(function (c) { c.addEventListener("click", function () { answer(Number(c.getAttribute("data-answer"))); }); });
     return {
-      show: function () { if (!st) { status.textContent = "소리 두 개를 들려줄게요. 더 높은 쪽을 고르세요. 맞힐수록 차이가 작아져요."; lives.textContent = "♥♥♥"; } },
+      lvHint: function (v) { return { easy: "차이 큰 소리부터 · 기회 5번", normal: "기회 3번", hard: "반음 차이부터 · 기회 2번" }[v]; },
+      show: function () { if (!st || !$("[data-start]", panel).hidden) { st = null; status.textContent = "소리 두 개를 들려줄게요. 더 높은 쪽을 고르세요. 맞힐수록 차이가 작아져요."; lives.textContent = "♥".repeat(lv({ easy: 5, normal: 3, hard: 2 }, "pitch")); $(".pitch__level", panel).textContent = ""; } },
       stop: function () { timers.forEach(clearTimeout); timers = []; if (q) q.locked = true; if (st && $("[data-start]", panel).hidden) { $("[data-start]", panel).hidden = false; status.textContent = "멈췄어요. 다시 시작해 볼까요?"; } }
     };
   })();
@@ -489,13 +556,16 @@
     var label = $(".rhythm__grade", panel), BEATS = 16, COUNT = 4;
     var run = null, timer = 0;
 
-    function grade(ms) { var a = Math.abs(ms); return a <= 45 ? "Perfect" : a <= 95 ? "Great" : a <= 150 ? "Good" : "Miss"; }
+    // 난이도: 판정 넓이 (쉬움 70 · 130 · 200ms / 보통 45 · 95 · 150ms / 어려움 30 · 65 · 110ms)
+    var WIN = [45, 95, 150];
+    function grade(ms) { var a = Math.abs(ms); return a <= WIN[0] ? "Perfect" : a <= WIN[1] ? "Great" : a <= WIN[2] ? "Good" : "Miss"; }
     function buildDots() {
       dots.textContent = "";
       for (var i = 0; i < BEATS; i++) dots.appendChild(document.createElement("i"));
     }
     function start() {
       var a = audio(), bpm = Number($("[name=bpm]:checked", panel).value), quiet = $("[name=quiet]", panel).checked;
+      WIN = lv({ easy: [70, 130, 200], normal: [45, 95, 150], hard: [30, 65, 110] }, "rhythm");
       var iv = 60 / bpm, t0 = a.currentTime + 0.4;
       buildDots();
       $(".game__result", panel).hidden = true;
@@ -558,6 +628,7 @@
     pad.addEventListener("pointerdown", function (e) { e.preventDefault(); tap(); });
     window.addEventListener("keydown", function (e) { if (current === "rhythm" && (e.code === "Space" || e.code === "Enter") && run) { e.preventDefault(); if (!e.repeat) tap(); } });
     return {
+      lvHint: function (v) { return { easy: "판정이 넉넉해요", normal: "보통 판정", hard: "판정이 아주 엄격해요" }[v]; },
       show: function () { if (!run) { buildDots(); label.textContent = "준비"; label.className = "rhythm__grade"; } },
       stop: function () { if (run) { cancelAnimationFrame(timer); run = null; $("[data-start]", panel).disabled = false; label.textContent = "멈췄어요"; } }
     };
@@ -568,7 +639,14 @@
     var panel = $('[data-panel="breath"]'), cv = $("canvas", panel), g2 = cv.getContext("2d");
     var secs = $(".breath__secs", panel), status = $(".breath__status", panel), medal = $(".breath__medal", panel);
     var raf = 0, s = null, W = 0, H = 0;
-    var MEDALS = [[25, "👑", "왕관"], [20, "🥇", "금메달"], [15, "🥈", "은메달"], [10, "🥉", "동메달"]];
+    // 난이도: 메달 기준 (쉬움 5 · 8 · 12 · 15초 / 보통 10 · 15 · 20 · 25초 / 어려움 15 · 22 · 28 · 35초)
+    var MEDALS = null;
+    function medals() {
+      var t = lv({ easy: [15, 12, 8, 5], normal: [25, 20, 15, 10], hard: [35, 28, 22, 15] }, "breath");
+      MEDALS = [[t[0], "👑", "왕관"], [t[1], "🥇", "금메달"], [t[2], "🥈", "은메달"], [t[3], "🥉", "동메달"]];
+      return MEDALS;
+    }
+    medals();
 
     function size() {
       var w = cv.parentNode.clientWidth, h = 120, dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -605,7 +683,7 @@
         var t = (s.lastVoice - s.on) / 1000;
         secs.textContent = t.toFixed(1);
         var m = medalOf(t);
-        medal.textContent = m ? m[1] + " " + m[2] : "10초면 동메달";
+        medal.textContent = m ? m[1] + " " + m[2] : MEDALS[3][0] + "초면 동메달";
         if (now - s.lastVoice > 600) return finish(t);
       } else if (now - s.t0 > 15000) {
         status.textContent = "소리가 잘 안 들려요. 마이크 가까이에서 다시 해 보세요.";
@@ -646,9 +724,10 @@
       status.textContent = "마이크를 켜는 중…";
       openMic().then(function () {
         size();
+        medals();
         s = { t0: performance.now(), on: 0, lastVoice: 0, pitches: [], trace: [], center: null };
         secs.textContent = "0.0";
-        medal.textContent = "10초면 동메달";
+        medal.textContent = MEDALS[3][0] + "초면 동메달";
         status.textContent = "숨을 크게 들이쉬고, 편한 음으로 '아~' 길게!";
         raf = requestAnimationFrame(tick);
       }, function () {
@@ -657,7 +736,8 @@
       });
     });
     return {
-      show: function () { size(); drawLine(); },
+      lvHint: function () { var m = medals(); return "동메달 " + m[3][0] + "초 · 금메달 " + m[1][0] + "초 · 왕관 " + m[0][0] + "초"; },
+      show: function () { size(); drawLine(); medals(); if (!raf) medal.textContent = MEDALS[3][0] + "초면 동메달"; },
       stop: function () { if (raf) { stop(); status.textContent = "멈췄어요. 다시 해 볼까요?"; } }
     };
   })();
@@ -670,7 +750,7 @@
     return "마이크를 쓸 수 없어요. 주소창의 🔒를 눌러 마이크를 '허용'으로 바꾼 뒤 다시 눌러 주세요.";
   }
   window.LeeshArcade = {
-    micHelp: micHelp,
+    micHelp: micHelp, level: level, lv: lv, LV_NAME: LV_NAME,
     $: $, audio: audio, tone: tone, click: click, openMic: openMic, closeMic: closeMic, listen: listen, best: best, setBest: setBest,
     result: result, noteName: noteName, median: median, current: function () { return current; },
     register: function (name, g) { games[name] = g; }
