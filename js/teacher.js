@@ -1400,13 +1400,13 @@
   function visitMonth(book) {
     var box = el("section", "tch__mini tch__visits");
     var m = Number(todayKst().slice(5, 7));
-    box.appendChild(el("h4", "tch__minihead", "🏫 " + m + "월 학원 내방 오디션"));
+    box.appendChild(el("h4", "tch__minihead", "🏫 학원 내방 오디션 (" + m + "월 · " + (m % 12 + 1) + "월)"));
     var body = el("p", "sys-note", "불러오는 중…");
     box.appendChild(body);
     LeeshAPI.rpc("teacher_visit_month", { p_member: book.s.id }).then(function (r) {
       box.removeChild(body);
       if (!r.ok) { box.appendChild(el("p", "sys-note", r.error || "불러오지 못했어요.")); return; }
-      if (!r.items.length) { box.appendChild(el("p", "book__empty", "이번 달 내방 오디션 일정이 아직 없어요.")); return; }
+      if (!r.items.length) { box.appendChild(el("p", "book__empty", "이번 달 · 다음 달 내방 오디션 일정이 아직 없어요.")); return; }
       var today = todayKst();
       var ul = el("ul", "tch__songs");
       r.items.forEach(function (v) {
@@ -1417,11 +1417,28 @@
         li.appendChild(document.createTextNode(v.form === "eval" ? (v.title || "월말평가") : (v.company || "내방 오디션")));
         if (v.applied && v.field) li.appendChild(el("small", null, " (" + v.field + ")"));
         if (v.applied && v.note) li.appendChild(el("small", "tch__visitnote", v.note));
+        var info = visitInfo(v);
+        if (info.age) li.appendChild(el("small", "tch__visitage", "🎂 " + info.age));
+        if (info.field) li.appendChild(el("small", "tch__visitnote", "지원 분야 · " + info.field));
+        if (info.close && v.date >= today) li.appendChild(el("small", "tch__visitnote", "신청 마감 · " + info.close));
         ul.appendChild(li);
       });
       box.appendChild(ul);
     }, function () { box.removeChild(body); box.appendChild(el("p", "sys-note", "불러오지 못했어요.")); });
     return box;
+  }
+
+  /** 내방 오디션 글에서 지원 자격(몇 년생) · 지원 분야 · 신청 마감 줄만 (선생님 의견 2026-12-04). */
+  function visitInfo(v) {
+    var out = {};
+    String(v.body || "").split(/\n/).forEach(function (line) {
+      var m = line.match(/^\s*(지원\s*자격|지원\s*분야|신청\s*마감)\s*[:：]\s*(.+)$/);
+      if (!m) return;
+      var k = m[1].replace(/\s/g, "");
+      out[k === "지원자격" ? "age" : k === "지원분야" ? "field" : "close"] = m[2].trim();
+    });
+    if (v.only_gender && !(out.age || "").match(/학생만/)) out.age = (out.age ? out.age + " · " : "") + v.only_gender + "학생만";
+    return out;
   }
 
   /** 저번 시간 수업 내용: 오늘보다 앞선 가장 최근 일지 하나를 시트 모양 그대로 (보기만). */

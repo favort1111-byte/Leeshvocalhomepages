@@ -154,7 +154,7 @@
           body: "일시 : 다음 달 금요일 오후 6시30분\n장소 : 이송희보컬레슨 C홀\n지원자격 : 남녀 04~15년생\n지원분야 : 보컬, 랩, 댄스, 라이브퍼포먼스, 연기 중 택 1\n\n체험 모드 예시 글이에요.", link: null, image: null, published: true,
           created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
         { id: 44, kind: "내방", pick: "vd", only_gender: "여", company: "샘플 뮤직", title: "학원 내방 오디션", event_date: addDays(t, 2), deadline: null,
-          body: "체험 모드 예시 글이에요.", link: null, image: null, published: true,
+          body: "일시 : 금요일 오후 7시 30분\n장소 : 이송희보컬레슨 (학원 내방 오디션)\n지원 자격 : 2007년생 ~ 2013년생 여학생만\n지원 분야 : 보컬 · 댄스 · 랩 중 택 2 (보컬 + 댄스 또는 보컬 + 랩)\n\n체험 모드 예시 글이에요.", link: null, image: null, published: true,
           created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
         { id: 46, kind: "내방", pick: "all", form: "eval", company: "월말평가", title: "이번 달 월말평가 1부", event_date: addDays(t, 6), deadline: null,
           body: "일시 : 목요일 오후 6시\n신청서 : 이름 · 담임선생님 · 클래스 · 성별 · 나이(년생) · 키 · 몸무게 · 지원분야(보컬 · 랩 · 댄스 자유롭게) · 비고\n\n체험 모드 예시 글이에요.", link: null, image: null, published: true,
@@ -522,13 +522,15 @@
     },
     teacher_visit_month: function (a) {
       // 신청 마감 = 마감일(없으면 전날) 오후 6시 (원장님 2026-11-25)
-      var ym = nowKst().today.slice(0, 7);
-      return { ok: true, items: db.audition_news.filter(function (n) { return n.published && n.kind === "내방" && n.event_date && n.event_date.slice(0, 7) === ym; })
+      // 이번 달 + 다음 달 (선생님 의견 2026-12-04)
+      var ym = nowKst().today.slice(0, 7), y = +ym.slice(0, 4), mo = +ym.slice(5, 7);
+      var ym2 = mo === 12 ? (y + 1) + "-01" : y + "-" + ("0" + (mo + 1)).slice(-2);
+      return { ok: true, items: db.audition_news.filter(function (n) { return n.published && n.kind === "내방" && n.event_date && (n.event_date.slice(0, 7) === ym || n.event_date.slice(0, 7) === ym2); })
         .sort(function (x, y) { return x.event_date < y.event_date ? -1 : 1; })
         .map(function (n) {
           var app = db.visit_applications.filter(function (x) { return x.news_id === n.id && x.member_id === a.p_member; })[0];
           var dl = n.deadline; if (!dl) { var t = new Date(n.event_date + "T00:00:00Z"); t.setUTCDate(t.getUTCDate() - 1); dl = t.toISOString().slice(0, 10); }
-          return { id: n.id, company: n.company, title: n.title, form: n.form || null, date: n.event_date, deadline: dl, closed: !visitOpen(n), applied: !!app, field: app ? app.field : null, note: app ? app.note : null };
+          return { id: n.id, company: n.company, title: n.title, form: n.form || null, date: n.event_date, deadline: dl, closed: !visitOpen(n), body: n.body || "", only_gender: n.only_gender || null, applied: !!app, field: app ? app.field : null, note: app ? app.note : null };
         }) };
     },
     teacher_log_photos: function (a) {
