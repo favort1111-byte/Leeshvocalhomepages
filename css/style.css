@@ -874,7 +874,7 @@ body:has(.scene:not([hidden])) .wall--live .icon{animation-play-state:paused;}
   .card--paper{padding:20px 18px;}
   .gallery{grid-template-columns:1fr 1fr;gap:22px 14px;}
   .gallery .snap figcaption{font-size:16px;}
-  .agencies{grid-template-columns:1fr 1fr;}
+  .agencies{grid-template-columns:repeat(2,minmax(0,1fr));}
   .stats b{font-size:32px;}
 }
 
@@ -1503,3 +1503,7 @@ body[data-page="welcome"]{--paper:#EEE6DB;}
 .school--logo{display:flex;align-items:center;gap:10px;}
 .school__logo{flex:none;height:28px;width:auto;max-width:110px;object-fit:contain;padding:4px 6px;background:#fff;border-radius:5px;border:1px solid rgba(0,0,0,.08);}
 .sch-card__logo{display:block;height:30px;width:auto;max-width:170px;object-fit:contain;margin:0 0 6px;flex-basis:100%;}
+
+/* 합격 실적 기획사 카드: 휴대폰(360px)에서 로고가 카드를 밀어 화면 밖으로 나가던 것 (2026-12-04) */
+.agency{min-width:0;overflow-wrap:anywhere;}
+.agency__logo{max-width:min(150px,calc(100% - 22px));}

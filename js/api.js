@@ -307,7 +307,12 @@
     },
     /* 내방 오디션 댄스 음원: private bucket "visit-music", <수강 ID>/<file> */
     uploadVisit: function (path, blob, token) {
-      return put("visit-music", path, blob.slice(0, blob.size, String(blob.type).split(";")[0] || "audio/mpeg"), token);
+      // 휴대폰(특히 카카오톡 안)은 mp3를 audio/x-mpeg · audio/mpeg3 처럼 다른 이름으로 알려 줘서 보관함이 400으로 막았음 (2026-12-04)
+      // → 파일 끝 이름으로 표준 이름을 붙여 보냄
+      var ext = (/\.([a-z0-9]{2,4})$/i.exec(path) || [, ""])[1].toLowerCase();
+      var STD = { mp3: "audio/mpeg", m4a: "audio/mp4", mp4: "audio/mp4", aac: "audio/aac", wav: "audio/wav", ogg: "audio/ogg", webm: "audio/webm" };
+      var type = STD[ext] || String(blob.type).split(";")[0] || "audio/mpeg";
+      return put("visit-music", path, blob.slice(0, blob.size, type), token);
     },
     visitMusic: function (path, token) {
       var h = headers(token);
