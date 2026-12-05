@@ -17,11 +17,12 @@
   var C = { R: '#D63A2F', r: '#A3261F', W: '#FFD9CF', F: '#F7E6CC', K: '#2A1C1E', P: '#F09A92', H: '#E8B23A', h: '#B5821A', L: '#4A2C2A', B: '#2A1C1E',
     G: '#E8B23A', g: '#B5821A', N: '#1D4948', n: '#143534', Y: '#FFE79A', w: '#FFFFFF', p: '#F6B3BE', b: '#2F6FB5' };
 
-  // 붉은 양 (16칸 × 12칸, 두 걸음)
-  var GOAT = ['.....RRRR.......', '...RRWWRRRR.HH..', '..RRRRRRRRRHhH..', '.RRWRRRRRRRFFFF.', '.RRRRRRRRRRFKFFP', 'RRRRRRRRRRRFFFF.',
-    'RRRWRRRRRRR.FF..', 'rRRRRRRRRRr.....', '.rRRRRRRRr......', '..rrrrrrr.......'];
-  var LEGA = ['..L.L...L.L.....', '..B.B...B.B.....'], LEGB = ['...L.L.L.L......', '...B.B.B.B......'];
-  var goatA = px(GOAT.concat(LEGA), C), goatB = px(GOAT.concat(LEGB), C);
+  // 붉은 양 (26칸 × 19칸, 두 걸음): 몽실몽실 털 + 테두리 두른 동그란 얼굴 · 큰 눈 · 볼 · 금색 뿔 · 목 방울
+  var GC = { O: '#4A1E1B', R: '#E0483B', Q: '#F7877A', r: '#B53027', F: '#FFF1DE', f: '#F2D7B8', K: '#2A1C1E', w: '#FFFFFF',
+    P: '#FF9AA2', m: '#C2463F', H: '#F2C14E', h: '#C08A1E', L: '#5A2E29', B: '#2A1C1E', G: '#FFD34D', g: '#C99A17' };
+  var GOAT = ['...............OOOOOOO....', '..............ORRQQRRRO...', '.............ORQRRRRRQRO..', '............OHHRRRRRRRHHO.', '............OHhRRFFFRRhHO.', '..OOO.OOO.OOOOOFFFFFFFOO..', '.ORQROQRROQRROFFFFFFFFFO..', 'ORQRRRRRRRRRROFwKFFFwKFO..', 'ORRRRRRRRRRRROFKKFFFKKFO..', 'ORRRQRRRRRRRROPPFmFmFPPO..', 'ORRRRRRRRQRRROFFFFmFFFFO..', 'ORRRRRRRRRRRRROfffffffO...', '.OrRRRRRRRRRRRROOOOOOO....', '.OrrrrrrrrrrrrrOOGGO......', '..OrrrOrrrOrrrO.OGgO......', '...OOO.OOO.OOO...OO.......'];
+  var LEGA = ['...LL..LL.LL.LL...........', '...LL..LL.LL.LL...........', '...BB..BB.BB.BB...........'], LEGB = ['..LL..LL.LL...LL..........', '..LL..LL.LL...LL..........', '..BB..BB.BB...BB..........'];
+  var goatA = px(GOAT.concat(LEGA), GC), goatB = px(GOAT.concat(LEGB), GC);
   // 복주머니 (9 × 10)
   var POUCH = url(px(['...GGG...', '..G.g.G..', '...RRR...', '..RRRRR..', '.RRGGGRR.', 'RRRGRGRRR', 'RRRGGGRRR', 'RRRRRRRRR', '.RRRRRRR.', '..rrrrr..'], C));
   // 방패연 (11 × 13 + 꼬리)
@@ -37,18 +38,19 @@
     '@keyframes nyswing{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}' +
     '.ny-kite{position:fixed;z-index:8998;top:12vh;left:0;width:54px;pointer-events:none;filter:drop-shadow(3px 4px 0 rgba(30,20,30,.2))}' +
     '.ny-kite svg{display:block;width:100%;height:auto;image-rendering:pixelated}' +
-    '#nygoat{position:fixed;right:max(18px,3vw);bottom:20px;z-index:9002;width:112px;height:84px;padding:0;border:0;background:none;cursor:pointer;filter:drop-shadow(3px 3px 0 rgba(30,20,20,.25))}' +
+    '#nygoat{position:fixed;right:max(18px,3vw);bottom:20px;z-index:9002;width:130px;height:95px;padding:0;border:0;background:none;cursor:pointer;filter:drop-shadow(3px 3px 0 rgba(30,20,20,.25))}' +
     '#nygoat svg{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated}' +
     '#nygoat .b{visibility:hidden}#nygoat.is-step .a{visibility:hidden}#nygoat.is-step .b{visibility:visible}' +
     '#nygoat:hover,#nygoat:focus-visible{transform:translateY(-3px)}' +
     '.nygoat__say{position:absolute;right:64%;bottom:92%;white-space:nowrap;font:700 13px/1.25 "Gmarket Sans",sans-serif;color:#3A1F1C;background:#FFF6E6;padding:8px 10px;box-shadow:3px 3px 0 #A3261F;text-align:left}' +
     '.nygoat__say small{display:block;font-weight:500;font-size:11px;color:#A3261F}' +
-    '@media (max-width:600px){#nybtn{bottom:96px;font-size:12px;padding:7px 10px}#nygoat{width:76px;height:57px;bottom:16px}.nygoat__say{font-size:12px;padding:6px 8px}.ny-kite{width:40px}}' +
+    '@media (max-width:600px){#nybtn{bottom:96px;font-size:12px;padding:7px 10px}#nygoat{width:92px;height:67px;bottom:16px}.nygoat__say{font-size:12px;padding:6px 8px}.ny-kite{width:40px}}' +
     // 새해 창
     '#ny{position:fixed;inset:0;z-index:9500;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(40,16,14,.55)}' +
     '#ny[hidden]{display:none}' +
     '.ny__box{position:relative;width:min(560px,100%);max-height:calc(100vh - 32px);overflow:auto;background:#FFF6E6;color:#3A1F1C;font-family:"Gmarket Sans",sans-serif;box-shadow:6px 6px 0 #A3261F;border:3px solid #3A1F1C}' +
     '.ny__head{position:relative;padding:18px 52px 14px 18px;background:#C8372D;color:#fff;border-bottom:3px solid #3A1F1C}' +
+    '.ny__hg{display:inline-block;vertical-align:middle;width:52px;height:38px;margin:-4px 8px 0 0;padding:3px 4px;background:#FFF6E6;box-shadow:2px 2px 0 #3A1F1C}.ny__hg svg{display:block;width:100%;height:100%}' +
     '.ny__head p{margin:0;font-size:12px;letter-spacing:.08em;color:#FFE79A}.ny__head h2{margin:4px 0 2px;font-size:22px;line-height:1.25}.ny__head span{font-size:13px;opacity:.95}' +
     '.ny__x{position:absolute;right:10px;top:10px;width:36px;height:36px;border:0;background:#3A1F1C;color:#fff;font-size:18px;cursor:pointer}' +
     '.ny__tabs{display:flex;border-bottom:3px solid #3A1F1C}' +
@@ -149,7 +151,7 @@
   var root = document.createElement('div'); root.id = 'ny'; root.hidden = true;
   root.innerHTML =
     '<div class="ny__box" role="dialog" aria-modal="true" aria-labelledby="nyT">' +
-      '<div class="ny__head"><p>HAPPY NEW YEAR 2027</p><h2 id="nyT">🐑 정미년, 붉은 양의 해</h2><span>새해 복 많이 받으세요! · 이송희보컬레슨</span>' +
+      '<div class="ny__head"><p>HAPPY NEW YEAR 2027</p><h2 id="nyT"><i class="ny__hg" aria-hidden="true">' + goatA + '</i>정미년, 붉은 양의 해</h2><span>새해 복 많이 받으세요! · 이송희보컬레슨</span>' +
         '<button type="button" class="ny__x" aria-label="닫기">✕</button></div>' +
       '<div class="ny__tabs" role="tablist"><button type="button" class="ny__tab is-on" data-t="f" role="tab">🔮 보컬 새해 운세</button><button type="button" class="ny__tab" data-t="g" role="tab">🎯 2027 내 목표</button></div>' +
       '<div class="ny__pane" data-p="f"><div class="ny__fbox"></div></div>' +
