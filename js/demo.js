@@ -1204,6 +1204,79 @@
       return { ok: true };
     },
     // 입시 컨설팅 리포트 (체험): 실제와 같게 관리자 · 원장님만 (체험 선생님 안유정은 못 봄)
+    /* 상담 리스트 현황 (관리자 · 원장님만) — 가짜 상담 · 대기 명단 */
+    consult_list_view: function (a, uid) {
+      if (!clCan(uid)) return fail("관리자 · 원장님만 볼 수 있어요.");
+      clSeed();
+      var m = a.p_month || todayStr().slice(0, 7), mm = {};
+      db.cl.logs.forEach(function (l) { var x = mm[l.month] = mm[l.month] || { month: l.month, n: 0, reg: 0, no: 0 }; x.n++; if (clState(l.reg) === "등록") x.reg++; if (clState(l.reg) === "안 함") x.no++; });
+      return { ok: true, who: uid ? "원장님" : "관리자", month: m,
+        months: Object.keys(mm).sort().reverse().map(function (k) { return mm[k]; }),
+        items: db.cl.logs.filter(function (l) { return l.month === m; }).sort(function (x, y) { return (x.day || "") < (y.day || "") ? -1 : 1; }).map(clLog),
+        waits: db.cl.waits.slice().sort(function (x, y) { return x.list < y.list ? -1 : x.list > y.list ? 1 : (x.done - y.done) || (x.sort - y.sort); }).map(clWait) };
+    },
+    consult_list_find: function (a, uid) {
+      if (!clCan(uid)) return fail("관리자 · 원장님만 볼 수 있어요.");
+      clSeed();
+      var q = String(a.p_q || "").trim();
+      if (!q) return fail("찾을 이름을 적어 주세요.");
+      var has = function (x) { return [x.name, x.memo, x.assign].join(" ").indexOf(q) >= 0; };
+      return { ok: true, items: db.cl.logs.filter(has).map(clLog), waits: db.cl.waits.filter(has).map(clWait) };
+    },
+    consult_log_save: function (a, uid) {
+      if (!clCan(uid)) return fail("관리자 · 원장님만 쓸 수 있어요.");
+      clSeed();
+      var r = a.p_row || {}, nm = String(r.name || "").trim();
+      if (!nm) return fail("이름을 적어 주세요.");
+      var mask = function (t) { return String(t || "").trim().replace(/01[016789][-. ]?\d{3,4}[-. ]?\d{4}/g, "(전화번호 뺌)"); };
+      var row = { month: r.month || (r.day ? r.day.slice(0, 7) : todayStr().slice(0, 7)), day: r.day || null, kind: mask(r.kind), reg: mask(r.reg), name: nm,
+        class: mask(r.class), teacher: mask(r.teacher), assign: mask(r.assign), memo: mask(r.memo), by: uid ? "원장님" : "관리자" };
+      var l;
+      if (a.p_id) { l = db.cl.logs.filter(function (x) { return x.id === a.p_id; })[0]; if (!l) return fail("지워졌거나 없는 기록이에요."); Object.assign(l, row); }
+      else { l = Object.assign({ id: ++db.next }, row); db.cl.logs.push(l); }
+      save();
+      return { ok: true, item: clLog(l) };
+    },
+    consult_log_delete: function (a, uid) {
+      if (!clCan(uid)) return fail("관리자 · 원장님만 지울 수 있어요.");
+      clSeed();
+      db.cl.logs = db.cl.logs.filter(function (x) { return x.id !== a.p_id; });
+      save();
+      return { ok: true };
+    },
+    consult_wait_save: function (a, uid) {
+      if (!clCan(uid)) return fail("관리자 · 원장님만 쓸 수 있어요.");
+      clSeed();
+      var r = a.p_row || {}, nm = String(r.name || "").trim();
+      if (!nm) return fail("이름을 적어 주세요.");
+      var row = { list: r.list || "원장님", done: !!r.done, day: r.day || null, name: nm, class: r.class || "", status: r.status || "", hope: r.hope || "", memo: r.memo || "" };
+      var w, top = function () { return db.cl.waits.filter(function (x) { return x.list === row.list && x.done === row.done; }).reduce(function (m, x) { return Math.max(m, x.sort); }, 0) + 1; };
+      if (a.p_id) {
+        w = db.cl.waits.filter(function (x) { return x.id === a.p_id; })[0];
+        if (!w) return fail("지워졌거나 없는 줄이에요.");
+        if (w.list !== row.list || w.done !== row.done) row.sort = top();
+        Object.assign(w, row);
+      } else { row.sort = top(); w = Object.assign({ id: ++db.next }, row); db.cl.waits.push(w); }
+      save();
+      return { ok: true, item: clWait(w) };
+    },
+    consult_wait_move: function (a, uid) {
+      if (!clCan(uid)) return fail("관리자 · 원장님만 쓸 수 있어요.");
+      clSeed();
+      var w = db.cl.waits.filter(function (x) { return x.id === a.p_id; })[0];
+      if (!w) return fail("지워졌거나 없는 줄이에요.");
+      var same = db.cl.waits.filter(function (x) { return x.list === w.list && x.done === w.done; }).sort(function (x, y) { return x.sort - y.sort; });
+      var i = same.indexOf(w), o = same[i + (a.p_dir < 0 ? -1 : 1)];
+      if (o) { var t = o.sort; o.sort = w.sort; w.sort = t; if (o.sort === w.sort) w.sort += a.p_dir < 0 ? -1 : 1; save(); }
+      return { ok: true };
+    },
+    consult_wait_delete: function (a, uid) {
+      if (!clCan(uid)) return fail("관리자 · 원장님만 지울 수 있어요.");
+      clSeed();
+      db.cl.waits = db.cl.waits.filter(function (x) { return x.id !== a.p_id; });
+      save();
+      return { ok: true };
+    },
     ipsi_reports_list: function (a, uid) {
       var t = myTeacher(uid);
       if (uid && (!t || t.name !== "원장님")) return fail("입시 컨설팅 리포트는 지금 원장님 · 관리자만 볼 수 있어요.");
@@ -2239,6 +2312,38 @@
     return { st: st, en: st + n };
   }
   function lrDate(v) { return /^\d{4}-\d{2}-\d{2}$/.test(v || "") ? v : null; }
+  /* 상담 리스트 현황 체험 데이터 (가짜 이름) */
+  function clCan(uid) { if (!uid) return true; var t = myTeacher(uid); return !!(t && t.name === "원장님"); }
+  function clState(r) { r = String(r || "").trim(); return /^[Oㅇ○o]/.test(r) ? "등록" : /^[xX]/.test(r) ? "안 함" : /등록/.test(r) ? "등록" : "미정"; }
+  function clLog(l) { return { id: l.id, month: l.month, day: l.day, kind: l.kind, reg: l.reg, state: clState(l.reg), name: l.name, class: l.class, teacher: l.teacher, assign: l.assign, memo: l.memo, source: "site", by: l.by || "실장님" }; }
+  function clWait(w) { return { id: w.id, list: w.list, done: w.done, day: w.day, name: w.name, class: w.class, status: w.status, hope: w.hope, memo: w.memo, sort: w.sort }; }
+  function clSeed() {
+    if (db.cl) return;
+    var t = todayStr(), m0 = t.slice(0, 7), d = function (n) { return addDays(t, -n); };
+    var prev = function (k) { var p = m0.split("-"), y = +p[0], mo = +p[1] - k; while (mo < 1) { mo += 12; y--; } return y + "-" + (mo < 10 ? "0" : "") + mo; };
+    var names = ["김하린", "박도윤", "이서아", "최지호", "정유나", "한소율", "오민재", "윤채아", "서지안", "임다온", "강예린", "조하준"];
+    var kinds = ["방문", "전화", "방문", "바로등록", "전화", "카톡"], regs = ["O", "", "X", "O", "대기", "O"], cls = ["오디션반", "취미반", "입시반", "오디션반", "전문반", "오디션심화반"];
+    var tch = ["실장님", "실장님", "안유정쌤", "원장님", "실장님", "이수빈쌤"];
+    var logs = [], id = 900;
+    [0, 1, 2, 3].forEach(function (k) {
+      var mo = prev(k), n = [5, 9, 7, 11][k];
+      for (var i = 0; i < n; i++) {
+        var day = mo + "-" + ((i * 3 % 27) + 1 < 10 ? "0" : "") + ((i * 3 % 27) + 1);
+        if (k === 0 && day > t) day = d(i % 5);
+        logs.push({ id: ++id, month: mo, day: day, kind: kinds[i % 6], reg: k === 0 && i > 2 ? "" : regs[i % 6], name: names[(i + k * 3) % 12],
+          class: cls[i % 6], teacher: tch[i % 6], assign: regs[i % 6] === "O" ? Number(mo.slice(5)) + "/" + (i + 2) + " 등록" : "", memo: i === 1 ? "어머님과 통화 후 다시 연락 주기로 함" : "" });
+      }
+    });
+    db.cl = { logs: logs, waits: [
+      { id: ++id, list: "원장님", done: false, day: d(200), name: "문가온", class: "오디션반", status: "대기", hope: "평일 5시 이후", memo: "", sort: 1 },
+      { id: ++id, list: "원장님", done: false, day: d(120), name: "배시우", class: "오디션반", status: "안유정쌤(수강중)", hope: "금요일 6시 이후", memo: "", sort: 2 },
+      { id: ++id, list: "수석트레이너", done: false, day: d(60), name: "노은별", class: "", status: "", hope: "토 2~4시", memo: "", sort: 1 },
+      { id: ++id, list: "수석트레이너", done: false, day: d(20), name: "유하람", class: "", status: "", hope: "월수금 8시 이후", memo: d(3).slice(5).replace("-", "/") + " 안유정쌤 수 8시 문자안내", sort: 2 },
+      { id: ++id, list: "재대기", done: false, day: d(300), name: "신다인", class: "오디션반", status: "대기", hope: "월 4시 이후", memo: "", sort: 1 },
+      { id: ++id, list: "수석트레이너", done: true, day: d(90), name: "장루아", class: "", status: "", hope: "토요일 시간 상관없음", memo: "이수빈쌤 토 12시 - 문자완 - 배정완", sort: 1 }
+    ] };
+    save();
+  }
   function ipsiSeed() {
     if (db.ipsi) return;
     db.ipsi = [{ id: ++db.next, member: "S002", name: "이하늘", day: addDays(todayStr(), -3), updated: new Date().toISOString(), data: {

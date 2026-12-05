@@ -13222,3 +13222,247 @@ drop trigger if exists att_reping_reset on public.lesson_attendance;
 create trigger att_reping_reset before update on public.lesson_attendance for each row execute function private.att_reping_reset();
 
 select cron.schedule('leesh_sync_reping', '* * * * *', 'select private.sync_reping()');
+
+-- ============================================================
+-- 상담 리스트 현황 (원장님 2026-12-05 "관리자 + 원장님만 보는 상담 리스트를 홈페이지에")
+-- 원본이던 구글시트("승현 상담 리스트", 실장님 소유)를 한 번 옮기고, 이제 홈페이지에서 기입.
+-- 보는 사람 · 쓰는 사람 = 관리자(이메일 로그인) + 선생님 "원장님"만. 학생 · 학부모 · 다른 선생님 · 로그인 없음은 막힘.
+-- 전화번호는 넣지 않음(글 속 번호도 저장할 때 가림).
+-- ============================================================
+create table if not exists public.consult_logs (
+  id bigserial primary key,
+  month text not null check (month ~ '^20[0-9]{2}-(0[1-9]|1[0-2])$'),
+  day date,
+  kind text not null default '' check (length(kind) <= 60),
+  reg text not null default '' check (length(reg) <= 200),
+  name text not null check (length(name) between 1 and 40),
+  class text not null default '' check (length(class) <= 60),
+  teacher text not null default '' check (length(teacher) <= 40),
+  assign text not null default '' check (length(assign) <= 300),
+  memo text not null default '' check (length(memo) <= 1000),
+  source text not null default 'site' check (source in ('site', 'sheet')),
+  sheet_tab text,
+  sheet_row int,
+  created_by text,
+  created_at timestamptz not null default now(),
+  updated_by text,
+  updated_at timestamptz not null default now()
+);
+create index if not exists consult_logs_month on public.consult_logs (month, day);
+alter table public.consult_logs enable row level security;
+revoke all on public.consult_logs from anon, authenticated;
+drop trigger if exists zz_admin_log on public.consult_logs;
+create trigger zz_admin_log after insert or update or delete on public.consult_logs for each row execute function private.log_change();
+
+create table if not exists public.consult_waits (
+  id bigserial primary key,
+  list text not null check (list in ('원장님', '수석트레이너', '재대기')),
+  done boolean not null default false,
+  day date,
+  name text not null check (length(name) between 1 and 40),
+  class text not null default '' check (length(class) <= 60),
+  status text not null default '' check (length(status) <= 100),
+  hope text not null default '' check (length(hope) <= 300),
+  memo text not null default '' check (length(memo) <= 1000),
+  sort int not null default 0,
+  source text not null default 'site' check (source in ('site', 'sheet')),
+  sheet_row int,
+  created_by text,
+  created_at timestamptz not null default now(),
+  updated_by text,
+  updated_at timestamptz not null default now(),
+  done_at timestamptz
+);
+create index if not exists consult_waits_list on public.consult_waits (list, done, sort);
+alter table public.consult_waits enable row level security;
+revoke all on public.consult_waits from anon, authenticated;
+drop trigger if exists zz_admin_log on public.consult_waits;
+create trigger zz_admin_log after insert or update or delete on public.consult_waits for each row execute function private.log_change();
+
+-- 누가 (관리자 / 원장님), 아니면 null
+create or replace function private.consult_staff()
+returns text language sql stable security definer set search_path = '' as $$
+  select case when public.is_admin() then '관리자'
+              when coalesce((private.my_teacher()).name = '원장님', false) then '원장님' end;
+$$;
+revoke all on function private.consult_staff() from public, anon, authenticated;
+
+-- 등록했는지 (O · ㅇ · ○ 로 시작 / '등록'이 들어감 = 등록, X로 시작 = 안 함, 나머지 = 미정)
+create or replace function private.consult_reg_state(p text)
+returns text language sql immutable set search_path = '' as $$
+  select case when btrim(coalesce(p, '')) ~ '^[Oㅇ○oО]' then '등록'
+              when btrim(coalesce(p, '')) ~* '^[xX✕×]' then '안 함'
+              when coalesce(p, '') ~ '등록' then '등록'
+              else '미정' end;
+$$;
+
+create or replace function private.consult_log_json(l public.consult_logs)
+returns jsonb language sql stable set search_path = '' as $$
+  select jsonb_build_object('id', l.id, 'month', l.month, 'day', l.day, 'kind', l.kind, 'reg', l.reg,
+    'state', private.consult_reg_state(l.reg), 'name', l.name, 'class', l.class, 'teacher', l.teacher,
+    'assign', l.assign, 'memo', l.memo, 'source', l.source, 'by', coalesce(l.updated_by, l.created_by), 'at', l.updated_at);
+$$;
+create or replace function private.consult_wait_json(w public.consult_waits)
+returns jsonb language sql stable set search_path = '' as $$
+  select jsonb_build_object('id', w.id, 'list', w.list, 'done', w.done, 'day', w.day, 'name', w.name, 'class', w.class,
+    'status', w.status, 'hope', w.hope, 'memo', w.memo, 'sort', w.sort, 'by', coalesce(w.updated_by, w.created_by),
+    'at', w.updated_at, 'done_at', w.done_at);
+$$;
+revoke all on function private.consult_log_json(public.consult_logs), private.consult_wait_json(public.consult_waits) from public, anon, authenticated;
+
+-- 보기: 그 달 상담 + 달별 숫자 + 대기 명단
+create or replace function public.consult_list_view(p_month text default null)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare who text := private.consult_staff(); m text; months jsonb; items jsonb; waits jsonb;
+begin
+  if who is null then return private.fail('관리자 · 원장님만 볼 수 있어요.'); end if;
+  m := coalesce(nullif(p_month, ''), to_char(now() at time zone 'Asia/Seoul', 'YYYY-MM'));
+  if m !~ '^20[0-9]{2}-(0[1-9]|1[0-2])$' then return private.fail('달을 확인해 주세요.'); end if;
+  select coalesce(jsonb_agg(x order by x->>'month' desc), '[]') into months from (
+    select jsonb_build_object('month', l.month, 'n', count(*),
+      'reg', count(*) filter (where private.consult_reg_state(l.reg) = '등록'),
+      'no', count(*) filter (where private.consult_reg_state(l.reg) = '안 함')) x
+    from public.consult_logs l group by l.month) s;
+  select coalesce(jsonb_agg(private.consult_log_json(l) order by l.day nulls last, l.id), '[]') into items
+    from public.consult_logs l where l.month = m;
+  select coalesce(jsonb_agg(private.consult_wait_json(w) order by w.list, w.done, w.sort, w.day nulls last, w.id), '[]') into waits
+    from public.consult_waits w;
+  return jsonb_build_object('ok', true, 'who', who, 'month', m, 'months', months, 'items', items, 'waits', waits);
+end $$;
+
+-- 상담 기록 넣기 · 고치기 (p_id null = 새로)
+create or replace function public.consult_log_save(p_id bigint, p_row jsonb)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare who text := private.consult_staff(); r public.consult_logs; d date; m text; nm text;
+begin
+  if who is null then return private.fail('관리자 · 원장님만 쓸 수 있어요.'); end if;
+  if jsonb_typeof(p_row) is distinct from 'object' then return private.fail('내용을 확인해 주세요.'); end if;
+  nm := btrim(coalesce(p_row->>'name', ''));
+  if nm = '' then return private.fail('이름을 적어 주세요.'); end if;
+  if length(nm) > 40 then return private.fail('이름이 너무 길어요.'); end if;
+  begin d := nullif(p_row->>'day', '')::date; exception when others then return private.fail('날짜를 확인해 주세요.'); end;
+  if d is not null and (d < date '2020-01-01' or d > (now() at time zone 'Asia/Seoul')::date + 400) then return private.fail('날짜를 확인해 주세요.'); end if;
+  m := coalesce(nullif(p_row->>'month', ''), to_char(d, 'YYYY-MM'), to_char(now() at time zone 'Asia/Seoul', 'YYYY-MM'));
+  if m !~ '^20[0-9]{2}-(0[1-9]|1[0-2])$' then return private.fail('달을 확인해 주세요.'); end if;
+  if length(coalesce(p_row->>'kind', '')) > 60 or length(coalesce(p_row->>'reg', '')) > 200 or length(coalesce(p_row->>'class', '')) > 60
+     or length(coalesce(p_row->>'teacher', '')) > 40 or length(coalesce(p_row->>'assign', '')) > 300 or length(coalesce(p_row->>'memo', '')) > 1000 then
+    return private.fail('글이 너무 길어요.');
+  end if;
+  if p_id is null then
+    insert into public.consult_logs (month, day, kind, reg, name, class, teacher, assign, memo, created_by, updated_by)
+    values (m, d, btrim(coalesce(p_row->>'kind', '')), private.mask_phone_text(btrim(coalesce(p_row->>'reg', ''))), nm,
+            btrim(coalesce(p_row->>'class', '')), btrim(coalesce(p_row->>'teacher', '')),
+            private.mask_phone_text(btrim(coalesce(p_row->>'assign', ''))), private.mask_phone_text(btrim(coalesce(p_row->>'memo', ''))), who, who)
+    returning * into r;
+  else
+    update public.consult_logs set month = m, day = d, kind = btrim(coalesce(p_row->>'kind', '')),
+      reg = private.mask_phone_text(btrim(coalesce(p_row->>'reg', ''))), name = nm, class = btrim(coalesce(p_row->>'class', '')),
+      teacher = btrim(coalesce(p_row->>'teacher', '')), assign = private.mask_phone_text(btrim(coalesce(p_row->>'assign', ''))),
+      memo = private.mask_phone_text(btrim(coalesce(p_row->>'memo', ''))), updated_by = who, updated_at = now()
+    where id = p_id returning * into r;
+    if not found then return private.fail('지워졌거나 없는 기록이에요.'); end if;
+  end if;
+  return jsonb_build_object('ok', true, 'item', private.consult_log_json(r));
+end $$;
+
+create or replace function public.consult_log_delete(p_id bigint)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  if private.consult_staff() is null then return private.fail('관리자 · 원장님만 지울 수 있어요.'); end if;
+  delete from public.consult_logs where id = p_id;
+  if not found then return private.fail('이미 지워졌어요.'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- 대기 명단 넣기 · 고치기 · 옮기기 (done = 취소 · 배정으로)
+create or replace function public.consult_wait_save(p_id bigint, p_row jsonb)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare who text := private.consult_staff(); w public.consult_waits; old public.consult_waits; d date; nm text; lst text; dn boolean; srt int;
+begin
+  if who is null then return private.fail('관리자 · 원장님만 쓸 수 있어요.'); end if;
+  if jsonb_typeof(p_row) is distinct from 'object' then return private.fail('내용을 확인해 주세요.'); end if;
+  nm := btrim(coalesce(p_row->>'name', ''));
+  if nm = '' then return private.fail('이름을 적어 주세요.'); end if;
+  if length(nm) > 40 then return private.fail('이름이 너무 길어요.'); end if;
+  lst := coalesce(nullif(p_row->>'list', ''), '원장님');
+  if lst not in ('원장님', '수석트레이너', '재대기') then return private.fail('명단을 확인해 주세요.'); end if;
+  dn := coalesce((p_row->>'done')::boolean, false);
+  begin d := nullif(p_row->>'day', '')::date; exception when others then return private.fail('날짜를 확인해 주세요.'); end;
+  if length(coalesce(p_row->>'class', '')) > 60 or length(coalesce(p_row->>'status', '')) > 100 or length(coalesce(p_row->>'hope', '')) > 300
+     or length(coalesce(p_row->>'memo', '')) > 1000 then
+    return private.fail('글이 너무 길어요.');
+  end if;
+  if p_id is null then
+    select coalesce(max(sort), 0) + 1 into srt from public.consult_waits where list = lst and done = dn;
+    insert into public.consult_waits (list, done, day, name, class, status, hope, memo, sort, created_by, updated_by, done_at)
+    values (lst, dn, d, nm, btrim(coalesce(p_row->>'class', '')), btrim(coalesce(p_row->>'status', '')),
+            private.mask_phone_text(btrim(coalesce(p_row->>'hope', ''))), private.mask_phone_text(btrim(coalesce(p_row->>'memo', ''))),
+            srt, who, who, case when dn then now() end)
+    returning * into w;
+  else
+    select * into old from public.consult_waits where id = p_id for update;
+    if not found then return private.fail('지워졌거나 없는 줄이에요.'); end if;
+    srt := old.sort;
+    if old.list <> lst or old.done <> dn then
+      select coalesce(max(sort), 0) + 1 into srt from public.consult_waits where list = lst and done = dn;
+    end if;
+    update public.consult_waits set list = lst, done = dn, day = d, name = nm, class = btrim(coalesce(p_row->>'class', '')),
+      status = btrim(coalesce(p_row->>'status', '')), hope = private.mask_phone_text(btrim(coalesce(p_row->>'hope', ''))),
+      memo = private.mask_phone_text(btrim(coalesce(p_row->>'memo', ''))), sort = srt, updated_by = who, updated_at = now(),
+      done_at = case when dn and not old.done then now() when not dn then null else old.done_at end
+    where id = p_id returning * into w;
+  end if;
+  return jsonb_build_object('ok', true, 'item', private.consult_wait_json(w));
+end $$;
+
+-- 대기 순서 바꾸기 (p_dir -1 위로 / 1 아래로)
+create or replace function public.consult_wait_move(p_id bigint, p_dir int)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare w public.consult_waits; o public.consult_waits;
+begin
+  if private.consult_staff() is null then return private.fail('관리자 · 원장님만 쓸 수 있어요.'); end if;
+  select * into w from public.consult_waits where id = p_id for update;
+  if not found then return private.fail('지워졌거나 없는 줄이에요.'); end if;
+  if p_dir < 0 then
+    select * into o from public.consult_waits where list = w.list and done = w.done and (sort, id) < (w.sort, w.id) order by sort desc, id desc limit 1 for update;
+  else
+    select * into o from public.consult_waits where list = w.list and done = w.done and (sort, id) > (w.sort, w.id) order by sort, id limit 1 for update;
+  end if;
+  if not found then return jsonb_build_object('ok', true); end if;
+  update public.consult_waits set sort = case when id = w.id then o.sort else w.sort end,
+    updated_by = private.consult_staff(), updated_at = now() where id in (w.id, o.id);
+  if o.sort = w.sort then
+    update public.consult_waits set sort = sort + (case when id = w.id then sign(p_dir)::int else 0 end) where id = w.id;
+  end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.consult_wait_delete(p_id bigint)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  if private.consult_staff() is null then return private.fail('관리자 · 원장님만 지울 수 있어요.'); end if;
+  delete from public.consult_waits where id = p_id;
+  if not found then return private.fail('이미 지워졌어요.'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+revoke all on function public.consult_list_view(text), public.consult_log_save(bigint, jsonb), public.consult_log_delete(bigint),
+  public.consult_wait_save(bigint, jsonb), public.consult_wait_move(bigint, int), public.consult_wait_delete(bigint) from public, anon;
+grant execute on function public.consult_list_view(text), public.consult_log_save(bigint, jsonb), public.consult_log_delete(bigint),
+  public.consult_wait_save(bigint, jsonb), public.consult_wait_move(bigint, int), public.consult_wait_delete(bigint) to authenticated;
+-- 이름 찾기 (모든 달 + 대기 명단)
+create or replace function public.consult_list_find(p_q text)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare q text := btrim(coalesce(p_q, '')); items jsonb; waits jsonb;
+begin
+  if private.consult_staff() is null then return private.fail('관리자 · 원장님만 볼 수 있어요.'); end if;
+  if length(q) < 1 or length(q) > 40 then return private.fail('찾을 이름을 적어 주세요.'); end if;
+  select coalesce(jsonb_agg(private.consult_log_json(l) order by l.month desc, l.day desc nulls last, l.id desc), '[]') into items
+    from (select * from public.consult_logs l where strpos(l.name, q) > 0 or strpos(l.memo, q) > 0 or strpos(l.assign, q) > 0
+          order by l.month desc, l.id desc limit 200) l;
+  select coalesce(jsonb_agg(private.consult_wait_json(w) order by w.done, w.list, w.sort), '[]') into waits
+    from public.consult_waits w where strpos(w.name, q) > 0 or strpos(w.memo, q) > 0;
+  return jsonb_build_object('ok', true, 'items', items, 'waits', waits);
+end $$;
+revoke all on function public.consult_list_find(text) from public, anon;
+grant execute on function public.consult_list_find(text) to authenticated;

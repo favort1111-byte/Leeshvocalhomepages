@@ -180,6 +180,7 @@
     if (name === "reviews") loadReviews();
     if (name === "director") loadDirector();
     if (name === "ipsi" && window.LeeshIpsi) LeeshIpsi.render($("#ipBox"), rpcCall);
+    if (name === "clist" && window.LeeshConsultList) LeeshConsultList.render($("#clBox"), rpcCall);
     if (name === "dropouts" && window.LeeshDropouts) LeeshDropouts.render($("#dpBox"), rpcCall);
     if (name === "feedback") loadFeedback();
     if (name === "lroom" && window.LeeshLessonRoom) LeeshLessonRoom.render($("#lroomBox"), rpcCall);

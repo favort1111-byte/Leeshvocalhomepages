@@ -151,6 +151,12 @@
       ipb.addEventListener("click", ipsiPage);
       side.appendChild(ipb);
     }
+    // 상담 리스트 현황 (원장님 2026-12-05): 원장님만 (서버도 관리자 · 원장님만)
+    if (window.LeeshConsultList && me === "원장님") {
+      var clb = button("📞 상담 리스트", "sys-link");
+      clb.addEventListener("click", consultListPage);
+      side.appendChild(clb);
+    }
     // 퇴원 · 휴원 학생 (원장님 2026-11-27): 선생님 「학생현황 확인」 시트의 탭을 1시간마다 가져와 보기만 (js/dropouts.js)
     if (window.LeeshDropouts) {
       var dpb = button("📋 퇴원·휴원 학생", "sys-link");
@@ -476,6 +482,19 @@
     var box = el("div");
     app.appendChild(box);
     LeeshIpsi.render(box, function (fn, args) { return LeeshAPI.rpc(fn, args); });
+  }
+
+  /* 상담 리스트 현황 (원장님 2026-12-05): 원장님만, 상담 기록 · 대기 명단 적고 고치기 */
+  function consultListPage() {
+    clear();
+    app.appendChild(header());
+    var back = button("← 담당 학생", "sys-link tch__back");
+    back.addEventListener("click", start);
+    app.appendChild(back);
+    app.appendChild(el("h3", "tch__name", "📞 상담 리스트 현황"));
+    var box = el("div");
+    app.appendChild(box);
+    LeeshConsultList.render(box, function (fn, args) { return LeeshAPI.rpc(fn, args); });
   }
 
   /* 퇴원 · 휴원 학생 (원장님 2026-11-27): 자기 「학생현황 확인」 시트 탭 그대로, 원장님은 선생님 고르기 */
