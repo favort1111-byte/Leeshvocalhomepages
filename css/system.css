@@ -953,14 +953,15 @@ textarea.ip__in{resize:vertical;line-height:1.6}
 .att__st{margin:8px 0 0;font-size:14px;font-weight:600;}
 .att__st--wait{color:#8A5A00;}.att__st--ok{color:#1F7A44;}.att__st--dup{color:#2F5E9E;}.att__st--chk{color:#B4232A;}
 .att__note{margin:8px 0 0;font-size:13px;color:#777;}
-.att__btns{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:10px;}
+.att__btns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px;}
 .att__b{min-height:44px;border:1px solid #C9D2CF;border-radius:10px;background:#fff;font:inherit;font-size:15px;font-weight:700;color:#24312F;cursor:pointer;}
 .att__b:disabled{opacity:.5;}
 .att__b.is-on.att__b--출석{background:#1F7A44;border-color:#1F7A44;color:#fff;}
 .att__b.is-on.att__b--지각{background:#C77700;border-color:#C77700;color:#fff;}
 .att__b.is-on.att__b--결석{background:#B4232A;border-color:#B4232A;color:#fff;}
-.att__b.is-on.att__b--미룸{background:#2F5E9E;border-color:#2F5E9E;color:#fff;}
+.att__b.is-on.att__b--딜레이{background:#2F5E9E;border-color:#2F5E9E;color:#fff;}
 .att__b.is-on.att__b--취소{background:#666;border-color:#666;color:#fff;}
+.att__undo{display:inline-block;margin-top:6px;font-size:13px;color:#7A6F6B;}
 .att__memo{display:block;width:100%;box-sizing:border-box;margin-top:8px;min-height:38px;padding:6px 10px;border:1px solid #C9D2CF;border-radius:8px;font:inherit;font-size:15px;}
 .att__add{border:1px dashed #9DB4AE;border-radius:12px;padding:10px 12px;}
 .att__add summary{cursor:pointer;font-weight:700;color:#1D4948;}

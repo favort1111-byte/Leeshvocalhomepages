@@ -1,12 +1,13 @@
 /* 선생님 출석 버튼 · "오늘 수업" (원장님 2026-12-05): 선생님 화면 · 관리자 화면이 같이 씀.
-   버튼(출석 · 지각 · 결석 · 미룸 · 취소)을 누르면 서버 lesson_attendance 에 저장 → 학생관리 쪽이 가져가 시트 '수업기록'에 적고 결과를 돌려줌.
+   버튼(출석 · 결석 · 딜레이, 잘못 누르면 작은 "잘못 눌렀어요(취소)")을 누르면 서버 lesson_attendance 에 저장 → 학생관리 쪽이 가져가 시트 '수업기록'에 적고 결과를 돌려줌.
    LeeshAttendance.render(box, call, { admin: true }) — call(fn, args) → Promise<{ ok, … }> */
 (function () {
-  var ATT = [['출석', '출석'], ['지각', '지각'], ['결석', '결석'], ['딜레이', '미룸'], ['취소', '취소']];
+  // 원장님 2026-12-05: 버튼은 출석 · 결석 · 딜레이 셋 (지각은 출석 + 메모), 취소는 작은 링크로만. 저장 값 · 시트 약속은 그대로
+  var ATT = [['출석', '출석'], ['결석', '결석'], ['딜레이', '딜레이']];
   var WD = ['일', '월', '화', '수', '목', '금', '토'];
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function btn(text, cls) { var b = el('button', cls || 'sys-link', text); b.type = 'button'; return b; }
-  function label(a) { return a === '딜레이' ? '미룸' : a; }
+  function label(a) { return a; }
   function hm(m) { return m == null ? '' : (m / 60 | 0) + ':' + ('0' + m % 60).slice(-2); }
   function dayText(iso) { var p = iso.split('-'), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); return (+p[1]) + '/' + (+p[2]) + ' (' + WD[d.getUTCDay()] + ')'; }
   function addDay(iso, n) { var p = iso.split('-'), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + n)); return d.toISOString().slice(0, 10); }
@@ -87,7 +88,7 @@
       nav.appendChild(prev); nav.appendChild(lab); nav.appendChild(next); nav.appendChild(inp);
       if (r.day !== r.today) { var tb = btn('오늘로', 'sys-link'); tb.addEventListener('click', function () { load(''); }); nav.appendChild(tb); }
       wrap.appendChild(nav);
-      wrap.appendChild(el('p', 'att__hint', '출석 · 지각 · 결석은 회차가 줄고, 미룸 · 취소는 줄지 않아요. 없던 수업을 눌렀으면 "취소"를 눌러 주세요 (기록은 지워지지 않아요).'));
+      wrap.appendChild(el('p', 'att__hint', '출석 · 결석은 회차가 줄고, 딜레이는 줄지 않아요. 늦게 온 날은 출석을 누르고 메모에 적어 주세요. 잘못 눌렀으면 아래 작은 "잘못 눌렀어요(취소)"를 눌러요 (기록은 지워지지 않아요).'));
       if (r.why) wrap.appendChild(el('p', 'att__why', r.why));
 
       var list = el('div', 'att__list');
@@ -126,27 +127,39 @@
       if (!r.link) return c;
       var memo = el('input', 'att__memo'); memo.type = 'text'; memo.maxLength = 200; memo.placeholder = '메모 (선택)'; memo.value = a ? a.memo || '' : '';
       var row = el('div', 'att__btns');
+      var undo = null;
+      function lock(on) { row.querySelectorAll('button').forEach(function (y) { y.disabled = on; }); if (undo) undo.disabled = on; }
+      function press(val, text, ask) {
+        var m = memo.value.trim();
+        if (ask && !window.confirm(ask)) return;
+        if (!ask && a && (a.attendance !== val || (a.memo || '') !== m)) {
+          if (!window.confirm(it.name + ' ' + dayText(r.day) + ' 수업을 "' + text + '"(으)로 고칠까요?')) return;
+        }
+        lock(true);
+        var args = { p_attendance: val, p_memo: m };
+        if (a && a.id && !it.booking) { args.p_booking = null; args.p_day = null; args.p_id = a.id; }
+        else { args.p_booking = it.booking; args.p_day = r.day; }
+        if (opts.admin && r.teacher) args.p_teacher = r.teacher.id;
+        call('lesson_attendance_set', args).then(function (res) {
+          if (!res || !res.ok) { lock(false); window.alert((res && res.error) || '저장하지 못했어요. 다시 눌러 주세요.'); return; }
+          load();
+        }, function () { lock(false); window.alert('인터넷 연결이 잠깐 끊겼어요. 다시 눌러 주세요.'); });
+      }
       ATT.forEach(function (x) {
         var b = btn(x[1], 'att__b att__b--' + x[1] + (a && a.attendance === x[0] ? ' is-on' : ''));
-        b.addEventListener('click', function () {
-          var m = memo.value.trim();
-          if (a && (a.attendance !== x[0] || (a.memo || '') !== m)) {
-            if (!window.confirm(it.name + ' ' + dayText(r.day) + ' 수업을 "' + x[1] + '"(으)로 고칠까요?')) return;
-          }
-          row.querySelectorAll('button').forEach(function (y) { y.disabled = true; });
-          var args = { p_attendance: x[0], p_memo: m };
-          if (a && a.id && !it.booking) { args.p_booking = null; args.p_day = null; args.p_id = a.id; }
-          else { args.p_booking = it.booking; args.p_day = r.day; }
-          if (opts.admin && r.teacher) args.p_teacher = r.teacher.id;
-          call('lesson_attendance_set', args).then(function (res) {
-            if (!res || !res.ok) { row.querySelectorAll('button').forEach(function (y) { y.disabled = false; }); window.alert((res && res.error) || '저장하지 못했어요. 다시 눌러 주세요.'); return; }
-            load();
-          }, function () { row.querySelectorAll('button').forEach(function (y) { y.disabled = false; }); window.alert('인터넷 연결이 잠깐 끊겼어요. 다시 눌러 주세요.'); });
-        });
+        b.addEventListener('click', function () { press(x[0], x[1]); });
         row.appendChild(b);
       });
+      // 잘못 누른 수업 되돌리기 = 작은 링크로 "취소" 저장 (이미 누른 수업에만)
+      if (a && a.attendance !== '취소') {
+        undo = btn('잘못 눌렀어요(취소)', 'sys-link att__undo');
+        undo.addEventListener('click', function () {
+          press('취소', '취소', it.name + ' ' + dayText(r.day) + ' 수업을 "잘못 눌렀어요(취소)"로 되돌릴까요?\n시트에는 취소로 들어가고, 회차는 줄지 않아요.');
+        });
+      }
       c.appendChild(row);
       c.appendChild(memo);
+      if (undo) c.appendChild(undo);
       return c;
     }
 
