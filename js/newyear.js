@@ -1,0 +1,293 @@
+/* 2027 정미년(붉은 양의 해) 새해 첫 화면 (원장님 2026-12-05 "크리스마스 끝나고 정미년 홈페이지 준비", 1월 1일 ~ 1월 31일만):
+   빨강 · 금색 8비트 꽃잎 + 아이콘 복주머니 + 하늘의 방패연 + 오른쪽 아래 붉은 양(누르면 새해 창)
+   새해 창 = 🔮 보컬 새해 운세(이 기기에 하루 한 번, 저장 안 함) · 🎯 2027 내 목표(익명 한 줄, 서버 goal_*, 쓰기 · ♡는 학원생 · 선생님만)
+   기간 밖에는 아무것도 안 함. 미리보기는 window.LEESH_NY_PREVIEW = true */
+(function () {
+  var now = Date.now();
+  var on = (now >= Date.parse('2027-01-01T00:00:00+09:00') && now < Date.parse('2027-02-01T00:00:00+09:00')) || window.LEESH_NY_PREVIEW;
+  if (!on) return;
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function px(rows, colr) {
+    var w = rows[0].length, h = rows.length, o = '';
+    rows.forEach(function (row, y) { for (var x = 0; x < w; x++) if (colr[row[x]]) o += '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="' + colr[row[x]] + '"/>'; });
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + h + '" shape-rendering="crispEdges">' + o + '</svg>';
+  }
+  function url(svg) { return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")'; }
+  var C = { R: '#D63A2F', r: '#A3261F', W: '#FFD9CF', F: '#F7E6CC', K: '#2A1C1E', P: '#F09A92', H: '#E8B23A', h: '#B5821A', L: '#4A2C2A', B: '#2A1C1E',
+    G: '#E8B23A', g: '#B5821A', N: '#1D4948', n: '#143534', Y: '#FFE79A', w: '#FFFFFF', p: '#F6B3BE', b: '#2F6FB5' };
+
+  // 붉은 양 (16칸 × 12칸, 두 걸음)
+  var GOAT = ['.....RRRR.......', '...RRWWRRRR.HH..', '..RRRRRRRRRHhH..', '.RRWRRRRRRRFFFF.', '.RRRRRRRRRRFKFFP', 'RRRRRRRRRRRFFFF.',
+    'RRRWRRRRRRR.FF..', 'rRRRRRRRRRr.....', '.rRRRRRRRr......', '..rrrrrrr.......'];
+  var LEGA = ['..L.L...L.L.....', '..B.B...B.B.....'], LEGB = ['...L.L.L.L......', '...B.B.B.B......'];
+  var goatA = px(GOAT.concat(LEGA), C), goatB = px(GOAT.concat(LEGB), C);
+  // 복주머니 (9 × 10)
+  var POUCH = url(px(['...GGG...', '..G.g.G..', '...RRR...', '..RRRRR..', '.RRGGGRR.', 'RRRGRGRRR', 'RRRGGGRRR', 'RRRRRRRRR', '.RRRRRRR.', '..rrrrr..'], C));
+  // 방패연 (11 × 13 + 꼬리)
+  var KITE = px(['wwwwwwwwwww', 'wRRRRwbbbbw', 'wRRRRwbbbbw', 'wRRRwwwbbbw', 'wRRwRRRwbbw', 'wwwRRRRRwww', 'wGGwRRRwGGw', 'wGGGwwwGGGw', 'wGGGGwGGGGw', 'wGGGGwGGGGw', 'wwwwwwwwwww',
+    '.....R.....', '....R......', '.....R.....', '......R....', '.....R.....'], C);
+
+  var st = document.createElement('style');
+  st.textContent =
+    '#nyfall{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9000;image-rendering:pixelated}' +
+    '#nybtn{position:fixed;right:12px;bottom:128px;z-index:9001;font:600 13px/1 "Gmarket Sans",sans-serif;padding:9px 13px;border:0;background:#A3261F;color:#fff;box-shadow:3px 3px 0 #5E1712;cursor:pointer}' +
+    '.icon__img{position:relative}' +
+    '.ny-pouch{position:absolute;z-index:3;right:-10%;top:-14%;width:30%;aspect-ratio:9/10;background:' + POUCH + ' center/100% 100% no-repeat;image-rendering:pixelated;pointer-events:none;transform-origin:50% 0;animation:nyswing 2.4s ease-in-out infinite alternate;filter:drop-shadow(2px 2px 0 rgba(40,20,20,.22))}' +
+    '@keyframes nyswing{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}' +
+    '.ny-kite{position:fixed;z-index:8998;top:12vh;left:0;width:54px;pointer-events:none;filter:drop-shadow(3px 4px 0 rgba(30,20,30,.2))}' +
+    '.ny-kite svg{display:block;width:100%;height:auto;image-rendering:pixelated}' +
+    '#nygoat{position:fixed;right:max(18px,3vw);bottom:20px;z-index:9002;width:112px;height:84px;padding:0;border:0;background:none;cursor:pointer;filter:drop-shadow(3px 3px 0 rgba(30,20,20,.25))}' +
+    '#nygoat svg{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated}' +
+    '#nygoat .b{visibility:hidden}#nygoat.is-step .a{visibility:hidden}#nygoat.is-step .b{visibility:visible}' +
+    '#nygoat:hover,#nygoat:focus-visible{transform:translateY(-3px)}' +
+    '.nygoat__say{position:absolute;right:64%;bottom:92%;white-space:nowrap;font:700 13px/1.25 "Gmarket Sans",sans-serif;color:#3A1F1C;background:#FFF6E6;padding:8px 10px;box-shadow:3px 3px 0 #A3261F;text-align:left}' +
+    '.nygoat__say small{display:block;font-weight:500;font-size:11px;color:#A3261F}' +
+    '@media (max-width:600px){#nybtn{bottom:96px;font-size:12px;padding:7px 10px}#nygoat{width:76px;height:57px;bottom:16px}.nygoat__say{font-size:12px;padding:6px 8px}.ny-kite{width:40px}}' +
+    // 새해 창
+    '#ny{position:fixed;inset:0;z-index:9500;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(40,16,14,.55)}' +
+    '#ny[hidden]{display:none}' +
+    '.ny__box{position:relative;width:min(560px,100%);max-height:calc(100vh - 32px);overflow:auto;background:#FFF6E6;color:#3A1F1C;font-family:"Gmarket Sans",sans-serif;box-shadow:6px 6px 0 #A3261F;border:3px solid #3A1F1C}' +
+    '.ny__head{position:relative;padding:18px 52px 14px 18px;background:#C8372D;color:#fff;border-bottom:3px solid #3A1F1C}' +
+    '.ny__head p{margin:0;font-size:12px;letter-spacing:.08em;color:#FFE79A}.ny__head h2{margin:4px 0 2px;font-size:22px;line-height:1.25}.ny__head span{font-size:13px;opacity:.95}' +
+    '.ny__x{position:absolute;right:10px;top:10px;width:36px;height:36px;border:0;background:#3A1F1C;color:#fff;font-size:18px;cursor:pointer}' +
+    '.ny__tabs{display:flex;border-bottom:3px solid #3A1F1C}' +
+    '.ny__tab{flex:1;min-height:46px;border:0;background:#F2DCC0;color:#3A1F1C;font:700 15px "Gmarket Sans",sans-serif;cursor:pointer}' +
+    '.ny__tab+.ny__tab{border-left:3px solid #3A1F1C}.ny__tab.is-on{background:#FFF6E6;color:#A3261F}' +
+    '.ny__pane{padding:18px}.ny__pane[hidden]{display:none}' +
+    // 운세
+    '.ny__fbox{text-align:center}' +
+    '.ny__draw{display:inline-flex;align-items:center;gap:8px;min-height:52px;padding:0 26px;border:3px solid #3A1F1C;background:#E8B23A;color:#3A1F1C;font:700 17px "Gmarket Sans",sans-serif;box-shadow:4px 4px 0 #3A1F1C;cursor:pointer}' +
+    '.ny__draw:active{transform:translate(2px,2px);box-shadow:2px 2px 0 #3A1F1C}' +
+    '.ny__pouch{width:92px;height:102px;margin:6px auto 14px;background:' + POUCH + ' center/100% 100% no-repeat;image-rendering:pixelated}' +
+    '.ny__pouch.is-shake{animation:nyshake .12s steps(2) 7}@keyframes nyshake{50%{transform:rotate(8deg)}}' +
+    '.ny__card{text-align:left;border:3px solid #3A1F1C;background:#fff;box-shadow:4px 4px 0 #C8372D;padding:16px;animation:nyin .35s steps(4)}' +
+    '@keyframes nyin{from{transform:scale(.85);opacity:0}}' +
+    '.ny__grade{display:inline-block;padding:5px 10px;background:#C8372D;color:#fff;font-weight:700;font-size:14px}' +
+    '.ny__card h3{margin:10px 0 6px;font-size:19px;line-height:1.35}.ny__card p{margin:0 0 12px;line-height:1.7;font-size:15px}' +
+    '.ny__row{display:flex;gap:8px;margin-top:8px;font-size:14px;line-height:1.55}.ny__row b{flex:none;color:#A3261F}' +
+    '.ny__small{margin:12px 0 0;font-size:12px;color:#7A5A50;line-height:1.6;text-align:center}' +
+    // 목표
+    '.ny__ginfo{margin:0 0 12px;font-size:13px;line-height:1.6;color:#5A3A30}' +
+    '.ny__tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}' +
+    '.ny__tag{min-height:36px;padding:0 12px;border:2px solid #3A1F1C;background:#fff;font:600 14px "Gmarket Sans",sans-serif;color:#3A1F1C;cursor:pointer}' +
+    '.ny__tag.is-on{background:#3A1F1C;color:#FFE79A}' +
+    '.ny__ta{display:block;width:100%;box-sizing:border-box;min-height:64px;padding:10px;border:2px solid #3A1F1C;font:16px/1.5 "Gmarket Sans",sans-serif;resize:vertical;background:#fff}' +
+    '.ny__wrow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}.ny__cnt{font-size:12px;color:#7A5A50}' +
+    '.ny__go{min-height:42px;padding:0 18px;border:2px solid #3A1F1C;background:#C8372D;color:#fff;font:700 15px "Gmarket Sans",sans-serif;box-shadow:3px 3px 0 #3A1F1C;cursor:pointer}' +
+    '.ny__err{margin:8px 0 0;color:#B4232A;font-size:13px;font-weight:700}.ny__err[hidden]{display:none}' +
+    '.ny__login{margin-top:8px;min-height:42px;padding:0 16px;border:2px solid #3A1F1C;background:#FEE500;color:#191600;font:700 14px "Gmarket Sans",sans-serif;cursor:pointer}' +
+    '.ny__login[hidden]{display:none}' +
+    '.ny__lh{margin:18px 0 8px;font-size:15px}' +
+    '.ny__list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}' +
+    '.ny__note{position:relative;min-width:0;padding:12px 12px 10px;border:2px solid #3A1F1C;box-shadow:3px 3px 0 rgba(58,31,28,.35);font-size:14px;line-height:1.55;overflow-wrap:anywhere}' +
+    '.ny__note:nth-child(odd){transform:rotate(-1deg)}.ny__note:nth-child(even){transform:rotate(1deg)}' +
+    '.ny__note--보컬{background:#FFE3DC}.ny__note--오디션{background:#FFF0B8}.ny__note--입시{background:#DDEBFF}.ny__note--생활{background:#DFF3DF}' +
+    '.ny__nt{display:block;font-size:12px;font-weight:700;color:#A3261F;margin-bottom:4px}' +
+    '.ny__nf{display:flex;align-items:center;justify-content:space-between;margin-top:8px;gap:6px}' +
+    '.ny__like{min-height:32px;padding:0 10px;border:2px solid #3A1F1C;background:#fff;font:600 13px "Gmarket Sans",sans-serif;cursor:pointer}.ny__like.is-on{background:#C8372D;color:#fff}' +
+    '.ny__del{border:0;background:none;color:#7A5A50;font:12px "Gmarket Sans",sans-serif;text-decoration:underline;cursor:pointer}' +
+    '.ny__empty{grid-column:1/-1;padding:18px;text-align:center;color:#7A5A50;font-size:14px;border:2px dashed #C9A98E}' +
+    '@media (max-width:420px){.ny__list{grid-template-columns:1fr}.ny__head h2{font-size:19px}.ny__pane{padding:14px}}' +
+    '@media (prefers-reduced-motion:reduce){.ny-pouch,.ny__pouch,.ny__card{animation:none}}';
+  document.head.appendChild(st);
+
+  /* ---------- 떨어지는 빨강 · 금 꽃잎 ---------- */
+  var cv = document.createElement('canvas'); cv.id = 'nyfall'; cv.setAttribute('aria-hidden', 'true'); document.body.appendChild(cv);
+  var tb = document.createElement('button'); tb.id = 'nybtn'; tb.type = 'button'; document.body.appendChild(tb);
+  var cx = cv.getContext('2d'), bits = [], W = 0, H = 0, fall = !reduce, T = 0, last = 0;
+  var COLS = ['#D63A2F', '#E8B23A', '#F09A92', '#FFD9CF', '#C8372D'];
+  function label() { tb.textContent = fall ? '✦ 장식 끄기' : '✦ 장식 켜기'; }
+  label();
+  tb.addEventListener('click', function () { fall = !fall; if (!fall) cx.clearRect(0, 0, W, H); label(); });
+  function make(any) { return { x: Math.random() * W, y: any ? Math.random() * H : -10, v: 0.35 + Math.random() * 0.45, a: Math.random() * 6.28, w: 0.01 + Math.random() * 0.02, s: Math.random() < 0.7 ? 3 : 4, c: COLS[(Math.random() * COLS.length) | 0], star: Math.random() < 0.12 }; }
+  function size() {
+    W = innerWidth; H = innerHeight; cv.width = Math.ceil(W / 2); cv.height = Math.ceil(H / 2);
+    cx.setTransform(0.5, 0, 0, 0.5, 0, 0); cx.imageSmoothingEnabled = false;
+    var want = Math.min(60, Math.round(W * H / 26000)); while (bits.length < want) bits.push(make(true)); bits.length = want;
+  }
+  function frame(ts) {
+    var dt = last ? Math.min(0.05, (ts - last) / 1000) : 0.016; last = ts; T += dt;
+    if (fall) {
+      var s = dt * 60; cx.clearRect(0, 0, W, H);
+      for (var i = 0; i < bits.length; i++) {
+        var b = bits[i]; b.a += b.w * s; b.y += b.v * s; b.x += Math.sin(b.a) * 0.6 * s;
+        if (b.y > H + 10) bits[i] = make(false);
+        var x = Math.round(b.x / 2) * 2, y = Math.round(b.y / 2) * 2;
+        cx.fillStyle = b.c;
+        if (b.star) { cx.fillRect(x - 4, y, 10, 2); cx.fillRect(x, y - 4, 2, 10); }
+        else if (Math.sin(b.a * 2) > 0) cx.fillRect(x, y, b.s * 2, b.s); else cx.fillRect(x, y, b.s, b.s * 2);
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+  addEventListener('resize', size); size(); if (!reduce) requestAnimationFrame(frame);
+
+  /* ---------- 아이콘 복주머니 · 하늘의 방패연 ---------- */
+  document.querySelectorAll('.icons .icon').forEach(function (a, i) {
+    var im = a.querySelector('.icon__img'); if (!im || i % 3 !== 1) return;
+    var p = document.createElement('span'); p.className = 'ny-pouch'; p.style.animationDelay = (-i * 0.37) + 's'; im.appendChild(p);
+  });
+  if (!reduce) {
+    var kite = document.createElement('div'); kite.className = 'ny-kite'; kite.setAttribute('aria-hidden', 'true'); kite.innerHTML = KITE; document.body.appendChild(kite);
+    var k0 = performance.now();
+    (function fly(t) {
+      var k = (t - k0) / 1000, span = innerWidth + 120, x = ((k * 22) % span) - 60, y = Math.sin(k * 0.7) * 18 + Math.sin(k * 1.9) * 6;
+      kite.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) rotate(' + (Math.sin(k * 1.3) * 8).toFixed(1) + 'deg)';
+      requestAnimationFrame(fly);
+    })(k0);
+  }
+
+  /* ---------- 붉은 양 (누르면 새해 창) ---------- */
+  var goat = document.createElement('button'); goat.id = 'nygoat'; goat.type = 'button'; goat.setAttribute('aria-label', '정미년 새해 운세 · 2027 내 목표 열기');
+  goat.innerHTML = goatA.replace('<svg ', '<svg class="a" ') + goatB.replace('<svg ', '<svg class="b" ') + '<span class="nygoat__say">새해 운세 · 내 목표 ✦<small>2027 붉은 양의 해</small></span>';
+  document.body.appendChild(goat);
+  if (!reduce) setInterval(function () { goat.classList.toggle('is-step'); }, 420);
+
+  /* ---------- 새해 창 ---------- */
+  var TAGS = [['보컬', '🎤'], ['오디션', '🎬'], ['입시', '🎓'], ['생활', '🌱']];
+  var root = document.createElement('div'); root.id = 'ny'; root.hidden = true;
+  root.innerHTML =
+    '<div class="ny__box" role="dialog" aria-modal="true" aria-labelledby="nyT">' +
+      '<div class="ny__head"><p>HAPPY NEW YEAR 2027</p><h2 id="nyT">🐑 정미년, 붉은 양의 해</h2><span>새해 복 많이 받으세요! · 이송희보컬레슨</span>' +
+        '<button type="button" class="ny__x" aria-label="닫기">✕</button></div>' +
+      '<div class="ny__tabs" role="tablist"><button type="button" class="ny__tab is-on" data-t="f" role="tab">🔮 보컬 새해 운세</button><button type="button" class="ny__tab" data-t="g" role="tab">🎯 2027 내 목표</button></div>' +
+      '<div class="ny__pane" data-p="f"><div class="ny__fbox"></div></div>' +
+      '<div class="ny__pane" data-p="g" hidden>' +
+        '<p class="ny__ginfo">올해 이루고 싶은 목표를 <b>한 줄</b>로 남겨요. 작성자는 <b>익명</b>으로 보이고, 친구 목표에 ♡로 응원할 수 있어요. (1월 31일까지)</p>' +
+        '<div class="ny__tags">' + TAGS.map(function (t, i) { return '<button type="button" class="ny__tag' + (i ? '' : ' is-on') + '" data-tag="' + t[0] + '">' + t[1] + ' ' + t[0] + '</button>'; }).join('') + '</div>' +
+        '<textarea class="ny__ta" maxlength="60" rows="2" placeholder="예) 고음에서 목 안 조이고 편하게 부르기"></textarea>' +
+        '<div class="ny__wrow"><span class="ny__cnt">0 / 60</span><button type="button" class="ny__go">목표 남기기 ✦</button></div>' +
+        '<p class="ny__err" hidden></p><button type="button" class="ny__login" hidden>💛 카카오로 로그인하러 가기</button>' +
+        '<h3 class="ny__lh">💌 모두의 2027 목표 <span class="ny__n"></span></h3><ul class="ny__list"></ul>' +
+      '</div>' +
+    '</div>';
+  document.body.appendChild(root);
+  function q(s) { return root.querySelector(s); }
+
+  function open(tab) { root.hidden = false; show(tab || 'f'); q('.ny__x').focus(); }
+  function close() { root.hidden = true; goat.focus(); }
+  goat.addEventListener('click', function () { open('f'); });
+  q('.ny__x').addEventListener('click', close);
+  root.addEventListener('click', function (e) { if (e.target === root) close(); });
+  addEventListener('keydown', function (e) { if (e.key === 'Escape' && !root.hidden) close(); });
+  function show(t) {
+    root.querySelectorAll('.ny__tab').forEach(function (b) { b.classList.toggle('is-on', b.getAttribute('data-t') === t); b.setAttribute('aria-selected', b.getAttribute('data-t') === t); });
+    root.querySelectorAll('.ny__pane').forEach(function (p) { p.hidden = p.getAttribute('data-p') !== t; });
+    if (t === 'f') drawFortune(); else loadGoals();
+  }
+  root.querySelectorAll('.ny__tab').forEach(function (b) { b.addEventListener('click', function () { show(b.getAttribute('data-t')); }); });
+
+  /* ---- 보컬 새해 운세 (재미로 · 이 기기에 하루 한 번) ---- */
+  var F = [
+    ['대길', '고음의 문이 활짝 열리는 해', '올해는 그동안 막혀 있던 고음이 한결 편해져요. 힘을 빼는 만큼 소리가 더 멀리 가요.', '립트릴로 낮은 음에서 높은 음까지 5번 미끄러지기', '미지근한 물 한 병'],
+    ['대길', '무대 체질이 깨어나는 해', '떨리던 무대가 점점 즐거워져요. 오디션장에서 내 매력이 또렷하게 보이는 한 해예요.', '거울 보고 한 곡을 처음부터 끝까지 표정까지 연습하기', '좋아하는 향의 립밤'],
+    ['대길', '합격 소식이 들려오는 해', '꾸준히 쌓아 온 연습이 결과로 돌아와요. 준비한 만큼 기회가 찾아와요.', '오디션 곡 1절을 녹음하고 다시 들어 보기', '노래 가사를 적은 작은 수첩'],
+    ['대길', '내 목소리를 찾는 해', '누구를 따라 하지 않아도 되는 나만의 음색이 자리 잡아요.', '좋아하는 곡을 내 말투로 말하듯 불러 보기', '나만의 연습 플레이리스트'],
+    ['대길', '노력이 반짝이는 해', '작은 연습이 모여 큰 변화가 돼요. 하루 10분이 한 해를 바꿔요.', '연습 일지에 오늘 연습한 것 한 줄 쓰기', '알람 하나 (연습 시간)'],
+    ['중길', '호흡이 단단해지는 해', '숨이 길어지면 노래가 여유로워져요. 긴 프레이즈도 거뜬해요.', '"스-" 소리로 숨 길게 내쉬기 3번 (보컬 오락실 숨 길게!)', '편한 운동화'],
+    ['중길', '리듬감이 살아나는 해', '박자를 몸으로 타는 순간 노래가 훨씬 멋있어져요.', '메트로놈에 맞춰 손뼉 치며 한 곡 따라 부르기', '좋아하는 이어폰'],
+    ['중길', '감정이 전해지는 해', '가사 한 줄 한 줄이 마음에 닿게 부를 수 있어요. 듣는 사람이 먼저 알아봐요.', '가사를 소리 내어 읽고 가장 중요한 단어에 동그라미', '따뜻한 차 한 잔'],
+    ['중길', '꾸준함이 무기가 되는 해', '조금씩이라도 매일 하는 사람이 결국 앞서가요. 올해는 그 사람이 바로 나예요.', '연습실 예약 한 번 잡아 두기', '달력 스티커'],
+    ['중길', '좋은 선생님 말씀이 쏙쏙 들어오는 해', '레슨에서 들은 한마디가 노래를 확 바꿔 줘요.', '지난 레슨 노트 다시 읽고 한 가지 연습하기', '형광펜'],
+    ['중길', '음정이 또렷해지는 해', '흔들리던 음이 자리를 잡아요. 귀가 좋아지는 만큼 노래도 좋아져요.', '보컬 오락실 "음 맞추기 과녁" 한 판', '조용한 연습 시간 20분'],
+    ['중길', '자신감이 쑥 자라는 해', '"나도 할 수 있다"는 마음이 목소리에 실려요. 자신 있는 소리가 제일 멋져요.', '오늘 잘한 점 3가지 적어 보기', '좋아하는 옷 한 벌'],
+    ['중길', '새로운 장르와 친해지는 해', '안 불러 본 장르에서 내 새로운 매력을 발견해요.', '평소에 안 듣던 장르 노래 한 곡 들어 보기', '새 노래 한 곡'],
+    ['중길', '친구와 함께 크는 해', '같이 연습하는 친구가 큰 힘이 돼요. 서로 응원하면 둘 다 성장해요.', '친구 목표에 ♡ 응원 한 번 누르기', '함께 먹을 간식'],
+    ['길', '목 관리가 잘 되는 해', '컨디션이 좋으면 노래도 좋아요. 목을 아끼는 습관이 실력이 돼요.', '오늘은 물 8잔 마시기', '가습기 또는 젖은 수건'],
+    ['길', '발음이 또렷해지는 해', '가사가 또렷하게 들리면 노래가 훨씬 프로처럼 들려요.', '펜을 가볍게 물고 가사 읽기 3번', '거울'],
+    ['길', '고민이 풀리는 해', '혼자 끙끙대던 고민도 선생님께 말하면 금방 풀려요. 물어보는 게 실력이에요.', '레슨 때 물어볼 질문 하나 적어 두기', '메모 앱'],
+    ['길', '작은 무대가 큰 경험이 되는 해', '월말평가, 내방 오디션 하나하나가 다 소중한 경험이 돼요.', '다음 무대에서 입을 옷 미리 골라 보기', '편한 무대 신발'],
+    ['길', '소리가 편안해지는 해', '애써 밀어내지 않아도 소리가 자연스럽게 나와요. 편한 소리가 좋은 소리예요.', '하품하듯 목 열고 "아~" 길게 내기', '스트레칭 5분'],
+    ['길', '기록이 쌓이는 해', '녹음 하나하나가 성장 일기가 돼요. 한 달 뒤의 내가 깜짝 놀라요.', '오늘 노래 30초 녹음해 두기', '휴대폰 녹음 앱'],
+    ['길', '좋은 습관이 생기는 해', '일찍 자고 따뜻한 물 마시는 작은 습관이 목소리를 지켜 줘요.', '자기 전 휴대폰 30분 일찍 내려놓기', '따뜻한 목도리'],
+    ['길', '노래가 더 즐거워지는 해', '잘 부르려는 마음보다 즐기는 마음이 앞설 때 노래가 제일 좋아요.', '제일 좋아하는 노래 신나게 한 곡 부르기', '좋아하는 가수 사진'],
+    ['소길', '천천히, 그러나 확실하게', '빨리 가지 않아도 괜찮아요. 한 걸음씩 가는 길이 제일 단단해요.', '어려운 부분 4마디만 천천히 10번', '타이머'],
+    ['소길', '쉬어 가는 것도 연습', '목이 피곤한 날은 쉬는 게 최고의 연습이에요. 쉰 만큼 다시 힘이 나요.', '오늘은 노래 대신 좋은 노래 3곡 듣기', '푹신한 베개'],
+    ['소길', '기초가 튼튼해지는 해', '화려한 기술보다 기초가 탄탄할 때 노래가 무너지지 않아요.', '"마-메-미-모-무" 발성 5분', '연습 일지'],
+    ['소길', '귀가 열리는 해', '잘 듣는 사람이 잘 불러요. 많이 들을수록 노래가 깊어져요.', '좋아하는 곡의 코러스 소리만 찾아 들어 보기', '헤드폰']
+  ];
+  function today() { var d = new Date(Date.now() + 9 * 36e5); return d.toISOString().slice(0, 10); }
+  function getF() { try { var v = JSON.parse(localStorage.getItem('leesh_ny_fortune') || 'null'); return v && v.d === today() && F[v.i] ? v.i : -1; } catch (e) { return -1; } }
+  function setF(i) { try { localStorage.setItem('leesh_ny_fortune', JSON.stringify({ d: today(), i: i })); } catch (e) { /* 저장 안 돼도 괜찮음 */ } }
+  function card(i) {
+    var f = F[i];
+    return '<div class="ny__card"><span class="ny__grade">' + esc(f[0]) + '</span><h3>' + esc(f[1]) + '</h3><p>' + esc(f[2]) + '</p>' +
+      '<div class="ny__row"><b>🎤 오늘의 연습</b><span>' + esc(f[3]) + '</span></div>' +
+      '<div class="ny__row"><b>🍀 행운의 아이템</b><span>' + esc(f[4]) + '</span></div></div>' +
+      '<p class="ny__small">재미로 보는 운세예요 · 하루에 한 번 뽑을 수 있어요 · 내일 다시 뽑아 보세요 🐑</p>';
+  }
+  function drawFortune() {
+    var box = q('.ny__fbox'), i = getF();
+    if (i >= 0) { box.innerHTML = card(i); return; }
+    box.innerHTML = '<div class="ny__pouch" aria-hidden="true"></div><p style="margin:0 0 14px;line-height:1.6">복주머니를 흔들어 <b>올해의 보컬 운세</b>를 뽑아 보세요!</p>' +
+      '<button type="button" class="ny__draw">🔮 운세 뽑기</button><p class="ny__small">재미로 보는 운세예요 · 하루에 한 번</p>';
+    box.querySelector('.ny__draw').addEventListener('click', function () {
+      var b = this; b.disabled = true;
+      var p = box.querySelector('.ny__pouch'); p.classList.add('is-shake');
+      setTimeout(function () { var k = Math.floor(Math.random() * F.length); setF(k); box.innerHTML = card(k); }, reduce ? 0 : 900);
+    });
+  }
+
+  /* ---- 2027 내 목표 (서버) ---- */
+  var tag = '보컬', goals = [], info = { can_write: false, login: false }, busy = false;
+  function api() { return window.LeeshAPI; }
+  root.querySelectorAll('.ny__tag').forEach(function (b) {
+    b.addEventListener('click', function () { tag = b.getAttribute('data-tag'); root.querySelectorAll('.ny__tag').forEach(function (x) { x.classList.toggle('is-on', x === b); }); });
+  });
+  var ta = q('.ny__ta'), err = q('.ny__err'), loginBtn = q('.ny__login');
+  ta.addEventListener('input', function () { q('.ny__cnt').textContent = ta.value.length + ' / 60'; });
+  function fail(msg) { err.textContent = msg; err.hidden = false; loginBtn.hidden = info.can_write; }
+  loginBtn.addEventListener('click', function () {
+    close();
+    var a = document.querySelector('[data-scene="scene-me"]');
+    if (a) a.click(); else location.href = 'index.html#scene-me';
+  });
+  function tagIcon(t) { for (var i = 0; i < TAGS.length; i++) if (TAGS[i][0] === t) return TAGS[i][1]; return '✦'; }
+  function drawGoals() {
+    var ul = q('.ny__list');
+    q('.ny__n').textContent = goals.length ? goals.length + '개' : '';
+    if (!goals.length) { ul.innerHTML = '<li class="ny__empty">아직 남긴 목표가 없어요. 첫 번째 목표를 남겨 보세요! 🐑</li>'; return; }
+    ul.innerHTML = goals.map(function (g) {
+      var t = TAGS.some(function (x) { return x[0] === g.tag; }) ? g.tag : '보컬';
+      return '<li class="ny__note ny__note--' + t + '"><span class="ny__nt">' + tagIcon(t) + ' ' + esc(t) + '</span>' + esc(g.text) +
+        '<div class="ny__nf"><button type="button" class="ny__like' + (g.liked ? ' is-on' : '') + '" data-like="' + g.id + '" aria-label="응원하기">♡ ' + g.likes + '</button>' +
+        (g.mine ? '<button type="button" class="ny__del" data-del="' + g.id + '">지우기</button>' : '') + '</div></li>';
+    }).join('');
+  }
+  function loadGoals() {
+    if (!api()) { goals = []; drawGoals(); return; }
+    api().rpc('goal_list', {}, undefined, { retry: 1 }).then(function (r) {
+      if (r && r.ok) { goals = r.items || []; info = { can_write: !!r.can_write, login: !!r.login }; }
+      if (!info.can_write) { err.textContent = '목표는 학원생 · 선생님만 남길 수 있어요. 내 폴더에서 카카오로 로그인해 주세요.'; err.hidden = false; loginBtn.hidden = false; }
+      else { err.hidden = true; loginBtn.hidden = true; }
+      drawGoals();
+    }, function () { fail('인터넷 연결이 잠깐 끊겼어요. 다시 열어 주세요.'); });
+  }
+  q('.ny__go').addEventListener('click', function () {
+    var v = ta.value.trim();
+    if (busy) return;
+    if (!v) { fail('목표를 한 줄이라도 적어 주세요.'); return; }
+    if (!api()) { fail('잠시 뒤에 다시 해 주세요.'); return; }
+    busy = true;
+    api().rpc('goal_add', { p_text: v, p_tag: tag }).then(function (r) {
+      busy = false;
+      if (r && r.ok) { ta.value = ''; q('.ny__cnt').textContent = '0 / 60'; err.hidden = true; loadGoals(); }
+      else fail((r && r.error) || '남기지 못했어요. 다시 해 주세요.');
+    }, function () { busy = false; fail('인터넷 연결이 잠깐 끊겼어요. 다시 눌러 주세요.'); });
+  });
+  q('.ny__list').addEventListener('click', function (e) {
+    var lk = e.target.closest('[data-like]'), dl = e.target.closest('[data-del]');
+    if (lk) {
+      api().rpc('goal_like', { p_id: +lk.getAttribute('data-like') }).then(function (r) {
+        if (r && r.ok) { goals.forEach(function (g) { if (String(g.id) === lk.getAttribute('data-like')) { g.liked = !!r.liked; g.likes = +r.likes || 0; } }); drawGoals(); }
+        else fail((r && r.error) || '응원하지 못했어요.');
+      });
+    }
+    if (dl) {
+      if (dl.getAttribute('data-sure') !== '1') { dl.setAttribute('data-sure', '1'); dl.textContent = '한 번 더 누르면 지워요'; return; }
+      api().rpc('goal_delete', { p_id: +dl.getAttribute('data-del') }).then(function (r) { if (r && r.ok) loadGoals(); else fail((r && r.error) || '지우지 못했어요.'); });
+    }
+  });
+  window.LeeshNewYear = { open: open, close: close };
+})();

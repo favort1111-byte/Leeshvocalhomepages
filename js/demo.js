@@ -3,6 +3,9 @@
 // page can be clicked through before the real database exists. Mirrors the
 // rules in supabase/schema.sql; the real ones live there.
 (function () {
+  // 정미년 새해(1월) 화면 미리보기 (체험 모드만): js/newyear.js · js/xsnow.js가 window.LEESH_NY_PREVIEW를 봄
+  function nyOn() { try { return localStorage.getItem("leesh_ny_preview") === "1"; } catch (e) { return false; } }
+  if (nyOn()) window.LEESH_NY_PREVIEW = true;
   var cfg = window.LEESH = window.LEESH || {};
   cfg.supabaseKey = "demo";
   cfg.local = true;
@@ -348,6 +351,18 @@
     }
     return db.wishes;
   }
+  function goalDb() {
+    if (!db.goals) {
+      var ago = function (h) { return new Date(Date.now() - h * 36e5).toISOString(); };
+      db.goals = { seq: 4, items: [
+        { id: 1, tag: '오디션', text: '올해는 꼭 최종 합격까지! (체험 모드 예시)', at: ago(26), who: '예시', likes: ['x1', 'x2'], hidden: false },
+        { id: 2, tag: '보컬', text: '고음에서 목 안 조이기 (체험 모드 예시)', at: ago(14), who: '예시', likes: ['x1'], hidden: false },
+        { id: 3, tag: '입시', text: '1지망 실용음악과 합격 (체험 모드 예시)', at: ago(6), who: '예시', likes: [], hidden: false },
+        { id: 4, tag: '생활', text: '하루 30분 연습 빼먹지 않기 (체험 모드 예시)', at: ago(2), who: '예시', likes: [], hidden: false }
+      ] };
+    }
+    return db.goals;
+  }
   function wishMe(uid) {
     if (!uid) return null;
     var m = checkMember('', '', uid); if (m && m.ok) return m.name + ' (' + m.id + ')';
@@ -565,6 +580,35 @@
       if (!wishMe(uid)) return fail('응원은 학원생만 할 수 있어요. 내 폴더에서 카카오로 로그인해 주세요.');
       var x = wishDb().items.filter(function (y) { return y.id === +a.p_id; })[0];
       if (!x) return fail('없는 소원이에요.');
+      var i = x.likes.indexOf(uid); if (i >= 0) x.likes.splice(i, 1); else x.likes.push(uid);
+      save(); return { ok: true, liked: i < 0, likes: x.likes.length };
+    },
+    // 2027 정미년 내 목표 (체험): 1월 한 달, 학생 · 선생님만 쓰기 · ♡
+    goal_list: function (a, uid) {
+      var me = wishMe(uid), g = goalDb();
+      return { ok: true, open: true, login: !!uid, can_write: !!me, items: g.items.filter(function (x) { return !x.hidden; }).map(function (x) {
+        return { id: x.id, tag: x.tag, text: x.text, at: x.at, likes: x.likes.length, mine: !!me && x.who === me, liked: !!uid && x.likes.indexOf(uid) >= 0 };
+      }).sort(function (x, y) { return x.at < y.at ? 1 : -1; }) };
+    },
+    goal_add: function (a, uid) {
+      var me = wishMe(uid), g = goalDb(), v = String(a.p_text || '').trim().replace(/\s+/g, ' '), t = ['보컬', '오디션', '입시', '생활'].indexOf(a.p_tag) >= 0 ? a.p_tag : '보컬';
+      if (!me) return fail('목표는 학원생 · 선생님만 남길 수 있어요. 내 폴더에서 카카오로 로그인해 주세요.');
+      if (!v) return fail('목표를 한 줄이라도 적어 주세요.');
+      if (v.length > 60) return fail('60자까지 쓸 수 있어요.');
+      if (g.items.filter(function (x) { return x.who === me && Date.now() - Date.parse(x.at) < 864e5; }).length >= 3) return fail('목표는 하루에 3개까지 남길 수 있어요.');
+      var id = ++g.seq; g.items.push({ id: id, tag: t, text: v, at: new Date().toISOString(), who: me, likes: [], hidden: false }); save();
+      return { ok: true, id: id };
+    },
+    goal_delete: function (a, uid) {
+      var me = wishMe(uid), g = goalDb(), n = g.items.length;
+      g.items = g.items.filter(function (x) { return !(x.id === +a.p_id && me && x.who === me); });
+      if (g.items.length === n) return fail('내가 남긴 목표만 지울 수 있어요.');
+      save(); return { ok: true };
+    },
+    goal_like: function (a, uid) {
+      if (!wishMe(uid)) return fail('응원은 학원생만 할 수 있어요. 내 폴더에서 카카오로 로그인해 주세요.');
+      var x = goalDb().items.filter(function (y) { return y.id === +a.p_id; })[0];
+      if (!x) return fail('없는 목표예요.');
       var i = x.likes.indexOf(uid); if (i >= 0) x.likes.splice(i, 1); else x.likes.push(uid);
       save(); return { ok: true, liked: i < 0, likes: x.likes.length };
     },
@@ -2238,8 +2282,13 @@
       ? "<span><b>설명용 체험 화면</b> · 가짜 계정 · 가짜 데이터라 실제 홈페이지와 연결되지 않아요. 눌러 보고 써 봐도 괜찮아요.</span>" +
         "<button type=\"button\" class=\"demo-student\">학생으로 보기</button><button type=\"button\" class=\"demo-teacher\">선생님으로 보기</button><button type=\"button\" class=\"demo-parent\">학부모로 보기</button><button type=\"button\" class=\"demo-intro\">인트로 다시 보기</button><button type=\"button\" class=\"demo-reset\">처음 상태로</button>"
       : "<span><b>체험 모드</b> · 가짜 데이터라 실제로 저장되지 않아요. 카카오 버튼은 새 가짜 계정 (처음 연결 요청 체험) · 관리자는 아무 이메일</span>" +
-        "<button type=\"button\" class=\"demo-student\">학생(김시우)으로 보기</button><button type=\"button\" class=\"demo-teacher\">선생님(안유정)으로 보기</button><button type=\"button\" class=\"demo-parent\">학부모로 보기</button><a href=\"admin.html\">관리자 화면</a><button type=\"button\" class=\"demo-intro\">인트로 다시 보기</button><button type=\"button\" class=\"demo-reset\">데이터 초기화</button>") +
+        "<button type=\"button\" class=\"demo-student\">학생(김시우)으로 보기</button><button type=\"button\" class=\"demo-teacher\">선생님(안유정)으로 보기</button><button type=\"button\" class=\"demo-parent\">학부모로 보기</button><a href=\"admin.html\">관리자 화면</a><button type=\"button\" class=\"demo-ny\">" + (nyOn() ? "🎄 크리스마스 화면으로" : "🐑 새해(1월) 화면 보기") + "</button><button type=\"button\" class=\"demo-intro\">인트로 다시 보기</button><button type=\"button\" class=\"demo-reset\">데이터 초기화</button>") +
       "<button type=\"button\" class=\"demo-min\" aria-label=\"안내 접기\">접기</button>";
+    var nyb = bar.querySelector(".demo-ny");
+    if (nyb) nyb.addEventListener("click", function () {
+      try { if (nyOn()) localStorage.removeItem("leesh_ny_preview"); else localStorage.setItem("leesh_ny_preview", "1"); } catch (e) { /* ignore */ }
+      location.href = "index.html";
+    });
     bar.querySelector(".demo-intro").addEventListener("click", function () {
       try { localStorage.removeItem("leesh_intro"); } catch (e) { /* ignore */ }
       location.href = "index.html";
