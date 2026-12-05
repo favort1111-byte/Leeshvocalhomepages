@@ -396,11 +396,11 @@
   }
   // 내 학생 (체험): 시트 거울 흉내. 고치고 12초 지나면 시트에 반영된 것처럼
   function profDb() {
-    if (!db.prof) {
-      db.prof = { rows: [
+    if (!db.prof || db.prof.v !== 2) {
+      db.prof = { v: 2, rows: [
         { member: "S002", name: "이하늘", teacher: "안유정", status: "재원", day1: "수", day2: "", time1: "17:00", time2: "", class_kind: "입시", class_label: "입시반", memo: "", cycle_now: "3", reason_written: null },
         { member: "S004", name: "정다온", teacher: "안유정", status: "재원", day1: "수", day2: "토", time1: "18:00", time2: "11:00", class_kind: "오디션", class_label: "오디션반", memo: "12월 내방 오디션 준비", cycle_now: "6", reason_written: null },
-        { member: "S910", name: "문가을", teacher: "안유정", status: "신규 등록", day1: "금", day2: "", time1: "19:30", time2: "", class_kind: "취미", class_label: "취미반", memo: "", cycle_now: "1", reason_written: null },
+        { member: "S910", name: "문가을", teacher: "안유정", status: "신규 등록", day1: "금", day2: "", time1: "", time2: "", class_kind: "", class_label: "", memo: "", cycle_now: "1", reason_written: null },
         { member: "S911", name: "서여름", teacher: "안유정", status: "휴원", day1: "월", day2: "", time1: "16:00", time2: "", class_kind: "전문", class_label: "전문반", memo: "", cycle_now: "2", reason_written: true },
         { member: "S912", name: "윤겨울", teacher: "안유정", status: "종료", day1: "화", day2: "", time1: "20:00", time2: "", class_kind: "취미", class_label: "취미반", memo: "", cycle_now: "4", reason_written: false },
         { member: "S001", name: "김시우", teacher: "원장님", status: "재원", day1: "화", day2: "", time1: "15:00", time2: "", class_kind: "오디션", class_label: "오디션반", memo: "", cycle_now: "2", reason_written: null },

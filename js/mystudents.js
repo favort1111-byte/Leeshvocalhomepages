@@ -27,10 +27,17 @@
     return l;
   }
   function gone(st) { return st === '휴원' || st === '종료'; }
+  // 수업 중인 학생인데 비어 있는 칸 (원장님 2026-12-05 "미작성된 것도 사유 미작성처럼 보이게")
+  function blanks(it) {
+    if (gone(it.status)) return [];
+    var m = [];
+    if (!it.day1) m.push('요일'); if (!it.time1) m.push('시간'); if (!it.class_kind) m.push('수업구분');
+    return m;
+  }
 
   function render(box, call, opts) {
     opts = opts || {};
-    var st = { teacher: null, data: null, timer: 0, gen: 0, open: null };
+    var st = { teacher: null, data: null, timer: 0, gen: 0, open: null, jump: null };
     box.textContent = '';
     var wrap = el('div', 'ms');
     box.appendChild(wrap);
@@ -63,9 +70,22 @@
       if (!r.enabled) { wrap.appendChild(el('p', 'att__off', '아직 이 반은 홈페이지에서 학생 정보를 고치지 않아요. 시트 \'학생 현황\'에서 고쳐 주세요.')); return; }
       if (!r.link) wrap.appendChild(el('p', 'att__off', '⏸ 지금은 시트에서 고쳐 주세요. (홈페이지에서 고치기가 잠깐 꺼져 있어요)'));
       if (r.trial) wrap.appendChild(el('p', 'att__trial', '🧪 지금은 시험 중이라 정해진 학생만 고칠 수 있어요. 다른 학생은 보기만 돼요.'));
-      if (r.missing_reason > 0) wrap.appendChild(el('p', 'ms__miss', '⚠️ 퇴원 사유 미작성 ' + r.missing_reason + '명 — 아래 "휴원 · 종료 학생"에서 "사유 적기"를 눌러 주세요.'));
-
       var items = r.items || [];
+      // 맨 위 알림: 사유 미작성 · 정보 미작성 (이름을 누르면 그 학생이 펼쳐져요)
+      function missLine(text, list, tail) {
+        var pm = el('p', 'ms__miss'); pm.appendChild(el('span', null, text));
+        list.forEach(function (x) {
+          var nb = btn((x.name || x.member) + (tail ? ' (' + tail(x) + ')' : ''), 'ms__misschip');
+          nb.addEventListener('click', function () { st.open = x.member; st.jump = x.member; draw(); });
+          pm.appendChild(nb);
+        });
+        wrap.appendChild(pm);
+      }
+      var noReason = items.filter(function (x) { return gone(x.status) && x.reason_written === false; });
+      if (noReason.length) missLine('⚠️ 퇴원 사유 미작성 ' + noReason.length + '명 — 이름을 눌러 "사유 적기"를 해 주세요.', noReason, function (x) { return x.status; });
+      var noInfo = items.filter(function (x) { return blanks(x).length; });
+      if (noInfo.length) missLine('⚠️ 학생 정보 미작성 ' + noInfo.length + '명 — 이름을 눌러 빈칸을 채워 주세요.', noInfo, function (x) { return blanks(x).join(' · ') + ' 없음'; });
+
       if (!items.length) {
         wrap.appendChild(el('p', 'att__empty', '아직 학생 정보가 들어오지 않았어요. 시트에서 3시간마다 들어와요.'));
         return;
@@ -85,6 +105,10 @@
         out.forEach(function (it) { l2.appendChild(card(it, r)); if (it.edit && it.edit.state === '대기') pending = true; });
         d.appendChild(l2);
         wrap.appendChild(d);
+      }
+      if (st.jump) {
+        var target = wrap.querySelector('.ms__card.is-open'); st.jump = null;
+        if (target && target.scrollIntoView) target.scrollIntoView({ block: 'center' });
       }
       if (pending && document.body.contains(wrap)) st.timer = setTimeout(function () { if (document.body.contains(wrap)) load(); }, 8000);
     }
@@ -115,6 +139,7 @@
       top.appendChild(el('span', 'ms__when', t1 ? t1 + (t2 ? ' · ' + t2 : '') : '요일 · 시간 없음'));
       if (it.class_label || it.class_kind) top.appendChild(el('span', 'ms__kind', it.class_label || it.class_kind));
       if (it.cycle_now) top.appendChild(el('span', 'ms__cycle', it.cycle_now + '회차'));
+      top.appendChild(el('span', 'ms__more', st.open === it.member ? '닫기 ▴' : (it.why || !r.link ? '자세히 ▾' : '눌러서 고치기 ▾')));
       head.appendChild(top);
       if (it.memo) head.appendChild(el('span', 'ms__memo', '📝 ' + it.memo));
       head.setAttribute('aria-expanded', st.open === it.member ? 'true' : 'false');
@@ -125,6 +150,8 @@
       if (gone(it.status) && it.reason_written === false && !(it.edit && it.edit.state === '대기')) {
         c.appendChild(el('p', 'ms__noreason', '⚠️ ' + it.status + ' 사유가 아직 없어요.'));
       }
+      var bl = blanks(it);
+      if (bl.length) c.appendChild(el('p', 'ms__noreason', '⚠️ ' + bl.join(' · ') + '이(가) 비어 있어요. 눌러서 채워 주세요.'));
       if (st.open === it.member) c.appendChild(form(it, r));
       return c;
     }

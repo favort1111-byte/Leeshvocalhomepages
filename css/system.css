@@ -976,6 +976,9 @@ textarea.ip__in{resize:vertical;line-height:1.6}
 .ms__err{margin:0;color:#B4232A;font-weight:700;}
 .ms__hint{margin:0;font-size:12.5px;color:#6B6B6B;line-height:1.55;}
 .ms__miss{margin:0;padding:10px 12px;border-radius:10px;background:#FFECEC;border:1px solid #F1B5B5;color:#8E1B21;font-size:14px;font-weight:700;}
+.ms__miss span{display:block;margin-bottom:6px;}
+.ms__misschip{margin:0 6px 4px 0;padding:5px 10px;border:1px solid #E09A9A;border-radius:999px;background:#fff;font:inherit;font-size:13px;font-weight:700;color:#8E1B21;cursor:pointer;}
+.ms__more{margin-left:auto;font-size:12.5px;font-weight:700;color:#1D4948;white-space:nowrap;}
 .ms__list{display:flex;flex-direction:column;gap:8px;}
 .ms__card{border:1px solid #D8DEDC;border-radius:12px;background:#fff;padding:0 12px 10px;}
 .ms__card.is-gone{background:#F7F6F4;}
