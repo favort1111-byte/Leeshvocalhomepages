@@ -4,7 +4,8 @@
 // rules in supabase/schema.sql; the real ones live there.
 (function () {
   // 정미년 새해(1월) 화면 미리보기 (체험 모드만): js/newyear.js · js/xsnow.js가 window.LEESH_NY_PREVIEW를 봄
-  function nyOn() { try { return localStorage.getItem("leesh_ny_preview") === "1"; } catch (e) { return false; } }
+  // 아티팩트 화면은 기기 저장(localStorage)이 막힐 때가 있어서 주소(?ny=1)로도 켬
+  function nyOn() { if (/[?&]ny=1(&|$)/.test(location.search)) return true; try { return localStorage.getItem("leesh_ny_preview") === "1"; } catch (e) { return false; } }
   if (nyOn()) window.LEESH_NY_PREVIEW = true;
   var cfg = window.LEESH = window.LEESH || {};
   cfg.supabaseKey = "demo";
@@ -2286,8 +2287,9 @@
       "<button type=\"button\" class=\"demo-min\" aria-label=\"안내 접기\">접기</button>";
     var nyb = bar.querySelector(".demo-ny");
     if (nyb) nyb.addEventListener("click", function () {
-      try { if (nyOn()) localStorage.removeItem("leesh_ny_preview"); else localStorage.setItem("leesh_ny_preview", "1"); } catch (e) { /* ignore */ }
-      location.href = "index.html";
+      var on = nyOn();
+      try { if (on) localStorage.removeItem("leesh_ny_preview"); else localStorage.setItem("leesh_ny_preview", "1"); } catch (e) { /* ignore */ }
+      location.href = on ? "index.html" : "index.html?ny=1";
     });
     bar.querySelector(".demo-intro").addEventListener("click", function () {
       try { localStorage.removeItem("leesh_intro"); } catch (e) { /* ignore */ }
