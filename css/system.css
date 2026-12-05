@@ -970,3 +970,41 @@ textarea.ip__in{resize:vertical;line-height:1.6}
 .att__f select{min-height:38px;font-size:15px;}
 .att__again{margin-left:auto;}
 @media (max-width:420px){.att__b{font-size:14px;min-height:46px;}}
+
+/* 내 학생 (선생님 · 관리자, js/mystudents.js) */
+.ms{display:flex;flex-direction:column;gap:12px;}
+.ms__err{margin:0;color:#B4232A;font-weight:700;}
+.ms__hint{margin:0;font-size:12.5px;color:#6B6B6B;line-height:1.55;}
+.ms__miss{margin:0;padding:10px 12px;border-radius:10px;background:#FFECEC;border:1px solid #F1B5B5;color:#8E1B21;font-size:14px;font-weight:700;}
+.ms__list{display:flex;flex-direction:column;gap:8px;}
+.ms__card{border:1px solid #D8DEDC;border-radius:12px;background:#fff;padding:0 12px 10px;}
+.ms__card.is-gone{background:#F7F6F4;}
+.ms__card.is-open{border-color:#1D4948;box-shadow:0 0 0 1px #1D4948;}
+.ms__head{display:block;width:100%;padding:12px 0 2px;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;}
+.ms__top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;}
+.ms__name{font-size:16px;}
+.ms__status{padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;background:#E3EFEA;color:#1D4948;}
+.ms__status--신규등록{background:#EAF2FF;color:#22508F;}
+.ms__status--휴원{background:#FFF0D6;color:#8A5A00;}
+.ms__status--종료{background:#F3DADA;color:#8E1B21;}
+.ms__status--확인필요,.ms__status--빈칸{background:#EEE;color:#555;}
+.ms__when{font-size:14px;font-weight:600;}
+.ms__kind,.ms__cycle{font-size:13px;color:#5B6664;}
+.ms__memo{display:block;margin-top:6px;font-size:13px;color:#5B5B5B;white-space:pre-wrap;word-break:break-word;}
+.ms__noreason{margin:8px 0 0;font-size:13px;font-weight:700;color:#B4232A;}
+.ms__form{margin-top:10px;padding-top:10px;border-top:1px dashed #C9D2CF;}
+.ms__ro{margin:0 0 10px;font-size:12.5px;color:#777;line-height:1.5;}
+.ms__grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;}
+.ms__f{display:block;margin-bottom:8px;}
+.ms__fl{display:block;margin-bottom:3px;font-size:12.5px;font-weight:700;color:#3F4B49;}
+.ms__f select,.ms__f textarea{display:block;width:100%;box-sizing:border-box;min-height:40px;padding:6px 8px;border:1px solid #C9D2CF;border-radius:8px;background:#fff;font:inherit;font-size:15px;}
+.ms__f textarea{resize:vertical;line-height:1.5;}
+.ms__fn{display:block;margin:3px 0 8px;font-size:12px;color:#8A7A6A;}
+.ms__reason{margin:6px 0 10px;padding:10px 12px;border-radius:10px;background:#FFF6D6;border:1px solid #F0D98A;}
+.ms__reasont{margin:0 0 8px;font-size:13.5px;font-weight:700;color:#6B4E00;}
+.ms__msg{margin:0 0 8px;min-height:1em;font-size:14px;font-weight:700;color:#B4232A;}
+.ms__save{min-height:44px;min-width:120px;}
+.ms__gone{border:1px dashed #B9B2AA;border-radius:12px;padding:10px 12px;}
+.ms__gone summary{cursor:pointer;font-weight:700;color:#5B4A3A;}
+.ms__gone .ms__list{margin-top:10px;}
+@media (max-width:640px){.ms__grid{grid-template-columns:repeat(2,minmax(0,1fr));}}

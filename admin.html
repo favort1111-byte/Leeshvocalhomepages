@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/system.css?v=cddeff0e">
+<link rel="stylesheet" href="css/system.css?v=95df2741">
 <link rel="stylesheet" href="css/admin.css?v=fdb414d3">
 </head>
 <body class="sys adm">
@@ -50,6 +50,7 @@
       <button type="button" role="tab" data-tab="bookings" aria-selected="true">예약 현황 <span class="adm__badge" id="bookBadge" hidden></span></button>
       <button type="button" role="tab" data-tab="lroom" aria-selected="false">레슨실 예약</button>
       <button type="button" role="tab" data-tab="attend" aria-selected="false">출석 기록</button>
+      <button type="button" role="tab" data-tab="mystud" aria-selected="false">내 학생</button>
       <button type="button" role="tab" data-tab="members" aria-selected="false">수강 ID <span class="adm__badge" id="linkBadge" hidden></span></button>
       <button type="button" role="tab" data-tab="records" aria-selected="false">수업 기록</button>
       <button type="button" role="tab" data-tab="news" aria-selected="false">오디션 소식 <span class="adm__badge" id="newsBadge" hidden></span></button>
@@ -521,8 +522,14 @@
     <!-- 출석 기록 (원장님 2026-12-05): 선생님 출석 버튼 → 학생관리 시트 '수업기록' (js/attendance.js). 관리자는 선생님을 골라 대신 누름 -->
     <section class="sys-card" data-panel="attend" hidden>
       <h3 class="sys-h">출석 기록 (선생님 출석 버튼)</h3>
-      <p class="sys-note">선생님이 수업 옆 버튼(출석 · 지각 · 결석 · 미룸 · 취소)을 누르면 학생관리 시트 '수업기록'에 저절로 적혀요. 시트가 원본이고 홈페이지는 입력하는 문이에요. 지금은 출석 버튼을 켠 반만 보여요.</p>
+      <p class="sys-note">선생님이 수업 옆 버튼(출석 · 결석 · 딜레이, 잘못 누르면 작은 "잘못 눌렀어요(취소)")을 누르면 학생관리 시트 '수업기록'에 저절로 적혀요. 시트가 원본이고 홈페이지는 입력하는 문이에요. 지금은 출석 버튼을 켠 반만 보여요.</p>
       <div id="attBox"></div>
+    </section>
+    <!-- 내 학생 (원장님 2026-12-05): 선생님이 시트 '학생 현황'의 상태 · 요일 · 시간 · 수업구분 · 메모를 홈페이지에서 고침 + 휴원/퇴원 사유 (js/mystudents.js). 시트가 원본 -->
+    <section class="sys-card" data-panel="mystud" hidden>
+      <h3 class="sys-h">내 학생 (선생님이 학생 정보 고치기)</h3>
+      <p class="sys-note">선생님이 학생 상태 · 요일 · 시간 · 수업구분 · 메모를 고치면 학생관리 시트 '학생 현황'에 저절로 적혀요. 휴원 · 종료로 바꿀 때는 사유를 꼭 적어요. 시트가 원본이고 홈페이지는 입력하는 문이에요. 복귀 · 주 2회 변경 · 결제는 여기서 못 고쳐요. 지금은 켜 둔 반만 보여요.</p>
+      <div id="msBox"></div>
     </section>
 
     <section class="sys-card" data-panel="lroom" hidden>
@@ -783,8 +790,9 @@
 <script src="js/lessonroom.js?v=9eb107be"></script>
 <script src="js/dropouts.js?v=4b9bac5a"></script>
 <script src="js/ipsireport.js?v=ce615678"></script>
-<script src="js/attendance.js?v=ce6a1dca"></script>
+<script src="js/attendance.js?v=fae47d38"></script>
+<script src="js/mystudents.js?v=c22ce43f"></script>
 <script src="js/consultnote.js?v=31a53b1b"></script>
-<script src="js/admin.js?v=eac0de5f"></script>
+<script src="js/admin.js?v=5986a06e"></script>
 </body>
 </html>

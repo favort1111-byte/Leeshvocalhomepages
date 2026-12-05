@@ -12849,3 +12849,331 @@ revoke all on function private.att_who(bigint), private.att_sessions(bigint, dat
   private.attendance_stale_alert(), private.att_today() from public;
 
 select cron.schedule('leesh_attendance_stale', '*/10 * * * *', 'select private.attendance_stale_alert()');
+
+
+-- ===== leesh_student_profile (2026-12-05, 원장님 "선생님 '내 학생' 화면 + 휴원/퇴원 사유 적기") =====
+-- 시트 '학생 현황'이 원본, 홈페이지는 입력하는 문. public.student_profile = 시트 값의 거울(학생관리 쪽이 3시간마다 sheet_sync_profiles 로 채움),
+-- 선생님이 고치면 public.student_profile_edit 에 대기 줄 → 출석과 같은 알림 → 창구가 profile_pull 로 가져가 시트에 적고 profile_ack 로 결과 + 지금 값을 돌려줌.
+-- 열쇠: sheet_sync_profiles = sheet_sync_members 와 같은 열쇠(private.sheet_sync), profile_pull · profile_ack = 출석과 같은 가져가기 열쇠(private.lesson_attendance_link).
+
+create table if not exists public.student_profile (
+  member_id text primary key references public.members(id) on delete cascade,
+  teacher text not null default '',
+  status text not null default '',
+  day1 text not null default '',
+  day2 text not null default '',
+  time1 text not null default '',
+  time2 text not null default '',
+  class_kind text not null default '',
+  class_label text not null default '',
+  memo text not null default '',
+  cycle_now text not null default '',
+  reason_written boolean,
+  sheet_synced_at timestamptz
+);
+create index if not exists student_profile_teacher on public.student_profile (teacher);
+alter table public.student_profile enable row level security;
+revoke all on public.student_profile from anon, authenticated;
+drop trigger if exists zz_admin_log on public.student_profile;
+create trigger zz_admin_log after insert or update or delete on public.student_profile for each row execute function private.log_change();
+
+create table if not exists public.student_profile_edit (
+  id uuid primary key default gen_random_uuid(),
+  member_id text not null references public.members(id) on delete cascade,
+  teacher text not null,
+  changes jsonb not null default '{}',
+  reason_said text check (reason_said is null or char_length(reason_said) <= 500),
+  reason_guess text check (reason_guess is null or char_length(reason_guess) <= 500),
+  sync_state text not null default '대기' check (sync_state in ('대기', '반영됨', '확인 필요')),
+  sync_message text,
+  synced_at timestamptz,
+  alerted boolean not null default false,
+  created_by text,
+  created_at timestamptz not null default now()
+);
+create index if not exists student_profile_edit_member on public.student_profile_edit (member_id, created_at desc);
+create unique index if not exists student_profile_edit_one_pending on public.student_profile_edit (member_id) where sync_state = '대기';
+alter table public.student_profile_edit enable row level security;
+revoke all on public.student_profile_edit from anon, authenticated;
+drop trigger if exists zz_admin_log on public.student_profile_edit;
+create trigger zz_admin_log after insert or update or delete on public.student_profile_edit for each row execute function private.log_change();
+
+-- 선생님별로 켜기 (출석 버튼과 같은 표에 칸만 더함). 처음: 원장님 반 · 시험 학생 한 명만
+alter table private.lesson_attendance_start add column if not exists profile_on boolean not null default false;
+alter table private.lesson_attendance_start add column if not exists profile_only text[];
+update private.lesson_attendance_start s set profile_on = true, profile_only = array['E137']
+from public.teachers t where t.id = s.teacher_id and t.name = '원장님' and not s.profile_on;
+
+create or replace function private.profile_edit_json(e public.student_profile_edit) returns jsonb
+language sql stable set search_path = '' as $$
+  select case when e.id is null then null else jsonb_build_object(
+    'id', e.id, 'state', e.sync_state, 'message', e.sync_message, 'changes', e.changes,
+    'has_reason', e.reason_said is not null, 'by', e.created_by, 'created_at', e.created_at, 'synced_at', e.synced_at) end
+$$;
+
+-- 고칠 수 없는 학생이면 그 까닭
+create or replace function private.profile_why(only_m text[], mid text) returns text
+language sql stable set search_path = '' as $$
+  select case when only_m is not null and not (mid = any(only_m)) then '지금은 시험 중이라 정해진 학생만 고칠 수 있어요. 다른 학생은 시트에서 고쳐 주세요.' end
+$$;
+
+-- 화면: 내 반 학생 (거울) + 가장 최근 변경의 상태
+create or replace function public.student_profile_view(p_teacher bigint default null)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare w record; s private.lesson_attendance_start; l private.lesson_attendance_link; teachers jsonb; items jsonb; tid bigint := p_teacher;
+begin
+  if public.is_admin() then
+    select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name) order by t.id), '[]') into teachers
+    from private.lesson_attendance_start x join public.teachers t on t.id = x.teacher_id where x.profile_on;
+    if tid is null then select (teachers -> 0 ->> 'id')::bigint into tid; end if;
+  end if;
+  select * into w from private.att_who(tid);
+  if not w.adm and w.tid is null then return private.fail('선생님 계정으로 로그인해 주세요.'); end if;
+  select * into s from private.lesson_attendance_start where teacher_id = w.tid and profile_on;
+  if s.teacher_id is null then
+    return jsonb_build_object('ok', true, 'enabled', false, 'admin', w.adm, 'teachers', coalesce(teachers, '[]'));
+  end if;
+  select * into l from private.lesson_attendance_link where id = 1;
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'member', p.member_id, 'name', m.name, 'status', p.status, 'day1', p.day1, 'day2', p.day2, 'time1', p.time1, 'time2', p.time2,
+      'class_kind', p.class_kind, 'class_label', p.class_label, 'memo', p.memo, 'cycle_now', p.cycle_now,
+      'reason_written', p.reason_written, 'synced_at', p.sheet_synced_at,
+      'why', private.profile_why(s.profile_only, p.member_id),
+      'edit', (select private.profile_edit_json(e) from public.student_profile_edit e where e.member_id = p.member_id order by e.created_at desc limit 1))
+      order by m.name, p.member_id), '[]')
+    into items
+  from public.student_profile p join public.members m on m.id = p.member_id
+  where p.teacher = w.tname;
+  return jsonb_build_object('ok', true, 'enabled', true, 'link', coalesce(l.enabled, false), 'admin', w.adm,
+    'teachers', coalesce(teachers, '[]'), 'teacher', jsonb_build_object('id', w.tid, 'name', w.tname),
+    'trial', s.profile_only is not null, 'items', items,
+    'missing_reason', (select count(*) from public.student_profile p where p.teacher = w.tname and p.status in ('휴원', '종료') and p.reason_written is false));
+end $$;
+
+-- 저장: p_changes = 바꿀 칸의 새 값만 ({"status":"종료","day1":"수","time1":"16:30","class_kind":"심화","memo":"…"}).
+-- 거울 값과 다른 칸만 from/to 로 쌓음. 휴원 · 종료로 바꿀 때는 사유(p_said) 필수. 바뀐 칸 없이 사유만 = "사유만 적기"(이미 휴원 · 종료이고 사유 미작성)
+create or replace function public.student_profile_save(p_member text, p_changes jsonb default '{}', p_said text default null, p_guess text default null,
+  p_teacher bigint default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare w record; s private.lesson_attendance_start; l private.lesson_attendance_link; p public.student_profile; e public.student_profile_edit;
+  mid text := upper(trim(coalesce(p_member, ''))); ch jsonb := '{}'; k text; v text; cur text; why text; mname text;
+  v_said text := nullif(trim(coalesce(p_said, '')), ''); v_guess text := nullif(trim(coalesce(p_guess, '')), '');
+  to_status text; reason_only boolean := false;
+begin
+  select * into w from private.att_who(p_teacher);
+  if w.tid is null then return private.fail(case when w.adm then '선생님을 골라 주세요.' else '선생님 계정으로 로그인해 주세요.' end); end if;
+  select * into s from private.lesson_attendance_start where teacher_id = w.tid and profile_on;
+  if s.teacher_id is null then return private.fail('아직 이 반은 홈페이지에서 고칠 수 없어요. 시트에서 고쳐 주세요.'); end if;
+  select * into l from private.lesson_attendance_link where id = 1;
+  if not coalesce(l.enabled, false) then return private.fail('지금은 시트에서 고쳐 주세요.'); end if;
+  perform pg_advisory_xact_lock(hashtext('profile:' || mid));
+  select * into p from public.student_profile where member_id = mid;
+  if p.member_id is null or p.teacher is distinct from w.tname then return private.fail('내 반 학생이 아니에요.'); end if;
+  why := private.profile_why(s.profile_only, mid);
+  if why is not null then return private.fail(why); end if;
+  if exists (select 1 from public.student_profile_edit x where x.member_id = mid and x.sync_state = '대기') then
+    return private.fail('앞의 변경이 반영된 뒤에 다시 고쳐 주세요.');
+  end if;
+  if p_changes is null or jsonb_typeof(p_changes) <> 'object' then return private.fail('바꿀 내용을 확인해 주세요.'); end if;
+  select name into mname from public.members where id = mid;
+
+  for k, v in select key, value from jsonb_each_text(p_changes) loop
+    v := trim(coalesce(v, ''));
+    if k = 'status' then
+      cur := p.status;
+      if v = cur then continue; end if;
+      if v = '재원' or v = '신규 등록' then return private.fail('복귀는 관리자에게 말씀해 주세요. (결제 · 회차를 같이 되살려야 해요)'); end if;
+      if v not in ('휴원', '종료') then return private.fail('상태는 휴원 · 종료로만 바꿀 수 있어요.'); end if;
+      if not ((cur in ('신규 등록', '재원') and v in ('휴원', '종료')) or (cur = '휴원' and v = '종료')) then
+        return private.fail('지금 상태(' || coalesce(nullif(cur, ''), '빈칸') || ')에서는 ' || v || '(으)로 바꿀 수 없어요. 관리자에게 말씀해 주세요.');
+      end if;
+      to_status := v;
+    elsif k = 'day1' then
+      cur := p.day1;
+      if v = cur then continue; end if;
+      if v not in ('월', '화', '수', '목', '금', '토', '일') then return private.fail('요일을 골라 주세요.'); end if;
+    elsif k = 'time1' then
+      cur := p.time1;
+      if v = cur then continue; end if;
+      if v !~ '^(09|1[0-9]|2[0-2]):[0-5]0$' and v <> '23:00' then return private.fail('시작시간은 09:00 ~ 23:00, 10분 단위로 골라 주세요.'); end if;
+    elsif k = 'class_kind' then
+      cur := p.class_kind;
+      if v = cur then continue; end if;
+      if v not in ('오디션', '입시', '취미', '심화', '전문', '온라인', '기타') then return private.fail('수업구분을 골라 주세요.'); end if;
+    elsif k = 'memo' then
+      cur := p.memo;
+      if v = cur then continue; end if;
+      if char_length(v) > 300 then return private.fail('메모는 300자까지 쓸 수 있어요.'); end if;
+    elsif k in ('day2', 'time2') then
+      return private.fail('주 2회 변경은 관리자에게 말씀해 주세요.');
+    else
+      return private.fail('고칠 수 없는 칸이에요.');
+    end if;
+    ch := ch || jsonb_build_object(k, jsonb_build_object('from', coalesce(cur, ''), 'to', v));
+  end loop;
+
+  if char_length(coalesce(v_said, '')) > 500 or char_length(coalesce(v_guess, '')) > 500 then return private.fail('사유는 칸마다 500자까지 쓸 수 있어요.'); end if;
+  if to_status is not null then
+    if v_said is null then return private.fail('학생(학부모)이 말한 이유를 적어 주세요.'); end if;
+  elsif ch = '{}'::jsonb then
+    if v_said is null then return private.fail('바뀐 것이 없어요.'); end if;
+    if p.status not in ('휴원', '종료') then return private.fail('사유는 휴원 · 종료 학생에게만 적을 수 있어요.'); end if;
+    if p.reason_written is distinct from false then return private.fail('이미 사유가 적혀 있어요. 고칠 일은 시트에서 해 주세요.'); end if;
+    reason_only := true;
+  else
+    v_said := null; v_guess := null;   -- 상태를 안 바꾸는 저장에는 사유를 싣지 않음
+  end if;
+  if v_said is null then v_guess := null; end if;
+
+  insert into public.student_profile_edit (member_id, teacher, changes, reason_said, reason_guess, created_by)
+  values (mid, w.tname, ch, v_said, v_guess, w.who) returning * into e;
+
+  if ch ? 'class_kind' and coalesce(p.class_kind, '') <> '' then
+    perform private.notify_send('📝 수업구분 변경 · ' || w.tname || ' 반 ' || coalesce(mname, mid) || ' · ' || p.class_kind || ' → ' ||
+      (ch -> 'class_kind' ->> 'to') || ' (' || w.who || ' · 급여 단가 확인)');
+  end if;
+  perform private.attendance_ping();
+  return jsonb_build_object('ok', true, 'edit', private.profile_edit_json(e), 'reason_only', reason_only);
+end $$;
+
+-- ① 거울 채우기 (학생관리 → 홈페이지, sheet_sync_members 와 같은 열쇠). 온 줄은 덮어씀, 안 온 학생은 그대로, 대기 줄이 있는 학생은 건너뜀
+create or replace function public.sheet_sync_profiles(p_key text, p_rows jsonb)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare s private.sheet_sync; r jsonb; n int := 0; skipped int := 0; v_id text; rw boolean;
+begin
+  select * into s from private.sheet_sync where id = 1;
+  if s.key_hash is null or s.key_hash <> extensions.digest(coalesce(p_key, ''), 'sha256') then
+    return private.fail('연결 열쇠가 맞지 않아요.');
+  end if;
+  if p_rows is null or jsonb_typeof(p_rows) <> 'array' or jsonb_array_length(p_rows) > 3000 then return private.fail('명단 모양이 맞지 않아요.'); end if;
+  for r in select * from jsonb_array_elements(p_rows) loop
+    v_id := upper(trim(coalesce(r ->> 'id', '')));
+    if v_id = '' or not exists (select 1 from public.members m where m.id = v_id)
+       or exists (select 1 from public.student_profile_edit e where e.member_id = v_id and e.sync_state = '대기') then
+      skipped := skipped + 1; continue;
+    end if;
+    rw := case when jsonb_typeof(r -> 'reason_written') = 'boolean' then (r ->> 'reason_written')::boolean end;
+    insert into public.student_profile as p (member_id, teacher, status, day1, day2, time1, time2, class_kind, class_label, memo, cycle_now, reason_written, sheet_synced_at)
+    values (v_id, left(trim(coalesce(r ->> 'teacher', '')), 40), left(trim(coalesce(r ->> 'status', '')), 20),
+      left(trim(coalesce(r ->> 'day1', '')), 4), left(trim(coalesce(r ->> 'day2', '')), 4),
+      left(trim(coalesce(r ->> 'time1', '')), 5), left(trim(coalesce(r ->> 'time2', '')), 5),
+      left(trim(coalesce(r ->> 'class_kind', '')), 20), left(trim(coalesce(r ->> 'class_label', '')), 40),
+      left(coalesce(r ->> 'memo', ''), 1000), left(trim(coalesce(r ->> 'cycle_now', '')), 20), rw, now())
+    on conflict (member_id) do update set teacher = excluded.teacher, status = excluded.status, day1 = excluded.day1, day2 = excluded.day2,
+      time1 = excluded.time1, time2 = excluded.time2, class_kind = excluded.class_kind, class_label = excluded.class_label,
+      memo = excluded.memo, cycle_now = excluded.cycle_now, reason_written = excluded.reason_written, sheet_synced_at = now();
+    n := n + 1;
+  end loop;
+  return jsonb_build_object('ok', true, 'updated', n, 'skipped', skipped);
+end $$;
+
+-- ② 가져가기 (창구 → 홈페이지, 출석과 같은 가져가기 열쇠): 대기 줄을 오래된 순서로
+create or replace function public.profile_pull(p_key text, p_limit int default 10)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare l private.lesson_attendance_link; items jsonb;
+begin
+  select * into l from private.lesson_attendance_link where id = 1;
+  if coalesce(l.pull_key_hash, '') = '' or l.pull_key_hash <> encode(extensions.digest(coalesce(p_key, ''), 'sha256'), 'hex') then
+    return private.fail('연결 열쇠가 맞지 않아요.');
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'id', e.id, 'member_id', e.member_id, 'teacher', e.teacher, 'pressed_by', coalesce(e.created_by, ''),
+      'changes', e.changes,
+      'reason', case when e.reason_said is not null then jsonb_build_object('said', e.reason_said, 'guess', coalesce(e.reason_guess, '')) end)
+      order by e.created_at, e.id), '[]')
+    into items
+  from (select * from public.student_profile_edit where sync_state = '대기' order by created_at, id
+        limit greatest(1, least(coalesce(p_limit, 10), 50))) e;
+  update private.lesson_attendance_link set last_pull_at = now() where id = 1;
+  return jsonb_build_object('ok', true, 'items', items);
+end $$;
+
+-- ③ 돌려주기 (창구 → 홈페이지): 결과 + 시트의 지금 값(current)으로 거울을 고침. 이미 반영됨인 줄은 그대로
+create or replace function public.profile_ack(p_key text, p_results jsonb)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare l private.lesson_attendance_link; r jsonb; c jsonb; n int := 0; v_id text; v_state text; e public.student_profile_edit;
+begin
+  select * into l from private.lesson_attendance_link where id = 1;
+  if coalesce(l.pull_key_hash, '') = '' or l.pull_key_hash <> encode(extensions.digest(coalesce(p_key, ''), 'sha256'), 'hex') then
+    return private.fail('연결 열쇠가 맞지 않아요.');
+  end if;
+  if p_results is null or jsonb_typeof(p_results) <> 'array' or jsonb_array_length(p_results) > 200 then return private.fail('결과 모양이 맞지 않아요.'); end if;
+  for r in select * from jsonb_array_elements(p_results) loop
+    v_id := coalesce(r ->> 'id', ''); v_state := coalesce(r ->> 'state', '');
+    if v_id !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' or v_state not in ('반영됨', '확인 필요') then continue; end if;
+    select * into e from public.student_profile_edit where id = v_id::uuid for update;
+    if e.id is null or e.sync_state = '반영됨' then continue; end if;
+    update public.student_profile_edit set sync_state = v_state, sync_message = nullif(left(coalesce(r ->> 'message', ''), 300), ''), synced_at = now()
+    where id = e.id;
+    c := r -> 'current';
+    if jsonb_typeof(c) = 'object' then
+      update public.student_profile p set
+        status = case when c ? 'status' then left(trim(coalesce(c ->> 'status', '')), 20) else p.status end,
+        day1 = case when c ? 'day1' then left(trim(coalesce(c ->> 'day1', '')), 4) else p.day1 end,
+        day2 = case when c ? 'day2' then left(trim(coalesce(c ->> 'day2', '')), 4) else p.day2 end,
+        time1 = case when c ? 'time1' then left(trim(coalesce(c ->> 'time1', '')), 5) else p.time1 end,
+        time2 = case when c ? 'time2' then left(trim(coalesce(c ->> 'time2', '')), 5) else p.time2 end,
+        class_kind = case when c ? 'class_kind' then left(trim(coalesce(c ->> 'class_kind', '')), 20) else p.class_kind end,
+        class_label = case when c ? 'class_label' then left(trim(coalesce(c ->> 'class_label', '')), 40) else p.class_label end,
+        memo = case when c ? 'memo' then left(coalesce(c ->> 'memo', ''), 1000) else p.memo end,
+        cycle_now = case when c ? 'cycle_now' then left(trim(coalesce(c ->> 'cycle_now', '')), 20) else p.cycle_now end,
+        reason_written = case when c ? 'reason_written' then
+            case when jsonb_typeof(c -> 'reason_written') = 'boolean' then (c ->> 'reason_written')::boolean end else p.reason_written end,
+        sheet_synced_at = now()
+      where p.member_id = e.member_id;
+    end if;
+    n := n + 1;
+  end loop;
+  update private.lesson_attendance_link set last_ack_at = now() where id = 1;
+  return jsonb_build_object('ok', true, 'updated', n);
+end $$;
+
+-- 대기 30분 넘은 학생 정보 변경: 관리자 텔레그램에 한 번만
+create or replace function private.profile_stale_alert() returns void
+language plpgsql security definer set search_path = '' as $$
+declare n int; lines text;
+begin
+  if not coalesce((select enabled from private.lesson_attendance_link where id = 1), false) then return; end if;
+  select count(*), string_agg('· ' || e.teacher || ' 반 ' || coalesce(m.name, e.member_id) ||
+         case when e.changes = '{}'::jsonb then ' 사유 적기' else ' ' || (select string_agg(case k when 'status' then '상태' when 'day1' then '요일' when 'time1' then '시간'
+           when 'class_kind' then '수업구분' when 'memo' then '메모' else k end, ' · ') from jsonb_object_keys(e.changes) k) end, chr(10) order by e.created_at)
+    into n, lines
+  from public.student_profile_edit e left join public.members m on m.id = e.member_id
+  where e.sync_state = '대기' and e.created_at < now() - interval '30 minutes' and not e.alerted;
+  if coalesce(n, 0) = 0 then return; end if;
+  update public.student_profile_edit set alerted = true where sync_state = '대기' and created_at < now() - interval '30 minutes' and not alerted;
+  perform private.notify_send('⏳ 학생 정보 변경이 30분 넘게 시트에 안 들어갔어요 · ' || n || '건' || chr(10) || lines ||
+    chr(10) || '관리자 → 출석 기록에서 "다시 보내기"를 눌러 보세요.');
+end $$;
+
+-- 관리자 연결 상태: 학생 정보 대기 · 확인 필요 건수도 같이
+create or replace function public.admin_attendance_status()
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare l private.lesson_attendance_link;
+begin
+  if not public.is_admin() then return private.fail('관리자만 볼 수 있어요.'); end if;
+  select * into l from private.lesson_attendance_link where id = 1;
+  return jsonb_build_object('ok', true, 'on', coalesce(l.enabled, false), 'url_set', coalesce(l.url, '') <> '', 'pull_set', coalesce(l.pull_key_hash, '') <> '',
+    'notify_key_hash', case when l.notify_key is not null then encode(extensions.digest(l.notify_key, 'sha256'), 'hex') end,
+    'pending', (select count(*) from public.lesson_attendance where rev > sync_rev),
+    'check', (select count(*) from public.lesson_attendance where sync_state = '확인 필요' and rev = sync_rev),
+    'oldest_pending', (select min(updated_at) from public.lesson_attendance where rev > sync_rev),
+    'last_synced', (select max(synced_at) from public.lesson_attendance),
+    'profile_pending', (select count(*) from public.student_profile_edit where sync_state = '대기'),
+    'profile_check', (select count(*) from public.student_profile_edit e where e.sync_state = '확인 필요'
+        and not exists (select 1 from public.student_profile_edit n where n.member_id = e.member_id and n.created_at > e.created_at)),
+    'profile_rows', (select count(*) from public.student_profile),
+    'profile_synced', (select max(sheet_synced_at) from public.student_profile),
+    'last_ping', l.last_ping_at, 'last_pull', l.last_pull_at,
+    'starts', (select coalesce(jsonb_agg(jsonb_build_object('teacher', t.name, 'start_day', x.start_day, 'active', x.active,
+                 'trial', x.only_members is not null, 'profile_on', x.profile_on, 'profile_trial', x.profile_only is not null) order by t.id), '[]')
+               from private.lesson_attendance_start x join public.teachers t on t.id = x.teacher_id));
+end $$;
+
+revoke all on function public.student_profile_view(bigint), public.student_profile_save(text, jsonb, text, text, bigint),
+  public.sheet_sync_profiles(text, jsonb), public.profile_pull(text, int), public.profile_ack(text, jsonb) from public;
+grant execute on function public.student_profile_view(bigint), public.student_profile_save(text, jsonb, text, text, bigint) to authenticated;
+grant execute on function public.sheet_sync_profiles(text, jsonb), public.profile_pull(text, int), public.profile_ack(text, jsonb) to anon, authenticated;
+revoke all on function private.profile_edit_json(public.student_profile_edit), private.profile_why(text[], text), private.profile_stale_alert() from public;
+
+select cron.schedule('leesh_attendance_stale', '*/10 * * * *', 'select private.attendance_stale_alert(); select private.profile_stale_alert()');

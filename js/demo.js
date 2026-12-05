@@ -394,6 +394,37 @@
     return { id: x.id, attendance: x.attendance, memo: x.memo, rev: x.rev, state: x.rev > x.sync_rev ? "대기" : x.state, synced: x.sync_rev >= x.rev,
       cycle: x.rev > x.sync_rev ? null : x.cycle, message: null, pressed_by: null, updated_at: new Date(x.at).toISOString() };
   }
+  // 내 학생 (체험): 시트 거울 흉내. 고치고 12초 지나면 시트에 반영된 것처럼
+  function profDb() {
+    if (!db.prof) {
+      db.prof = { rows: [
+        { member: "S002", name: "이하늘", teacher: "안유정", status: "재원", day1: "수", day2: "", time1: "17:00", time2: "", class_kind: "입시", class_label: "입시반", memo: "", cycle_now: "3", reason_written: null },
+        { member: "S004", name: "정다온", teacher: "안유정", status: "재원", day1: "수", day2: "토", time1: "18:00", time2: "11:00", class_kind: "오디션", class_label: "오디션반", memo: "12월 내방 오디션 준비", cycle_now: "6", reason_written: null },
+        { member: "S910", name: "문가을", teacher: "안유정", status: "신규 등록", day1: "금", day2: "", time1: "19:30", time2: "", class_kind: "취미", class_label: "취미반", memo: "", cycle_now: "1", reason_written: null },
+        { member: "S911", name: "서여름", teacher: "안유정", status: "휴원", day1: "월", day2: "", time1: "16:00", time2: "", class_kind: "전문", class_label: "전문반", memo: "", cycle_now: "2", reason_written: true },
+        { member: "S912", name: "윤겨울", teacher: "안유정", status: "종료", day1: "화", day2: "", time1: "20:00", time2: "", class_kind: "취미", class_label: "취미반", memo: "", cycle_now: "4", reason_written: false },
+        { member: "S001", name: "김시우", teacher: "원장님", status: "재원", day1: "화", day2: "", time1: "15:00", time2: "", class_kind: "오디션", class_label: "오디션반", memo: "", cycle_now: "2", reason_written: null },
+        { member: "S913", name: "채봄", teacher: "원장님", status: "재원", day1: "목", day2: "", time1: "18:30", time2: "", class_kind: "심화", class_label: "오디션 심화반", memo: "", cycle_now: "5", reason_written: null }
+      ], edits: [], seq: 1 };
+    }
+    return db.prof;
+  }
+  function profSync() {
+    var d = profDb(), hit = false;
+    d.edits.forEach(function (e) {
+      if (e.state !== "대기" || Date.now() - e.at < 12000) return;
+      var r = d.rows.filter(function (x) { return x.member === e.member; })[0];
+      e.state = "반영됨"; e.synced = Date.now(); hit = true;
+      if (!r) return;
+      Object.keys(e.changes).forEach(function (k) { r[k] = e.changes[k].to; });
+      if (e.said && (r.status === "휴원" || r.status === "종료")) r.reason_written = true;
+    });
+    if (hit) save();
+  }
+  function profEditJson(e) {
+    if (!e) return null;
+    return { id: e.id, state: e.state, message: null, changes: e.changes, has_reason: !!e.said, by: e.by, created_at: new Date(e.at).toISOString(), synced_at: e.synced ? new Date(e.synced).toISOString() : null };
+  }
   function wishMe(uid) {
     if (!uid) return null;
     var m = checkMember('', '', uid); if (m && m.ok) return m.name + ' (' + m.id + ')';
@@ -1572,7 +1603,57 @@
     admin_attendance_status: function () {
       attSync(); var l = attDb();
       return { ok: true, on: true, url_set: true, pull_set: true, pending: l.filter(function (x) { return x.rev > x.sync_rev; }).length, check: 0,
+        profile_pending: profDb().edits.filter(function (x) { return x.state === "대기"; }).length, profile_check: 0,
         last_synced: l.length ? new Date(Math.max.apply(null, l.map(function (x) { return x.at; }))).toISOString() : null };
+    },
+    student_profile_view: function (a, uid) {
+      var who = lrActor(uid); if (who.err) return fail("선생님 계정으로 로그인해 주세요.");
+      profSync();
+      var on = db.teachers.filter(function (t) { return t.name === "안유정" || t.name === "원장님"; });
+      var t = who.adm ? (on.filter(function (x) { return x.id === +a.p_teacher; })[0] || on[0]) : who.t;
+      if (!t || on.indexOf(t) < 0) return { ok: true, enabled: false, admin: who.adm, teachers: who.adm ? on.map(function (x) { return { id: x.id, name: x.name }; }) : [] };
+      var d = profDb(), rows = d.rows.filter(function (r) { return r.teacher === t.name; });
+      return { ok: true, enabled: true, link: true, admin: who.adm, teachers: who.adm ? on.map(function (x) { return { id: x.id, name: x.name }; }) : [],
+        teacher: { id: t.id, name: t.name }, trial: false,
+        missing_reason: rows.filter(function (r) { return (r.status === "휴원" || r.status === "종료") && r.reason_written === false; }).length,
+        items: rows.map(function (r) {
+          var e = d.edits.filter(function (x) { return x.member === r.member; }).slice(-1)[0];
+          return { member: r.member, name: r.name, status: r.status, day1: r.day1, day2: r.day2, time1: r.time1, time2: r.time2, class_kind: r.class_kind,
+            class_label: r.class_label, memo: r.memo, cycle_now: r.cycle_now, reason_written: r.reason_written, synced_at: new Date(Date.now() - 3600000).toISOString(), why: null, edit: profEditJson(e) };
+        }) };
+    },
+    student_profile_save: function (a, uid) {
+      var who = lrActor(uid); if (who.err) return fail("선생님 계정으로 로그인해 주세요.");
+      profSync();
+      var d = profDb(), t = who.adm ? db.teachers.filter(function (x) { return x.id === +a.p_teacher; })[0] : who.t;
+      var r = d.rows.filter(function (x) { return x.member === a.p_member; })[0];
+      if (!t || !r || r.teacher !== t.name) return fail("내 반 학생이 아니에요.");
+      if (d.edits.some(function (x) { return x.member === r.member && x.state === "대기"; })) return fail("앞의 변경이 반영된 뒤에 다시 고쳐 주세요.");
+      var ch = {}, src = a.p_changes || {}, said = String(a.p_said || "").trim(), guess = String(a.p_guess || "").trim(), bad = null;
+      Object.keys(src).forEach(function (k) {
+        var v = String(src[k] == null ? "" : src[k]).trim(), cur = r[k] || "";
+        if (v === cur || bad) return;
+        if (k === "status") {
+          if (v === "재원" || v === "신규 등록") bad = "복귀는 관리자에게 말씀해 주세요. (결제 · 회차를 같이 되살려야 해요)";
+          else if (!(((cur === "신규 등록" || cur === "재원") && (v === "휴원" || v === "종료")) || (cur === "휴원" && v === "종료"))) bad = "지금 상태에서는 " + v + "(으)로 바꿀 수 없어요. 관리자에게 말씀해 주세요.";
+        } else if (k === "day1") { if ("월화수목금토일".indexOf(v) < 0 || v.length !== 1) bad = "요일을 골라 주세요."; }
+        else if (k === "time1") { if (!/^(09|1[0-9]|2[0-2]):[0-5]0$/.test(v) && v !== "23:00") bad = "시작시간은 09:00 ~ 23:00, 10분 단위로 골라 주세요."; }
+        else if (k === "class_kind") { if (["오디션", "입시", "취미", "심화", "전문", "온라인", "기타"].indexOf(v) < 0) bad = "수업구분을 골라 주세요."; }
+        else if (k === "memo") { if (v.length > 300) bad = "메모는 300자까지 쓸 수 있어요."; }
+        else bad = k === "day2" || k === "time2" ? "주 2회 변경은 관리자에게 말씀해 주세요." : "고칠 수 없는 칸이에요.";
+        if (!bad) ch[k] = { from: cur, to: v };
+      });
+      if (bad) return fail(bad);
+      if (said.length > 500 || guess.length > 500) return fail("사유는 칸마다 500자까지 쓸 수 있어요.");
+      if (ch.status) { if (!said) return fail("학생(학부모)이 말한 이유를 적어 주세요."); }
+      else if (!Object.keys(ch).length) {
+        if (!said) return fail("바뀐 것이 없어요.");
+        if (r.status !== "휴원" && r.status !== "종료") return fail("사유는 휴원 · 종료 학생에게만 적을 수 있어요.");
+        if (r.reason_written !== false) return fail("이미 사유가 적혀 있어요. 고칠 일은 시트에서 해 주세요.");
+      } else { said = ""; guess = ""; }
+      var e = { id: "demo-prof-" + (d.seq++), member: r.member, changes: ch, said: said || null, guess: guess || null, state: "대기", at: Date.now(), by: who.adm ? "관리자" : t.name };
+      d.edits.push(e); save();
+      return { ok: true, edit: profEditJson(e), reason_only: !Object.keys(ch).length };
     },
     admin_attendance_ping: function () { return { ok: true }; },
     lesson_room_view: function (a, uid) {

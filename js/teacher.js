@@ -9,7 +9,7 @@
   var FIELDS = cfg.lessonFields || [];
   var WD = ["일", "월", "화", "수", "목", "금", "토"];
   var KAKAO_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C6.5 3 2 6.6 2 11c0 2.8 1.9 5.3 4.7 6.7l-1 3.6c-.1.3.3.6.6.4l4.3-2.8c.5.1 1 .1 1.4.1 5.5 0 10-3.6 10-8S17.5 3 12 3z" fill="currentColor"/></svg>';
-  var me = null, students = [], attOn = false;
+  var me = null, students = [], attOn = false, msOn = false;
 
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -118,7 +118,10 @@
       students = res.students || [];
       // 출석 버튼 (원장님 2026-12-05): 서버가 이 반에 켜 둔 경우에만 메뉴가 보여요
       if (!window.LeeshAttendance) return list();
-      return LeeshAPI.rpc("lesson_attendance_view", {}).then(function (a) { attOn = !!(a && a.ok && a.enabled); list(); }, function () { list(); });
+      // 내 학생 (원장님 2026-12-05): 이것도 서버가 이 반에 켜 둔 경우에만
+      var ask = [LeeshAPI.rpc("lesson_attendance_view", {}).then(function (a) { attOn = !!(a && a.ok && a.enabled); }, function () {})];
+      if (window.LeeshMyStudents) ask.push(LeeshAPI.rpc("student_profile_view", {}).then(function (a) { msOn = !!(a && a.ok && a.enabled); }, function () {}));
+      return Promise.all(ask).then(list, list);
     });
   }
 
@@ -158,6 +161,11 @@
       var atb = button("✅ 오늘 수업 · 출석", "sys-link");
       atb.addEventListener("click", attendancePage);
       side.appendChild(atb);
+    }
+    if (msOn && window.LeeshMyStudents) {
+      var msb = button("👥 내 학생", "sys-link");
+      msb.addEventListener("click", myStudentsPage);
+      side.appendChild(msb);
     }
     // 레슨실 예약 (원장님 2026-11-24, A1~A4 · 선생님 · 관리자만): 메뉴는 config.js lessonRooms, 예약 · 바꾸기는 서버 lesson_rooms_open(관리자 스위치)
     if ((cfg.lessonRooms || me === "원장님") && window.LeeshLessonRoom) {
@@ -441,6 +449,20 @@
     var box = el("div");
     app.appendChild(box);
     LeeshAttendance.render(box, function (fn, args) { return LeeshAPI.rpc(fn, args); });
+  }
+
+  /* 내 학생 (원장님 2026-12-05): 시트 '학생 현황'의 상태 · 요일 · 시간 · 수업구분 · 메모를 홈페이지에서 고치고, 휴원 · 종료는 사유까지 (js/mystudents.js) */
+  function myStudentsPage() {
+    clear();
+    app.appendChild(header());
+    var back = button("← 담당 학생", "sys-link tch__back");
+    back.addEventListener("click", start);
+    app.appendChild(back);
+    app.appendChild(el("h3", "tch__name", "👥 내 학생"));
+    app.appendChild(el("p", "sys-note", "학생 상태 · 요일 · 시간 · 수업구분 · 메모를 여기서 고치면 학생관리 시트 '학생 현황'에 저절로 적혀요. 휴원 · 종료로 바꿀 때는 사유를 꼭 적어 주세요."));
+    var box = el("div");
+    app.appendChild(box);
+    LeeshMyStudents.render(box, function (fn, args) { return LeeshAPI.rpc(fn, args); });
   }
 
   /* 입시 컨설팅 리포트 (원장님 2026-12-02): 원장님 종이 양식 그대로, 지금은 원장님 · 관리자만 보고 씀 */
