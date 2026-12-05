@@ -12468,3 +12468,384 @@ begin
 end $function$;
 revoke execute on function public.member_visit_apply(text, text, bigint, text, text, text, text, text, jsonb, text, text) from public;
 grant execute on function public.member_visit_apply(text, text, bigint, text, text, text, text, text, jsonb, text, text) to anon, authenticated;
+
+-- ===== leesh_lesson_attendance (2026-12-05, 원장님 "선생님 출석 버튼") =====
+-- 선생님이 오늘 수업 옆 버튼(출석 · 지각 · 결석 · 미룸 · 취소)을 누르면 여기 저장 →
+-- 학생관리 쪽 창구(구글 Apps Script)에 "새 출결 있음" 알림만 보냄 → 창구가 attendance_pull 로 가져가 시트 '수업기록'에 적고
+-- attendance_ack 로 결과(기록됨 · n회차 / 시트에 이미 있음 / 확인 필요)를 돌려줌. 시트가 원본, 홈페이지는 입력하는 문.
+-- 창구 주소 · 열쇠는 private.lesson_attendance_link 에만 (저장소에 안 적음).
+
+create table if not exists public.lesson_attendance (
+  id uuid primary key default gen_random_uuid(),
+  member_id text not null references public.members(id) on delete cascade,
+  teacher_id bigint not null references public.teachers(id),
+  booking_id bigint references public.lesson_bookings(id) on delete set null,
+  lesson_day date not null,
+  kind text not null check (kind in ('정규', '보강', '기타')),
+  attendance text not null check (attendance in ('출석', '지각', '결석', '취소', '딜레이')),
+  memo text not null default '' check (char_length(memo) <= 200),
+  rev int not null default 1,
+  sync_state text not null default '대기' check (sync_state in ('대기', '기록됨', '시트에 이미 있음', '확인 필요')),
+  sync_rev int not null default 0,
+  sheet_row int,
+  cycle_text text,
+  sync_message text,
+  synced_at timestamptz,
+  pressed_by text,
+  alerted_rev int not null default 0,
+  created_by text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create unique index if not exists lesson_attendance_booking_day on public.lesson_attendance (booking_id, lesson_day) where booking_id is not null;
+create index if not exists lesson_attendance_teacher_day on public.lesson_attendance (teacher_id, lesson_day);
+create index if not exists lesson_attendance_pending on public.lesson_attendance (updated_at) where rev > sync_rev;
+alter table public.lesson_attendance enable row level security;
+revoke all on public.lesson_attendance from anon, authenticated;
+drop trigger if exists zz_admin_log on public.lesson_attendance;
+create trigger zz_admin_log after insert or update or delete on public.lesson_attendance for each row execute function private.log_change();
+
+create table if not exists private.lesson_attendance_start (
+  teacher_id bigint primary key references public.teachers(id),
+  start_day date not null,
+  active boolean not null default true,
+  only_members text[]
+);
+create table if not exists private.lesson_attendance_link (
+  id int primary key default 1 check (id = 1),
+  url text,
+  notify_key text,
+  pull_key_hash text,
+  enabled boolean not null default false,
+  last_ping_at timestamptz,
+  last_pull_at timestamptz,
+  last_ack_at timestamptz,
+  updated_at timestamptz not null default now()
+);
+insert into private.lesson_attendance_link (id) values (1) on conflict do nothing;
+-- 처음: 원장님 반 · 2026-12-05부터 · 시험 학생 한 명만
+insert into private.lesson_attendance_start (teacher_id, start_day, active, only_members)
+select id, date '2026-12-05', true, array['E137'] from public.teachers where name = '원장님'
+on conflict (teacher_id) do nothing;
+
+-- 누가 누르나: 관리자(이메일 로그인)는 고른 선생님 반을 대신, 선생님은 자기 반만
+create or replace function private.att_who(p_teacher bigint, out tid bigint, out tname text, out adm boolean, out who text)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  adm := public.is_admin();
+  if adm then
+    select x.id, x.name into tid, tname from public.teachers x where x.id = p_teacher;
+    who := '관리자';
+  else
+    select (private.my_teacher()).id, (private.my_teacher()).name into tid, tname;
+    who := tname;
+  end if;
+end $$;
+
+create or replace function private.att_today() returns date
+language sql stable set search_path = '' as $$ select (now() at time zone 'Asia/Seoul')::date $$;
+
+-- 그날 그 선생님의 수업 (정규 = 요일 · 기간 · 한 번 빼기 제외, 보강 = 그날)
+create or replace function private.att_sessions(p_teacher bigint, d date)
+returns table (booking_id bigint, member_id text, kind text, start_min int, end_min int, room text)
+language sql stable security definer set search_path = '' as $$
+  select b.id, b.member_id, b.kind, b.start_min, b.end_min, r.name
+  from public.lesson_bookings b left join public.lesson_rooms r on r.id = b.room_id
+  where b.teacher_id = p_teacher and b.status = '확정' and b.member_id is not null
+    and ((b.kind = '보강' and b.first_day = d)
+      or (b.kind = '정규' and b.weekday = extract(dow from d) and b.first_day <= d and (b.last_day is null or b.last_day >= d)
+          and not exists (select 1 from public.lesson_skips s where s.booking_id = b.id and s.day = d)))
+$$;
+
+-- 누를 수 없는 날이면 그 까닭
+create or replace function private.att_day_why(d date, s date) returns text
+language sql stable set search_path = '' as $$
+  select case
+    when d > private.att_today() then '아직 오지 않은 날이에요.'
+    when d < s then to_char(s, 'FMMM/FMDD') || ' 전 수업은 시트에 직접 적어 주세요.'
+    when d < private.att_today() - 14 then '14일보다 지난 수업은 시트에 직접 적어 주세요.'
+  end
+$$;
+
+-- 누를 수 없는 학생이면 그 까닭 (내 반 · 재원 · 외부 · 시험 기간 명단)
+create or replace function private.att_member_why(tname text, mid text, only_m text[]) returns text
+language sql stable security definer set search_path = '' as $$
+  select case
+    when m.id is null then '없는 학생이에요.'
+    when only_m is not null and not (m.id = any(only_m)) then '지금은 시험 중이라 정해진 학생만 누를 수 있어요.'
+    when m.status not in ('재원', '외부') then m.status || ' 학생은 누를 수 없어요.'
+    when substring(coalesce(m.memo, '') from '담당\s*([^\s·,]+)') is distinct from tname then '내 반 학생이 아니에요.'
+  end
+  from (select 1) x left join public.members m on m.id = mid
+$$;
+
+-- 창구에 "새 출결 있음" 알림 (답은 안 기다림, 실패해도 출결은 대기로 남음)
+create or replace function private.attendance_ping() returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare l private.lesson_attendance_link;
+begin
+  select * into l from private.lesson_attendance_link where id = 1;
+  if not coalesce(l.enabled, false) or coalesce(l.url, '') = '' or coalesce(l.notify_key, '') = '' then return false; end if;
+  begin
+    perform net.http_post(url := l.url, timeout_milliseconds := 20000,
+      body := jsonb_build_object('kind', 'lesson_attendance_ping', 'key', l.notify_key));
+    update private.lesson_attendance_link set last_ping_at = now() where id = 1;
+  exception when others then return false;
+  end;
+  return true;
+end $$;
+
+create or replace function private.att_row_json(a public.lesson_attendance) returns jsonb
+language sql stable set search_path = '' as $$
+  select case when a.id is null then null else jsonb_build_object(
+    'id', a.id, 'attendance', a.attendance, 'memo', a.memo, 'rev', a.rev, 'state', a.sync_state,
+    'synced', a.sync_rev >= a.rev, 'sheet_row', a.sheet_row, 'cycle', a.cycle_text, 'message', a.sync_message,
+    'pressed_by', a.pressed_by, 'updated_at', a.updated_at, 'synced_at', a.synced_at) end
+$$;
+
+-- 화면: 그날 내 수업 + 출결 + 상태
+create or replace function public.lesson_attendance_view(p_day text default null, p_teacher bigint default null)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare w record; s private.lesson_attendance_start; l private.lesson_attendance_link; d date; why text;
+  items jsonb; extra jsonb; studs jsonb; teachers jsonb; tid bigint := p_teacher;
+begin
+  if public.is_admin() then
+    select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name) order by t.id), '[]') into teachers
+    from private.lesson_attendance_start x join public.teachers t on t.id = x.teacher_id where x.active;
+    if tid is null then select (teachers -> 0 ->> 'id')::bigint into tid; end if;
+  end if;
+  select * into w from private.att_who(tid);
+  if not w.adm and w.tid is null then return private.fail('선생님 계정으로 로그인해 주세요.'); end if;
+  select * into s from private.lesson_attendance_start where teacher_id = w.tid and active;
+  if s.teacher_id is null then
+    return jsonb_build_object('ok', true, 'enabled', false, 'admin', w.adm, 'teachers', coalesce(teachers, '[]'));
+  end if;
+  select * into l from private.lesson_attendance_link where id = 1;
+  begin d := coalesce(nullif(p_day, '')::date, private.att_today()); exception when others then return private.fail('날짜를 확인해 주세요.'); end;
+  why := private.att_day_why(d, s.start_day);
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'booking', x.booking_id, 'member', x.member_id, 'name', m.name, 'kind', x.kind,
+      'start', x.start_min, 'end', x.end_min, 'room', x.room,
+      'why', coalesce(why, private.att_member_why(w.tname, x.member_id, s.only_members)),
+      'att', private.att_row_json(a)) order by x.start_min, m.name), '[]')
+    into items
+  from private.att_sessions(w.tid, d) x
+  join public.members m on m.id = x.member_id
+  left join public.lesson_attendance a on a.booking_id = x.booking_id and a.lesson_day = d
+  where s.only_members is null or x.member_id = any(s.only_members);
+
+  -- 예약에 없이 추가한 수업 · 예약이 없어진 출결
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'booking', null, 'member', a.member_id, 'name', m.name, 'kind', a.kind, 'start', null, 'end', null, 'room', null,
+      'why', coalesce(why, private.att_member_why(w.tname, a.member_id, s.only_members)),
+      'att', private.att_row_json(a)) order by a.created_at), '[]')
+    into extra
+  from public.lesson_attendance a join public.members m on m.id = a.member_id
+  where a.teacher_id = w.tid and a.lesson_day = d
+    and not exists (select 1 from private.att_sessions(w.tid, d) x where x.booking_id = a.booking_id);
+
+  select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'name', m.name) order by m.name), '[]') into studs
+  from public.members m
+  where m.status in ('재원', '외부') and substring(coalesce(m.memo, '') from '담당\s*([^\s·,]+)') = w.tname
+    and (s.only_members is null or m.id = any(s.only_members));
+
+  return jsonb_build_object('ok', true, 'enabled', true, 'link', coalesce(l.enabled, false), 'admin', w.adm,
+    'teachers', coalesce(teachers, '[]'), 'teacher', jsonb_build_object('id', w.tid, 'name', w.tname),
+    'day', d, 'today', private.att_today(), 'start_day', s.start_day, 'why', why, 'trial', s.only_members is not null,
+    'items', items || extra, 'students', studs);
+end $$;
+
+-- 버튼: 예약된 수업(p_booking + p_day) 또는 이미 있는 출결 줄(p_id)
+create or replace function public.lesson_attendance_set(p_booking bigint, p_day text, p_attendance text, p_memo text default '',
+  p_teacher bigint default null, p_id uuid default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare w record; s private.lesson_attendance_start; l private.lesson_attendance_link; d date; why text; x record;
+  a public.lesson_attendance; v_memo text := left(trim(coalesce(p_memo, '')), 200);
+begin
+  select * into w from private.att_who(p_teacher);
+  if w.tid is null then return private.fail(case when w.adm then '선생님을 골라 주세요.' else '선생님 계정으로 로그인해 주세요.' end); end if;
+  select * into s from private.lesson_attendance_start where teacher_id = w.tid and active;
+  if s.teacher_id is null then return private.fail('아직 이 반은 출석 버튼을 쓰지 않아요. 시트에 직접 적어 주세요.'); end if;
+  select * into l from private.lesson_attendance_link where id = 1;
+  if not coalesce(l.enabled, false) then return private.fail('지금은 시트에 직접 적어 주세요.'); end if;
+  if coalesce(p_attendance, '') not in ('출석', '지각', '결석', '취소', '딜레이') then return private.fail('출결을 골라 주세요.'); end if;
+  if char_length(trim(coalesce(p_memo, ''))) > 200 then return private.fail('메모는 200자까지 쓸 수 있어요.'); end if;
+
+  if p_id is not null then
+    select * into a from public.lesson_attendance where id = p_id and teacher_id = w.tid for update;
+    if a.id is null then return private.fail('없는 출결이에요. 새로고침해 주세요.'); end if;
+    why := coalesce(private.att_day_why(a.lesson_day, s.start_day), private.att_member_why(w.tname, a.member_id, s.only_members));
+    if why is not null then return private.fail(why); end if;
+  else
+    begin d := p_day::date; exception when others then return private.fail('날짜를 확인해 주세요.'); end;
+    select * into x from private.att_sessions(w.tid, d) z where z.booking_id = p_booking;
+    if x.booking_id is null then return private.fail('그날 내 수업이 아니에요. 새로고침해 주세요.'); end if;
+    why := coalesce(private.att_day_why(d, s.start_day), private.att_member_why(w.tname, x.member_id, s.only_members));
+    if why is not null then return private.fail(why); end if;
+    perform pg_advisory_xact_lock(hashtext('att:' || p_booking || ':' || d));
+    select * into a from public.lesson_attendance where booking_id = p_booking and lesson_day = d for update;
+    if a.id is null then
+      insert into public.lesson_attendance (member_id, teacher_id, booking_id, lesson_day, kind, attendance, memo, pressed_by, created_by)
+      values (x.member_id, w.tid, p_booking, d, x.kind, p_attendance, v_memo, w.who, w.who) returning * into a;
+      perform private.attendance_ping();
+      return jsonb_build_object('ok', true, 'new', true, 'att', private.att_row_json(a));
+    end if;
+  end if;
+
+  if a.attendance = p_attendance and a.memo = v_memo then
+    if a.rev > a.sync_rev then perform private.attendance_ping(); end if;
+    return jsonb_build_object('ok', true, 'same', true, 'att', private.att_row_json(a));
+  end if;
+  update public.lesson_attendance set attendance = p_attendance, memo = v_memo, rev = rev + 1, sync_state = '대기',
+    pressed_by = w.who, updated_at = now() where id = a.id returning * into a;
+  perform private.attendance_ping();
+  return jsonb_build_object('ok', true, 'att', private.att_row_json(a));
+end $$;
+
+-- 예약에 없는 수업 추가
+create or replace function public.lesson_attendance_add(p_member text, p_day text, p_kind text, p_attendance text, p_memo text default '',
+  p_teacher bigint default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare w record; s private.lesson_attendance_start; l private.lesson_attendance_link; d date; why text; a public.lesson_attendance;
+begin
+  select * into w from private.att_who(p_teacher);
+  if w.tid is null then return private.fail(case when w.adm then '선생님을 골라 주세요.' else '선생님 계정으로 로그인해 주세요.' end); end if;
+  select * into s from private.lesson_attendance_start where teacher_id = w.tid and active;
+  if s.teacher_id is null then return private.fail('아직 이 반은 출석 버튼을 쓰지 않아요. 시트에 직접 적어 주세요.'); end if;
+  select * into l from private.lesson_attendance_link where id = 1;
+  if not coalesce(l.enabled, false) then return private.fail('지금은 시트에 직접 적어 주세요.'); end if;
+  if coalesce(p_kind, '') not in ('정규', '보강', '기타') then return private.fail('정규 · 보강 · 기타 중에 골라 주세요.'); end if;
+  if coalesce(p_attendance, '') not in ('출석', '지각', '결석', '취소', '딜레이') then return private.fail('출결을 골라 주세요.'); end if;
+  if char_length(trim(coalesce(p_memo, ''))) > 200 then return private.fail('메모는 200자까지 쓸 수 있어요.'); end if;
+  begin d := p_day::date; exception when others then return private.fail('날짜를 확인해 주세요.'); end;
+  why := coalesce(private.att_day_why(d, s.start_day), private.att_member_why(w.tname, upper(trim(coalesce(p_member, ''))), s.only_members));
+  if why is not null then return private.fail(why); end if;
+  if (select count(*) from public.lesson_attendance where teacher_id = w.tid and booking_id is null and created_at > now() - interval '1 day') >= 60 then
+    return private.fail('하루에 추가할 수 있는 수업이 너무 많아요. 시트에 직접 적어 주세요.');
+  end if;
+  insert into public.lesson_attendance (member_id, teacher_id, booking_id, lesson_day, kind, attendance, memo, pressed_by, created_by)
+  values (upper(trim(p_member)), w.tid, null, d, p_kind, p_attendance, left(trim(coalesce(p_memo, '')), 200), w.who, w.who) returning * into a;
+  perform private.attendance_ping();
+  return jsonb_build_object('ok', true, 'new', true, 'att', private.att_row_json(a));
+end $$;
+
+-- ② 가져가기 (창구 → 홈페이지, 가져가기 열쇠의 sha256 확인)
+create or replace function public.attendance_pull(p_key text, p_limit int default 10)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare l private.lesson_attendance_link; items jsonb;
+begin
+  select * into l from private.lesson_attendance_link where id = 1;
+  if coalesce(l.pull_key_hash, '') = '' or l.pull_key_hash <> encode(extensions.digest(coalesce(p_key, ''), 'sha256'), 'hex') then
+    return private.fail('연결 열쇠가 맞지 않아요.');
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'id', a.id, 'rev', a.rev, 'member_id', a.member_id, 'teacher', t.name,
+      'lesson_day', to_char(a.lesson_day, 'YYYY-MM-DD'), 'kind', a.kind, 'attendance', a.attendance,
+      'memo', coalesce(a.memo, ''), 'booking_id', a.booking_id, 'pressed_by', coalesce(a.pressed_by, '')) order by a.updated_at, a.id), '[]')
+    into items
+  from (select * from public.lesson_attendance where rev > sync_rev order by updated_at, id
+        limit greatest(1, least(coalesce(p_limit, 10), 50))) a
+  join public.teachers t on t.id = a.teacher_id;
+  update private.lesson_attendance_link set last_pull_at = now() where id = 1;
+  return jsonb_build_object('ok', true, 'items', items);
+end $$;
+
+-- ③ 돌려주기 (창구 → 홈페이지): 지금 rev 와 같을 때만 반영
+create or replace function public.attendance_ack(p_key text, p_results jsonb)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare l private.lesson_attendance_link; r jsonb; n int := 0; k int; v_id text; v_rev text; v_state text; v_row text;
+begin
+  select * into l from private.lesson_attendance_link where id = 1;
+  if coalesce(l.pull_key_hash, '') = '' or l.pull_key_hash <> encode(extensions.digest(coalesce(p_key, ''), 'sha256'), 'hex') then
+    return private.fail('연결 열쇠가 맞지 않아요.');
+  end if;
+  if jsonb_typeof(p_results) <> 'array' or jsonb_array_length(p_results) > 200 then return private.fail('결과 모양이 맞지 않아요.'); end if;
+  for r in select * from jsonb_array_elements(p_results) loop
+    v_id := coalesce(r ->> 'id', ''); v_rev := coalesce(r ->> 'rev', ''); v_state := coalesce(r ->> 'state', ''); v_row := coalesce(r ->> 'sheet_row', '');
+    if v_id !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' or v_rev !~ '^\d{1,9}$'
+       or v_state not in ('기록됨', '시트에 이미 있음', '확인 필요') then continue; end if;
+    update public.lesson_attendance set sync_state = v_state, sync_rev = v_rev::int,
+      sheet_row = case when v_row ~ '^\d{1,9}$' then v_row::int end,
+      cycle_text = nullif(left(coalesce(r ->> 'cycle_text', ''), 20), ''),
+      sync_message = nullif(left(coalesce(r ->> 'message', ''), 300), ''),
+      synced_at = now()
+    where id = v_id::uuid and rev = v_rev::int;
+    get diagnostics k = row_count; n := n + k;
+  end loop;
+  update private.lesson_attendance_link set last_ack_at = now() where id = 1;
+  return jsonb_build_object('ok', true, 'updated', n);
+end $$;
+
+-- 관리자: 창구 주소 · 가져가기 열쇠 해시 · 켬/끔 (null = 그대로). 알림 열쇠는 처음 한 번 여기서 만들고 해시만 돌려줌
+create or replace function public.admin_attendance_link_set(p_url text default null, p_pull_key_hash text default null, p_on boolean default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare l private.lesson_attendance_link;
+begin
+  if not public.is_admin() then return private.fail('관리자만 할 수 있어요.'); end if;
+  if p_url is not null and p_url !~ '^https://script\.google\.com/macros/s/[A-Za-z0-9_-]{10,200}/exec$' then return private.fail('창구 주소 모양이 맞지 않아요.'); end if;
+  if p_pull_key_hash is not null and lower(p_pull_key_hash) !~ '^[0-9a-f]{64}$' then return private.fail('열쇠 해시는 16진수 64자예요.'); end if;
+  update private.lesson_attendance_link set url = coalesce(p_url, url), pull_key_hash = coalesce(lower(p_pull_key_hash), pull_key_hash),
+    enabled = coalesce(p_on, enabled), notify_key = coalesce(notify_key, encode(extensions.gen_random_bytes(32), 'hex')), updated_at = now()
+  where id = 1 returning * into l;
+  return jsonb_build_object('ok', true, 'on', l.enabled, 'notify_key_hash', encode(extensions.digest(l.notify_key, 'sha256'), 'hex'));
+end $$;
+
+-- 관리자: 연결 상태 한 줄
+create or replace function public.admin_attendance_status()
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare l private.lesson_attendance_link;
+begin
+  if not public.is_admin() then return private.fail('관리자만 볼 수 있어요.'); end if;
+  select * into l from private.lesson_attendance_link where id = 1;
+  return jsonb_build_object('ok', true, 'on', coalesce(l.enabled, false), 'url_set', coalesce(l.url, '') <> '', 'pull_set', coalesce(l.pull_key_hash, '') <> '',
+    'notify_key_hash', case when l.notify_key is not null then encode(extensions.digest(l.notify_key, 'sha256'), 'hex') end,
+    'pending', (select count(*) from public.lesson_attendance where rev > sync_rev),
+    'check', (select count(*) from public.lesson_attendance where sync_state = '확인 필요' and rev = sync_rev),
+    'oldest_pending', (select min(updated_at) from public.lesson_attendance where rev > sync_rev),
+    'last_synced', (select max(synced_at) from public.lesson_attendance),
+    'last_ping', l.last_ping_at, 'last_pull', l.last_pull_at,
+    'starts', (select coalesce(jsonb_agg(jsonb_build_object('teacher', t.name, 'start_day', x.start_day, 'active', x.active,
+                 'trial', x.only_members is not null) order by t.id), '[]')
+               from private.lesson_attendance_start x join public.teachers t on t.id = x.teacher_id));
+end $$;
+
+-- 관리자: 알림만 한 번 더 보내기
+create or replace function public.admin_attendance_ping()
+returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_admin() then return private.fail('관리자만 할 수 있어요.'); end if;
+  if not private.attendance_ping() then return private.fail('연결이 꺼져 있거나 창구 주소가 없어요.'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- 대기 30분 넘은 줄: 관리자 텔레그램에 한 번만 (같은 rev 로 다시 안 보냄)
+create or replace function private.attendance_stale_alert() returns void
+language plpgsql security definer set search_path = '' as $$
+declare n int; lines text;
+begin
+  if not coalesce((select enabled from private.lesson_attendance_link where id = 1), false) then return; end if;
+  select count(*), string_agg('· ' || t.name || ' 반 ' || m.name || ' ' || to_char(a.lesson_day, 'FMMM/FMDD') || ' ' ||
+         case a.attendance when '딜레이' then '미룸' else a.attendance end, chr(10) order by a.updated_at)
+    into n, lines
+  from public.lesson_attendance a join public.teachers t on t.id = a.teacher_id join public.members m on m.id = a.member_id
+  where a.rev > a.sync_rev and a.updated_at < now() - interval '30 minutes' and a.alerted_rev < a.rev;
+  if coalesce(n, 0) = 0 then return; end if;
+  update public.lesson_attendance set alerted_rev = rev
+  where rev > sync_rev and updated_at < now() - interval '30 minutes' and alerted_rev < rev;
+  perform private.notify_send('⏳ 출석 기록이 30분 넘게 시트에 안 들어갔어요 · ' || n || '건' || chr(10) || lines ||
+    chr(10) || '관리자 → 출석 기록에서 "다시 보내기"를 눌러 보세요.');
+end $$;
+
+revoke all on function public.lesson_attendance_view(text, bigint), public.lesson_attendance_set(bigint, text, text, text, bigint, uuid),
+  public.lesson_attendance_add(text, text, text, text, text, bigint), public.attendance_pull(text, int), public.attendance_ack(text, jsonb),
+  public.admin_attendance_link_set(text, text, boolean), public.admin_attendance_status(), public.admin_attendance_ping() from public;
+grant execute on function public.lesson_attendance_view(text, bigint), public.lesson_attendance_set(bigint, text, text, text, bigint, uuid),
+  public.lesson_attendance_add(text, text, text, text, text, bigint), public.admin_attendance_link_set(text, text, boolean),
+  public.admin_attendance_status(), public.admin_attendance_ping() to authenticated;
+grant execute on function public.attendance_pull(text, int), public.attendance_ack(text, jsonb) to anon, authenticated;
+revoke all on function private.att_who(bigint), private.att_sessions(bigint, date), private.att_day_why(date, date),
+  private.att_member_why(text, text, text[]), private.attendance_ping(), private.att_row_json(public.lesson_attendance),
+  private.attendance_stale_alert(), private.att_today() from public;
+
+select cron.schedule('leesh_attendance_stale', '*/10 * * * *', 'select private.attendance_stale_alert()');

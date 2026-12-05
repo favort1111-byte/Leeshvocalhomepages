@@ -9,7 +9,7 @@
   var FIELDS = cfg.lessonFields || [];
   var WD = ["일", "월", "화", "수", "목", "금", "토"];
   var KAKAO_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C6.5 3 2 6.6 2 11c0 2.8 1.9 5.3 4.7 6.7l-1 3.6c-.1.3.3.6.6.4l4.3-2.8c.5.1 1 .1 1.4.1 5.5 0 10-3.6 10-8S17.5 3 12 3z" fill="currentColor"/></svg>';
-  var me = null, students = [];
+  var me = null, students = [], attOn = false;
 
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -116,7 +116,9 @@
       if (!res.linked) return requestForm(res);
       me = res.name;
       students = res.students || [];
-      list();
+      // 출석 버튼 (원장님 2026-12-05): 서버가 이 반에 켜 둔 경우에만 메뉴가 보여요
+      if (!window.LeeshAttendance) return list();
+      return LeeshAPI.rpc("lesson_attendance_view", {}).then(function (a) { attOn = !!(a && a.ok && a.enabled); list(); }, function () { list(); });
     });
   }
 
@@ -151,6 +153,11 @@
       var dpb = button("📋 퇴원·휴원 학생", "sys-link");
       dpb.addEventListener("click", dropoutPage);
       side.appendChild(dpb);
+    }
+    if (attOn) {
+      var atb = button("✅ 오늘 수업 · 출석", "sys-link");
+      atb.addEventListener("click", attendancePage);
+      side.appendChild(atb);
     }
     // 레슨실 예약 (원장님 2026-11-24, A1~A4 · 선생님 · 관리자만): 메뉴는 config.js lessonRooms, 예약 · 바꾸기는 서버 lesson_rooms_open(관리자 스위치)
     if ((cfg.lessonRooms || me === "원장님") && window.LeeshLessonRoom) {
@@ -420,6 +427,20 @@
     var box = el("div");
     app.appendChild(box);
     LeeshLessonRoom.render(box, function (fn, args) { return LeeshAPI.rpc(fn, args); });
+  }
+
+  /* 오늘 수업 · 출석 (원장님 2026-12-05): 버튼만 누르면 시트 '수업기록'에 들어가요 (js/attendance.js, 관리자 화면과 같이 씀) */
+  function attendancePage() {
+    clear();
+    app.appendChild(header());
+    var back = button("← 담당 학생", "sys-link tch__back");
+    back.addEventListener("click", start);
+    app.appendChild(back);
+    app.appendChild(el("h3", "tch__name", "✅ 오늘 수업 · 출석"));
+    app.appendChild(el("p", "sys-note", "수업 옆 버튼을 누르면 학생관리 시트 '수업기록'에 저절로 적혀요. 시트에 들어가면 '기록됨 · n회차'로 바뀌어요."));
+    var box = el("div");
+    app.appendChild(box);
+    LeeshAttendance.render(box, function (fn, args) { return LeeshAPI.rpc(fn, args); });
   }
 
   /* 입시 컨설팅 리포트 (원장님 2026-12-02): 원장님 종이 양식 그대로, 지금은 원장님 · 관리자만 보고 씀 */

@@ -183,6 +183,7 @@
     if (name === "dropouts" && window.LeeshDropouts) LeeshDropouts.render($("#dpBox"), rpcCall);
     if (name === "feedback") loadFeedback();
     if (name === "lroom" && window.LeeshLessonRoom) LeeshLessonRoom.render($("#lroomBox"), rpcCall);
+    if (name === "attend" && window.LeeshAttendance) LeeshAttendance.render($("#attBox"), rpcCall, { admin: true });
     if (name === "adminlog") loadLog();
     if (name === "gameevent") loadGameEvent();
     if (name === "wishes") loadWishes();

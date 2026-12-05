@@ -364,6 +364,36 @@
     }
     return db.goals;
   }
+  function attDb() { return db.att || (db.att = []); }
+  function attWhy(d, start) {
+    var today = nowKst().today;
+    if (d > today) return "아직 오지 않은 날이에요.";
+    if (d < start) return Number(start.slice(5, 7)) + "/" + Number(start.slice(8)) + " 전 수업은 시트에 직접 적어 주세요.";
+    if (d < addDays(today, -14)) return "14일보다 지난 수업은 시트에 직접 적어 주세요.";
+    return null;
+  }
+  function attMemberWhy(t, mid) {
+    var m = db.members.filter(function (x) { return x.id === mid; })[0];
+    if (!m) return "없는 학생이에요.";
+    if (m.status !== "재원" && m.status !== "외부") return m.status + " 학생은 누를 수 없어요.";
+    var d = /담당\s*([^\s·,]+)/.exec(m.memo || "");
+    return d && d[1] === t.name ? null : "내 반 학생이 아니에요.";
+  }
+  // 체험: 누르고 12초 지나면 시트에 들어간 것처럼
+  function attSync() {
+    attDb().forEach(function (x) {
+      if (x.rev > x.sync_rev && Date.now() - x.at > 12000) {
+        x.sync_rev = x.rev; x.state = "기록됨";
+        x.cycle = String(attDb().filter(function (y) { return y.member === x.member && ["출석", "지각", "결석"].indexOf(y.attendance) >= 0 && y.day <= x.day; }).length || "");
+      }
+    });
+    save();
+  }
+  function attJson(x) {
+    if (!x) return null;
+    return { id: x.id, attendance: x.attendance, memo: x.memo, rev: x.rev, state: x.rev > x.sync_rev ? "대기" : x.state, synced: x.sync_rev >= x.rev,
+      cycle: x.rev > x.sync_rev ? null : x.cycle, message: null, pressed_by: null, updated_at: new Date(x.at).toISOString() };
+  }
   function wishMe(uid) {
     if (!uid) return null;
     var m = checkMember('', '', uid); if (m && m.ok) return m.name + ' (' + m.id + ')';
@@ -1485,6 +1515,66 @@
     admin_telegram_options: function (a) { demoTg.bookings = !!a.p_bookings; return { ok: true }; },
     admin_telegram_off: function () { demoTg.bot = null; demoTg.chats = 0; return { ok: true }; },
     // 선생님 연습실 예약 (2026-11-12): 오늘 ~ 1년 뒤, 준비 중이어도 됨, 시작 전이면 취소
+    // 출석 버튼 (체험, 원장님 2026-12-05): 체험 선생님 안유정 · 원장님 반 · 1주 전부터. 누르고 12초 뒤 "기록됨 · n회차"처럼 보여줌 (실제 시트는 안 만짐)
+    lesson_attendance_view: function (a, uid) {
+      lrSeed(); attSync();
+      var who = lrActor(uid); if (who.err) return fail("선생님 계정으로 로그인해 주세요.");
+      var on = db.teachers.filter(function (t) { return t.name === "안유정" || t.name === "원장님"; });
+      var t = who.adm ? (on.filter(function (x) { return x.id === +a.p_teacher; })[0] || on[0]) : who.t;
+      if (!t || on.indexOf(t) < 0) return { ok: true, enabled: false, admin: who.adm, teachers: who.adm ? on.map(function (x) { return { id: x.id, name: x.name }; }) : [] };
+      var today = nowKst().today, d = lrDate(a.p_day) || today, start = addDays(today, -7), why = attWhy(d, start);
+      var items = [];
+      db.lr.bookings.forEach(function (b) {
+        if (b.teacher !== t.id || !b.member || b.status !== "확정") return;
+        if (b.kind === "보강" ? b.first !== d : (b.weekday !== wdOf(d) || b.first > d || (b.last && b.last < d) || db.lr.skips.some(function (k) { return k.id === b.id && k.day === d; }))) return;
+        var at = attDb().filter(function (x) { return x.booking === b.id && x.day === d; })[0];
+        items.push({ booking: b.id, member: b.member, name: b.name, kind: b.kind, start: b.st, end: b.en, room: b.room, why: why || attMemberWhy(t, b.member), att: attJson(at) });
+      });
+      items.sort(function (x, y) { return x.start - y.start; });
+      attDb().forEach(function (x) {
+        if (x.teacher !== t.id || x.day !== d || items.some(function (i) { return i.booking && i.booking === x.booking; })) return;
+        var m = db.members.filter(function (y) { return y.id === x.member; })[0] || {};
+        items.push({ booking: null, member: x.member, name: m.name, kind: x.kind, start: null, end: null, room: null, why: why || attMemberWhy(t, x.member), att: attJson(x) });
+      });
+      return { ok: true, enabled: true, link: true, admin: who.adm, teachers: who.adm ? on.map(function (x) { return { id: x.id, name: x.name }; }) : [],
+        teacher: { id: t.id, name: t.name }, day: d, today: today, start_day: start, why: why, trial: false, items: items,
+        students: db.members.filter(function (m) { return (m.status === "재원" || m.status === "외부") && teaches(t, m.id); }).map(function (m) { return { id: m.id, name: m.name }; }) };
+    },
+    lesson_attendance_set: function (a, uid) {
+      lrSeed();
+      var who = lrActor(uid); if (who.err) return fail("선생님 계정으로 로그인해 주세요.");
+      var t = who.adm ? db.teachers.filter(function (x) { return x.id === +a.p_teacher; })[0] : who.t;
+      if (!t) return fail("선생님을 골라 주세요.");
+      if (["출석", "지각", "결석", "취소", "딜레이"].indexOf(a.p_attendance) < 0) return fail("출결을 골라 주세요.");
+      var memo = String(a.p_memo || "").trim().slice(0, 200), today = nowKst().today, x;
+      if (a.p_id) {
+        x = attDb().filter(function (y) { return y.id === a.p_id && y.teacher === t.id; })[0];
+        if (!x) return fail("없는 출결이에요. 새로고침해 주세요.");
+      } else {
+        var b = db.lr.bookings.filter(function (y) { return y.id === +a.p_booking && y.teacher === t.id; })[0], d = lrDate(a.p_day);
+        if (!b || !d) return fail("그날 내 수업이 아니에요. 새로고침해 주세요.");
+        var why = attWhy(d, addDays(today, -7)) || attMemberWhy(t, b.member); if (why) return fail(why);
+        x = attDb().filter(function (y) { return y.booking === b.id && y.day === d; })[0];
+        if (!x) { x = { id: "demo-" + Date.now(), member: b.member, teacher: t.id, booking: b.id, day: d, kind: b.kind, attendance: a.p_attendance, memo: memo, rev: 1, sync_rev: 0, at: Date.now() }; attDb().push(x); save(); return { ok: true, "new": true, att: attJson(x) }; }
+      }
+      if (x.attendance === a.p_attendance && x.memo === memo) return { ok: true, same: true, att: attJson(x) };
+      x.attendance = a.p_attendance; x.memo = memo; x.rev++; x.at = Date.now(); save();
+      return { ok: true, att: attJson(x) };
+    },
+    lesson_attendance_add: function (a, uid) {
+      var who = lrActor(uid); if (who.err) return fail("선생님 계정으로 로그인해 주세요.");
+      var t = who.adm ? db.teachers.filter(function (x) { return x.id === +a.p_teacher; })[0] : who.t, d = lrDate(a.p_day);
+      if (!t || !d) return fail("날짜를 확인해 주세요.");
+      var why = attWhy(d, addDays(nowKst().today, -7)) || attMemberWhy(t, a.p_member); if (why) return fail(why);
+      var x = { id: "demo-" + Date.now(), member: a.p_member, teacher: t.id, booking: null, day: d, kind: a.p_kind || "기타", attendance: a.p_attendance, memo: String(a.p_memo || "").trim().slice(0, 200), rev: 1, sync_rev: 0, at: Date.now() };
+      attDb().push(x); save(); return { ok: true, "new": true, att: attJson(x) };
+    },
+    admin_attendance_status: function () {
+      attSync(); var l = attDb();
+      return { ok: true, on: true, url_set: true, pull_set: true, pending: l.filter(function (x) { return x.rev > x.sync_rev; }).length, check: 0,
+        last_synced: l.length ? new Date(Math.max.apply(null, l.map(function (x) { return x.at; }))).toISOString() : null };
+    },
+    admin_attendance_ping: function () { return { ok: true }; },
     lesson_room_view: function (a, uid) {
       lrSeed();
       var who = lrActor(uid);

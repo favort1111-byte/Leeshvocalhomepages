@@ -24,6 +24,8 @@ for page in PAGES:
     html = html.replace(API, API + '<script src="js/demo.js"></script>\n')
     # 800 moved blog posts + pictures don't fit in the preview: post.html and 내 폴더 read them from GitHub
     html = html.replace('<script src="js/config.js"></script>\n', '<script src="js/config.js"></script>\n<script>window.LEESH.blogBase = "' + BLOG_BASE + '";' + (' window.LEESH.demoExplain = true;' if EXPLAIN else '') + '</script>\n')
+    if page == "index.html" and not EXPLAIN:  # 2027 정미년 새해 화면 시안 (js/newyear.js): 실제 홈페이지엔 아직 안 넣음 (원장님 2026-12-05), 작업 현황 미리보기에만
+        html = html.replace("</body>", '<script src="js/newyear.js"></script>\n</body>', 1)
     if page == "index.html":  # names the preview in the artifact gallery
         html = html.replace("<title>이송희보컬레슨 | 강남 선릉역 1:1 보컬학원</title>", "<title>" + ("이송희보컬레슨 체험 (설명용)" if EXPLAIN else "이송희보컬레슨 작업 현황") + "</title>")
     open(os.path.join(out, page), "w").write(html)

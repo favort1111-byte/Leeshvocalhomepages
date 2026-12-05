@@ -923,3 +923,49 @@ textarea.ip__in{resize:vertical;line-height:1.6}
 }
 #ipBox,.ip__sheet,.ip__sec,.ip__twrap{min-width:0;max-width:100%;box-sizing:border-box}
 .ip__twrap{width:100%}
+
+/* 오늘 수업 · 출석 버튼 (원장님 2026-12-05, js/attendance.js · 선생님 화면 · 관리자 출석 기록 탭) */
+.att{display:flex;flex-direction:column;gap:10px;}
+.att__status{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;padding:9px 12px;border-radius:10px;background:#F2F5F4;font-size:14px;}
+.att__pick{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px;}
+.att__pick select{min-height:38px;font-size:15px;}
+.att__pick small{color:#6B6B6B;}
+.att__off{margin:0;padding:10px 12px;border-radius:10px;background:#FFF6D6;border:1px solid #F0D98A;font-size:14px;}
+.att__trial{margin:0;padding:8px 12px;border-radius:10px;background:#EAF2FF;border:1px solid #BFD4F5;font-size:13px;}
+.att__nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
+.att__arrow{min-width:40px;min-height:40px;}
+.att__day{font-size:17px;}
+.att__date{min-height:38px;font-size:15px;}
+.att__hint{margin:0;font-size:12.5px;color:#6B6B6B;line-height:1.55;}
+.att__why{margin:0;padding:9px 12px;border-radius:10px;background:#EFEFEF;color:#555;font-size:14px;}
+.att__err{margin:0;color:#B4232A;font-weight:700;}
+.att__list{display:flex;flex-direction:column;gap:10px;}
+.att__empty{margin:0;padding:16px;text-align:center;color:#6B6B6B;border:1px dashed #C9C9C9;border-radius:12px;font-size:14px;}
+.att__card{padding:12px;border-radius:12px;border:1px solid #D8DEDC;background:#fff;}
+.att__card.is-off{background:#F4F4F4;color:#888;}
+.att__top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;}
+.att__time{font-size:16px;}
+.att__name{font-size:16px;font-weight:700;}
+.att__kind{padding:2px 8px;border-radius:999px;font-size:12px;background:#E3EFEA;color:#1D4948;}
+.att__kind--보강{background:#FFF0D6;color:#8A5A00;}
+.att__kind--기타{background:#EEE;color:#555;}
+.att__room{font-size:13px;color:#6B6B6B;}
+.att__st{margin:8px 0 0;font-size:14px;font-weight:600;}
+.att__st--wait{color:#8A5A00;}.att__st--ok{color:#1F7A44;}.att__st--dup{color:#2F5E9E;}.att__st--chk{color:#B4232A;}
+.att__note{margin:8px 0 0;font-size:13px;color:#777;}
+.att__btns{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:10px;}
+.att__b{min-height:44px;border:1px solid #C9D2CF;border-radius:10px;background:#fff;font:inherit;font-size:15px;font-weight:700;color:#24312F;cursor:pointer;}
+.att__b:disabled{opacity:.5;}
+.att__b.is-on.att__b--출석{background:#1F7A44;border-color:#1F7A44;color:#fff;}
+.att__b.is-on.att__b--지각{background:#C77700;border-color:#C77700;color:#fff;}
+.att__b.is-on.att__b--결석{background:#B4232A;border-color:#B4232A;color:#fff;}
+.att__b.is-on.att__b--미룸{background:#2F5E9E;border-color:#2F5E9E;color:#fff;}
+.att__b.is-on.att__b--취소{background:#666;border-color:#666;color:#fff;}
+.att__memo{display:block;width:100%;box-sizing:border-box;margin-top:8px;min-height:38px;padding:6px 10px;border:1px solid #C9D2CF;border-radius:8px;font:inherit;font-size:15px;}
+.att__add{border:1px dashed #9DB4AE;border-radius:12px;padding:10px 12px;}
+.att__add summary{cursor:pointer;font-weight:700;color:#1D4948;}
+.att__addf{margin-top:10px;}
+.att__f{display:inline-flex;align-items:center;gap:6px;margin:0 12px 6px 0;font-size:14px;}
+.att__f select{min-height:38px;font-size:15px;}
+.att__again{margin-left:auto;}
+@media (max-width:420px){.att__b{font-size:14px;min-height:46px;}}

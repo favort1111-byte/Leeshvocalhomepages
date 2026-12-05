@@ -1,0 +1,189 @@
+/* 선생님 출석 버튼 · "오늘 수업" (원장님 2026-12-05): 선생님 화면 · 관리자 화면이 같이 씀.
+   버튼(출석 · 지각 · 결석 · 미룸 · 취소)을 누르면 서버 lesson_attendance 에 저장 → 학생관리 쪽이 가져가 시트 '수업기록'에 적고 결과를 돌려줌.
+   LeeshAttendance.render(box, call, { admin: true }) — call(fn, args) → Promise<{ ok, … }> */
+(function () {
+  var ATT = [['출석', '출석'], ['지각', '지각'], ['결석', '결석'], ['딜레이', '미룸'], ['취소', '취소']];
+  var WD = ['일', '월', '화', '수', '목', '금', '토'];
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function btn(text, cls) { var b = el('button', cls || 'sys-link', text); b.type = 'button'; return b; }
+  function label(a) { return a === '딜레이' ? '미룸' : a; }
+  function hm(m) { return m == null ? '' : (m / 60 | 0) + ':' + ('0' + m % 60).slice(-2); }
+  function dayText(iso) { var p = iso.split('-'), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); return (+p[1]) + '/' + (+p[2]) + ' (' + WD[d.getUTCDay()] + ')'; }
+  function addDay(iso, n) { var p = iso.split('-'), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + n)); return d.toISOString().slice(0, 10); }
+
+  function render(box, call, opts) {
+    opts = opts || {};
+    var st = { day: '', teacher: null, data: null, timer: 0, gen: 0 };
+    box.textContent = '';
+    var wrap = el('div', 'att');
+    box.appendChild(wrap);
+
+    function load(day) {
+      if (day != null) st.day = day;
+      var gen = ++st.gen;
+      var args = { p_day: st.day || null };
+      if (opts.admin && st.teacher) args.p_teacher = st.teacher;
+      return call('lesson_attendance_view', args).then(function (r) {
+        if (gen !== st.gen) return;
+        st.data = r; draw();
+      }, function () { if (gen === st.gen) { wrap.textContent = ''; wrap.appendChild(el('p', 'att__err', '인터넷 연결이 잠깐 끊겼어요. 다시 열어 주세요.')); } });
+    }
+
+    function statusLine(holder) {
+      call('admin_attendance_status', {}).then(function (s) {
+        holder.textContent = '';
+        if (!s || !s.ok) { holder.appendChild(el('span', null, (s && s.error) || '연결 상태를 못 불러왔어요.')); return; }
+        var t = (s.on ? '🟢 연결 켜짐' : '⚪ 연결 꺼짐 (선생님 화면은 "시트에 직접 적어 주세요")') +
+          ' · 대기 ' + s.pending + '건 · 확인 필요 ' + s.check + '건 · 마지막 반영 ' + (s.last_synced ? when(s.last_synced) : '아직 없음');
+        holder.appendChild(el('span', null, t));
+        var again = btn('다시 보내기', 'sys-link att__again');
+        again.addEventListener('click', function () {
+          again.disabled = true;
+          call('admin_attendance_ping', {}).then(function (r) {
+            again.disabled = false;
+            again.textContent = r && r.ok ? '보냈어요 ✓' : ((r && r.error) || '못 보냈어요');
+            setTimeout(function () { again.textContent = '다시 보내기'; }, 2500);
+          });
+        });
+        holder.appendChild(again);
+      });
+    }
+    function when(iso) {
+      var k = new Date(new Date(iso).getTime() + 9 * 36e5);
+      return (k.getUTCMonth() + 1) + '/' + k.getUTCDate() + ' ' + k.getUTCHours() + ':' + ('0' + k.getUTCMinutes()).slice(-2);
+    }
+
+    function draw() {
+      clearTimeout(st.timer);
+      var r = st.data;
+      wrap.textContent = '';
+      if (opts.admin) { var sl = el('p', 'att__status'); wrap.appendChild(sl); statusLine(sl); }
+      if (!r || !r.ok) { wrap.appendChild(el('p', 'att__err', (r && r.error) || '불러오지 못했어요.')); return; }
+      if (opts.admin && (r.teachers || []).length) {
+        var pick = el('label', 'att__pick');
+        pick.appendChild(el('span', null, '선생님 '));
+        var sel = el('select');
+        r.teachers.forEach(function (t) { var o = el('option', null, t.name); o.value = t.id; sel.appendChild(o); });
+        sel.value = r.teacher ? r.teacher.id : r.teachers[0].id;
+        sel.addEventListener('change', function () { st.teacher = +sel.value; load(); });
+        pick.appendChild(sel);
+        pick.appendChild(el('small', null, ' 반 화면을 보고 대신 눌러요 (시트에는 "관리자"가 눌렀다고 가요)'));
+        wrap.appendChild(pick);
+      }
+      if (!r.enabled) { wrap.appendChild(el('p', 'att__off', '아직 이 반은 출석 버튼을 쓰지 않아요. 수업기록은 시트에 직접 적어 주세요.')); return; }
+      if (!r.link) wrap.appendChild(el('p', 'att__off', '⏸ 지금은 시트에 직접 적어 주세요. (출석 버튼이 잠깐 꺼져 있어요)'));
+      if (r.trial) wrap.appendChild(el('p', 'att__trial', '🧪 지금은 시험 중이라 정해진 학생만 보여요.'));
+
+      // 날짜 넘기기
+      var nav = el('div', 'att__nav');
+      var prev = btn('◀', 'sys-link att__arrow'), next = btn('▶', 'sys-link att__arrow');
+      prev.setAttribute('aria-label', '전날'); next.setAttribute('aria-label', '다음 날');
+      var lab = el('b', 'att__day', dayText(r.day) + (r.day === r.today ? ' · 오늘' : ''));
+      var inp = el('input'); inp.type = 'date'; inp.value = r.day; inp.max = r.today; inp.className = 'att__date';
+      prev.addEventListener('click', function () { load(addDay(r.day, -1)); });
+      next.addEventListener('click', function () { load(addDay(r.day, 1)); });
+      next.disabled = r.day >= r.today;
+      inp.addEventListener('change', function () { if (inp.value) load(inp.value); });
+      nav.appendChild(prev); nav.appendChild(lab); nav.appendChild(next); nav.appendChild(inp);
+      if (r.day !== r.today) { var tb = btn('오늘로', 'sys-link'); tb.addEventListener('click', function () { load(''); }); nav.appendChild(tb); }
+      wrap.appendChild(nav);
+      wrap.appendChild(el('p', 'att__hint', '출석 · 지각 · 결석은 회차가 줄고, 미룸 · 취소는 줄지 않아요. 없던 수업을 눌렀으면 "취소"를 눌러 주세요 (기록은 지워지지 않아요).'));
+      if (r.why) wrap.appendChild(el('p', 'att__why', r.why));
+
+      var list = el('div', 'att__list');
+      var items = r.items || [];
+      if (!items.length) list.appendChild(el('p', 'att__empty', '이날 내 수업이 없어요.' + (r.why ? '' : ' 예약에 없던 수업은 아래 "+ 수업 추가"로 넣어요.')));
+      var pending = false;
+      items.forEach(function (it) { list.appendChild(card(it, r)); if (it.att && !it.att.synced) pending = true; });
+      wrap.appendChild(list);
+      if (!r.why && r.link && (r.students || []).length) wrap.appendChild(addForm(r));
+      // 시트에 들어갈 때까지 저절로 새로 고침
+      if (pending && document.body.contains(wrap)) st.timer = setTimeout(function () { if (document.body.contains(wrap)) load(); }, 8000);
+    }
+
+    function stateText(a) {
+      if (!a) return null;
+      if (!a.synced) {
+        var late = Date.now() - Date.parse(a.updated_at) > 120000;
+        return ['att__st--wait', late ? '⏳ 조금 늦어지고 있어요. 닫아도 기록은 들어가요.' : '⏳ 보내는 중…'];
+      }
+      if (a.state === '기록됨') return ['att__st--ok', '✅ 기록됨' + (a.cycle ? ' · ' + a.cycle + '회차' : '')];
+      if (a.state === '시트에 이미 있음') return ['att__st--dup', '📄 시트에 이미 있음' + (a.cycle ? ' · ' + a.cycle + '회차' : '')];
+      return ['att__st--chk', '⚠️ 확인 필요' + (a.message ? ': ' + a.message : '')];
+    }
+
+    function card(it, r) {
+      var a = it.att, c = el('article', 'att__card' + (it.why ? ' is-off' : '') + (a ? ' is-done' : ''));
+      var h = el('div', 'att__top');
+      h.appendChild(el('b', 'att__time', it.start != null ? hm(it.start) + '~' + hm(it.end) : '추가한 수업'));
+      h.appendChild(el('span', 'att__name', it.name || it.member));
+      h.appendChild(el('span', 'att__kind att__kind--' + it.kind, it.kind));
+      if (it.room) h.appendChild(el('span', 'att__room', it.room));
+      c.appendChild(h);
+      var s = stateText(a);
+      if (s) c.appendChild(el('p', 'att__st ' + s[0], (a ? '[' + label(a.attendance) + '] ' : '') + s[1]));
+      if (it.why) { c.appendChild(el('p', 'att__note', it.why)); return c; }
+      if (!r.link) return c;
+      var memo = el('input', 'att__memo'); memo.type = 'text'; memo.maxLength = 200; memo.placeholder = '메모 (선택)'; memo.value = a ? a.memo || '' : '';
+      var row = el('div', 'att__btns');
+      ATT.forEach(function (x) {
+        var b = btn(x[1], 'att__b att__b--' + x[1] + (a && a.attendance === x[0] ? ' is-on' : ''));
+        b.addEventListener('click', function () {
+          var m = memo.value.trim();
+          if (a && (a.attendance !== x[0] || (a.memo || '') !== m)) {
+            if (!window.confirm(it.name + ' ' + dayText(r.day) + ' 수업을 "' + x[1] + '"(으)로 고칠까요?')) return;
+          }
+          row.querySelectorAll('button').forEach(function (y) { y.disabled = true; });
+          var args = { p_attendance: x[0], p_memo: m };
+          if (a && a.id && !it.booking) { args.p_booking = null; args.p_day = null; args.p_id = a.id; }
+          else { args.p_booking = it.booking; args.p_day = r.day; }
+          if (opts.admin && r.teacher) args.p_teacher = r.teacher.id;
+          call('lesson_attendance_set', args).then(function (res) {
+            if (!res || !res.ok) { row.querySelectorAll('button').forEach(function (y) { y.disabled = false; }); window.alert((res && res.error) || '저장하지 못했어요. 다시 눌러 주세요.'); return; }
+            load();
+          }, function () { row.querySelectorAll('button').forEach(function (y) { y.disabled = false; }); window.alert('인터넷 연결이 잠깐 끊겼어요. 다시 눌러 주세요.'); });
+        });
+        row.appendChild(b);
+      });
+      c.appendChild(row);
+      c.appendChild(memo);
+      return c;
+    }
+
+    function addForm(r) {
+      var d = el('details', 'att__add');
+      d.appendChild(el('summary', null, '+ 수업 추가 (예약에 없던 수업)'));
+      var f = el('div', 'att__addf');
+      var who = el('select'); r.students.forEach(function (m) { var o = el('option', null, m.name); o.value = m.id; who.appendChild(o); });
+      var kind = el('select'); ['정규', '보강', '기타'].forEach(function (k) { var o = el('option', null, k); o.value = k; kind.appendChild(o); });
+      var memo = el('input', 'att__memo'); memo.type = 'text'; memo.maxLength = 200; memo.placeholder = '메모 (선택)';
+      function lbl(t, e) { var l = el('label', 'att__f'); l.appendChild(el('span', null, t)); l.appendChild(e); return l; }
+      f.appendChild(lbl('학생', who)); f.appendChild(lbl('구분', kind));
+      f.appendChild(el('p', 'att__note', dayText(r.day) + ' 수업으로 넣어요. 날짜를 바꾸려면 위에서 날짜를 먼저 골라 주세요.'));
+      var row = el('div', 'att__btns');
+      ATT.forEach(function (x) {
+        var b = btn(x[1], 'att__b att__b--' + x[1]);
+        b.addEventListener('click', function () {
+          var name = who.options[who.selectedIndex] ? who.options[who.selectedIndex].textContent : '';
+          if (!window.confirm(name + ' ' + dayText(r.day) + ' ' + kind.value + ' 수업을 "' + x[1] + '"(으)로 넣을까요?')) return;
+          row.querySelectorAll('button').forEach(function (y) { y.disabled = true; });
+          var args = { p_member: who.value, p_day: r.day, p_kind: kind.value, p_attendance: x[0], p_memo: memo.value.trim() };
+          if (opts.admin && r.teacher) args.p_teacher = r.teacher.id;
+          call('lesson_attendance_add', args).then(function (res) {
+            if (!res || !res.ok) { row.querySelectorAll('button').forEach(function (y) { y.disabled = false; }); window.alert((res && res.error) || '넣지 못했어요.'); return; }
+            load();
+          }, function () { row.querySelectorAll('button').forEach(function (y) { y.disabled = false; }); window.alert('인터넷 연결이 잠깐 끊겼어요. 다시 눌러 주세요.'); });
+        });
+        row.appendChild(b);
+      });
+      f.appendChild(row); f.appendChild(memo);
+      d.appendChild(f);
+      return d;
+    }
+
+    wrap.appendChild(el('p', 'sys-note', '불러오는 중…'));
+    load('');
+    return { reload: load };
+  }
+  window.LeeshAttendance = { render: render };
+})();
