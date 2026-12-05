@@ -13177,3 +13177,48 @@ grant execute on function public.sheet_sync_profiles(text, jsonb), public.profil
 revoke all on function private.profile_edit_json(public.student_profile_edit), private.profile_why(text[], text), private.profile_stale_alert() from public;
 
 select cron.schedule('leesh_attendance_stale', '*/10 * * * *', 'select private.attendance_stale_alert(); select private.profile_stale_alert()');
+
+
+-- ===== leesh_sync_reping (2026-12-05, 학생관리 세션 부탁 "대기가 2~3분 넘게 남은 줄이 있으면 알림을 한 번 더, 같은 줄로 서너 번까지") =====
+-- 시트가 바쁜 시간(매시 4~7분쯤)에는 창구가 못 가져가서 대기로 남음 → 1분마다 보고, 2분 30초 넘게 대기인 줄이 있으면 알림 한 번 더.
+-- 줄마다 다시 보내기는 4번까지, 다시 보낸 뒤 2분은 쉼. 알림 하나로 창구가 출결 · 학생 정보를 모두 가져가서 두 표를 같이 봄.
+alter table public.student_profile_edit add column if not exists repings int not null default 0;
+alter table public.student_profile_edit add column if not exists repinged_at timestamptz;
+alter table public.lesson_attendance add column if not exists repings int not null default 0;
+alter table public.lesson_attendance add column if not exists repinged_at timestamptz;
+
+create or replace function private.sync_reping() returns int
+language plpgsql security definer set search_path = '' as $$
+declare n int := 0; k int;
+begin
+  if not coalesce((select enabled from private.lesson_attendance_link where id = 1), false) then return 0; end if;
+  if not exists (select 1 from public.student_profile_edit e where e.sync_state = '대기' and e.created_at < now() - interval '150 seconds'
+                   and e.repings < 4 and (e.repinged_at is null or e.repinged_at < now() - interval '2 minutes'))
+     and not exists (select 1 from public.lesson_attendance a where a.rev > a.sync_rev and a.updated_at < now() - interval '150 seconds'
+                   and a.repings < 4 and (a.repinged_at is null or a.repinged_at < now() - interval '2 minutes')) then
+    return 0;
+  end if;
+  if not private.attendance_ping() then return 0; end if;
+  update public.student_profile_edit e set repings = e.repings + 1, repinged_at = now()
+  where e.sync_state = '대기' and e.created_at < now() - interval '150 seconds' and e.repings < 4
+    and (e.repinged_at is null or e.repinged_at < now() - interval '2 minutes');
+  get diagnostics k = row_count; n := n + k;
+  update public.lesson_attendance a set repings = a.repings + 1, repinged_at = now()
+  where a.rev > a.sync_rev and a.updated_at < now() - interval '150 seconds' and a.repings < 4
+    and (a.repinged_at is null or a.repinged_at < now() - interval '2 minutes');
+  get diagnostics k = row_count; n := n + k;
+  return n;
+end $$;
+revoke all on function private.sync_reping() from public;
+
+-- 출결은 다시 누르면 새 rev → 다시 보내기 횟수를 처음부터
+create or replace function private.att_reping_reset() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if new.rev is distinct from old.rev then new.repings := 0; new.repinged_at := null; end if;
+  return new;
+end $$;
+drop trigger if exists att_reping_reset on public.lesson_attendance;
+create trigger att_reping_reset before update on public.lesson_attendance for each row execute function private.att_reping_reset();
+
+select cron.schedule('leesh_sync_reping', '* * * * *', 'select private.sync_reping()');
