@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/system.css?v=ed23dbc6">
+<link rel="stylesheet" href="css/system.css?v=4e5a90b6">
 <link rel="stylesheet" href="css/admin.css?v=fdb414d3">
 </head>
 <body class="sys adm">
@@ -74,6 +74,7 @@
       <button type="button" role="tab" data-tab="kakao" aria-selected="false">카톡 보내기</button>
       <button type="button" role="tab" data-tab="gameevent" aria-selected="false">오락실 이벤트</button>
       <button type="button" role="tab" data-tab="wishes" aria-selected="false">소원나무</button>
+      <button type="button" role="tab" data-tab="practice" aria-selected="false">연습 도구 (시험)</button>
       <button type="button" role="tab" data-tab="adminlog" aria-selected="false">작업 기록</button>
       <button type="button" role="tab" data-tab="settings" aria-selected="false">설정</button>
       <button type="button" class="sys-link adm__logout" id="logout">로그아웃</button>
@@ -707,6 +708,12 @@
     </section>
 
     <!-- 상담 리스트 현황 (원장님 2026-12-05): 실장님 구글시트에서 옮김, 이제 여기서 적음. 관리자 · 원장님만 (js/consultlist.js) -->
+    <section class="sys-card" data-panel="practice" hidden>
+      <h3 class="sys-h">연습 도구 (시험)</h3>
+      <p class="sys-note">학생용으로 만들기 전에 관리자 화면에서 먼저 써 보는 곳이에요. MR 키 · 속도 바꾸기(구간 반복 · 내려받기), 튜너, 메트로놈. 파일 · 마이크 소리는 이 기기 안에서만 쓰고 서버에 올라가지 않아요.</p>
+      <div id="ptBox"></div>
+    </section>
+
     <section class="sys-card" data-panel="clist" hidden>
       <h3 class="sys-h">상담 리스트 현황</h3>
       <p class="sys-note">예전 구글시트 "상담 리스트"(2023년 2월부터)를 그대로 옮겼어요. 이제 상담 · 대기 명단은 여기서 적고 고쳐요 (시트는 더 안 써요). 관리자 · 원장님(선생님 화면 "원장님")만 보고 쓸 수 있어요.</p>
@@ -802,6 +809,7 @@
 <script src="js/attendance.js?v=fae47d38"></script>
 <script src="js/mystudents.js?v=9c7e8b5d"></script>
 <script src="js/consultnote.js?v=31a53b1b"></script>
-<script src="js/admin.js?v=7ba840b8"></script>
+<script src="js/practicetools.js?v=6a487eaf"></script>
+<script src="js/admin.js?v=89b39f1c"></script>
 </body>
 </html>
