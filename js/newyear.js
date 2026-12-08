@@ -17,10 +17,10 @@
   var C = { R: '#D63A2F', r: '#A3261F', W: '#FFD9CF', F: '#F7E6CC', K: '#2A1C1E', P: '#F09A92', H: '#E8B23A', h: '#B5821A', L: '#4A2C2A', B: '#2A1C1E',
     G: '#E8B23A', g: '#B5821A', N: '#1D4948', n: '#143534', Y: '#FFE79A', w: '#FFFFFF', p: '#F6B3BE', b: '#2F6FB5' };
 
-  // 붉은 양 (26칸 × 19칸, 두 걸음): 몽실몽실 털 + 테두리 두른 동그란 얼굴 · 큰 눈 · 볼 · 금색 뿔 · 목 방울
-  var GC = { O: '#4A1E1B', R: '#E0483B', Q: '#F7877A', r: '#B53027', F: '#FFF1DE', f: '#F2D7B8', K: '#2A1C1E', w: '#FFFFFF',
-    P: '#FF9AA2', m: '#C2463F', H: '#F2C14E', h: '#C08A1E', L: '#5A2E29', B: '#2A1C1E', G: '#FFD34D', g: '#C99A17' };
-  var GOAT = ['...............OOOOOOO....', '..............ORRQQRRRO...', '.............ORQRRRRRQRO..', '............OHHRRRRRRRHHO.', '............OHhRRFFFRRhHO.', '..OOO.OOO.OOOOOFFFFFFFOO..', '.ORQROQRROQRROFFFFFFFFFO..', 'ORQRRRRRRRRRROFwKFFFwKFO..', 'ORRRRRRRRRRRROFKKFFFKKFO..', 'ORRRQRRRRRRRROPPFmFmFPPO..', 'ORRRRRRRRQRRROFFFFmFFFFO..', 'ORRRRRRRRRRRRROfffffffO...', '.OrRRRRRRRRRRRROOOOOOO....', '.OrrrrrrrrrrrrrOOGGO......', '..OrrrOrrrOrrrO.OGgO......', '...OOO.OOO.OOO...OO.......'];
+  // 양 (원장님 2026-12-05 고른 ① 하얀 양 + 빨간 댕기 · 빨간 목도리, 26칸 × 21칸, 두 걸음): 몽실몽실 하얀 털 · 동그란 얼굴 · 큰 눈 · 분홍 볼 · 갈색 뿔
+  var GC = { O: '#4A3A36', R: '#FBF7F1', Q: '#FFFFFF', r: '#E3D9CC', F: '#FFE1CF', f: '#F4C9B2', K: '#2A1C1E', w: '#FFFFFF', P: '#FF9FAE', m: '#D0545A',
+    H: '#C9A27A', h: '#9C7653', L: '#6B5048', B: '#2A1C1E', S: '#E5484D', T: '#C7353A', k: '#8E2428' };
+  var GOAT = ['....................OO.OO.', '...................OSSOSSO', '...............OOOOOSTkTSO', '..............ORRQQROOOOO.', '.............ORQRRRRRQRO..', '............OHHRRRRRRRHHO.', '............OHhRRFFFRRhHO.', '..OOO.OOO.OOOOOFFFFFFFOO..', '.ORQROQRROQRROFFFFFFFFFO..', 'ORQRRRRRRRRRROFwKFFFwKFO..', 'ORRRRRRRRRRRROFKKFFFKKFO..', 'ORRRQRRRRRRRROPPFFFFFPPO..', 'ORRRRRRRRQRRROFFFmFmFFFO..', 'ORRRRRRRRRRRRROfffmfffO...', '.OrRRRRRRRRRROTSTSTSTSTO..', '.OrrrrrrrrrrrrOOSTOOOOO...', '..OrrrOrrrOrrrOOTSO.......', '...OOO.OOO.OOO..OO........'];
   var LEGA = ['...LL..LL.LL.LL...........', '...LL..LL.LL.LL...........', '...BB..BB.BB.BB...........'], LEGB = ['..LL..LL.LL...LL..........', '..LL..LL.LL...LL..........', '..BB..BB.BB...BB..........'];
   var goatA = px(GOAT.concat(LEGA), GC), goatB = px(GOAT.concat(LEGB), GC);
   // 복주머니 (9 × 10)
@@ -30,7 +30,7 @@
     '.....R.....', '....R......', '.....R.....', '......R....', '.....R.....'], C);
 
   // 아기 양 (17 × 10, 두 걸음): 하얀 털 · 분홍 귀 · 볼
-  var LC = { O: '#4A1E1B', W: '#FFF8EE', w: '#EBD9C7', F: '#FFE9D6', K: '#2A1C1E', P: '#FF9AA2', E: '#F7A6A0', m: '#C2463F', L: '#5A2E29', R: '#E0483B' };
+  var LC = { O: '#4A3A36', W: '#FFF8EE', w: '#EBD9C7', F: '#FFE9D6', K: '#2A1C1E', P: '#FF9AA2', E: '#F7A6A0', m: '#C2463F', L: '#5A2E29', R: '#E0483B' };
   var LAMB = ['..OO.OO.OO.OOOO..', '.OWWOWWOWWOWWWWO.', 'OWWWWWWWWEOFFFFFO', 'OWWWWwWWWWOFKFKFO', 'OWWWWWWWWWOPFFFPO', 'OWWwWWWWWWOFFmFFO', '.OwwwwwwwwwOFFFO.', '..OOOOOOOOORRO...'];
   var LLA = ['...LL..LL.LL.LL..', '...OO..OO.OO.OO..'], LLB = ['..LL..LL...LL.LL.', '..OO..OO...OO.OO.'];
   var lambA = px(LAMB.concat(LLA), LC), lambB = px(LAMB.concat(LLB), LC);
@@ -43,7 +43,7 @@
   var DIG = { '0': ['111', '101', '101', '101', '111'], '2': ['111', '001', '111', '100', '111'], '7': ['111', '001', '001', '010', '010'] };
   function pixNum(txt) {
     var cols = txt.length * 4 - 1, o = '';
-    [['#5E1712', 1], ['#FFD34D', 0]].forEach(function (lay) {
+    [['#F4C9B2', 1], ['#E5484D', 0]].forEach(function (lay) {
       txt.split('').forEach(function (ch, k) {
         DIG[ch].forEach(function (row, y) { for (var x = 0; x < 3; x++) if (row[x] === '1') o += '<rect x="' + (k * 4 + x + lay[1] * 0.35) + '" y="' + (y + lay[1] * 0.35) + '" width="1" height="1" fill="' + lay[0] + '"/>'; });
       });
@@ -60,7 +60,7 @@
     '@keyframes nyswing{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}' +
     '.ny-kite{position:fixed;z-index:8998;top:12vh;left:0;width:54px;pointer-events:none;filter:drop-shadow(3px 4px 0 rgba(30,20,30,.2))}' +
     '.ny-kite svg{display:block;width:100%;height:auto;image-rendering:pixelated}' +
-    '#nygoat{position:fixed;right:max(18px,3vw);bottom:20px;z-index:9002;width:170px;height:124px;padding:0;border:0;background:none;cursor:pointer;filter:drop-shadow(3px 3px 0 rgba(30,20,20,.25))}' +
+    '#nygoat{position:fixed;right:max(18px,3vw);bottom:20px;z-index:9002;width:170px;height:137px;padding:0;border:0;background:none;cursor:pointer;filter:drop-shadow(3px 3px 0 rgba(30,20,20,.25))}' +
     '#nygoat svg{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated}' +
     '#nygoat .b{visibility:hidden}#nygoat.is-step .a{visibility:hidden}#nygoat.is-step .b{visibility:visible}' +
     '#nygoat:hover,#nygoat:focus-visible{transform:translateY(-3px)}' +
@@ -68,16 +68,17 @@
     '#nygoat::before{content:"";position:absolute;left:4%;right:-2%;bottom:-6px;height:12px;background:radial-gradient(ellipse at center,rgba(255,211,77,.55),rgba(255,211,77,0) 70%);pointer-events:none}' +
     '.nygoat__say{position:absolute;right:94%;bottom:34%;white-space:nowrap;font:700 13px/1.25 "Gmarket Sans",sans-serif;color:#3A1F1C;background:#FFF6E6;padding:8px 10px;box-shadow:3px 3px 0 #A3261F;text-align:left}' +
     '.nygoat__say small{display:block;font-weight:500;font-size:11px;color:#A3261F}' +
-    '@media (max-width:600px){#nybtn{top:auto;bottom:124px;right:8px;font-size:12px;padding:7px 10px}#nygoat{width:124px;height:91px;bottom:14px;right:8px}.nygoat__say{font-size:12px;padding:6px 8px}.ny-kite{width:40px}}' +
+    '@media (max-width:600px){#nybtn{top:auto;bottom:132px;right:8px;font-size:12px;padding:7px 10px}#nygoat{width:124px;height:100px;bottom:14px;right:8px}.nygoat__say{font-size:12px;padding:6px 8px}.ny-kite{width:40px}}' +
     // 새해 배너 (컴퓨터: 위 가운데 · 휴대폰: 왼쪽 아래)
-    '.ny-banner{position:fixed;z-index:8999;left:50%;top:146px;transform:translateX(-50%);width:300px;box-sizing:border-box;padding:14px 16px 12px;text-align:center;background:#C8372D;color:#fff;border:3px solid #3A1F1C;box-shadow:5px 5px 0 #3A1F1C,inset 0 0 0 3px #E8B23A,inset 0 0 0 6px #C8372D,inset 0 0 0 7px rgba(255,211,77,.55);font-family:"Gmarket Sans",sans-serif;cursor:pointer;animation:nyfloat 3.2s ease-in-out infinite alternate}' +
+    '.ny-banner{position:fixed;z-index:8999;left:50%;top:146px;transform:translateX(-50%);width:300px;box-sizing:border-box;padding:22px 16px 12px;text-align:center;background:#FFF8EC;color:#4A3A36;border:3px solid #4A3A36;box-shadow:5px 5px 0 #4A3A36;font-family:"Gmarket Sans",sans-serif;cursor:pointer;animation:nyfloat 3.2s ease-in-out infinite alternate}' +
     '@keyframes nyfloat{from{transform:translateX(-50%) translateY(0)}to{transform:translateX(-50%) translateY(-5px)}}' +
-    '.ny-banner small{display:block;font-size:11px;letter-spacing:.32em;color:#FFE79A;margin:2px 0 6px}' +
+    '.ny-banner::before{content:"";position:absolute;left:0;right:0;top:0;height:10px;background:linear-gradient(90deg,#E5484D 0 20%,#F2C14E 20% 40%,#5BB36A 40% 60%,#4C8DDC 60% 80%,#F59BB6 80%);border-bottom:3px solid #4A3A36}' +
+    '.ny-banner small{display:block;font-size:11px;letter-spacing:.32em;color:#C7353A;margin:2px 0 6px}' +
     '.ny-banner__num{display:block;width:150px;height:54px;margin:0 auto 6px}.ny-banner__num svg{display:block;width:100%;height:100%}' +
-    '.ny-banner b{display:block;font-size:14px;letter-spacing:.04em}' +
+    '.ny-banner b{display:block;font-size:14px;letter-spacing:.04em;color:#4A3A36;white-space:nowrap}' +
     '.ny-banner__lamb{position:absolute;right:-22px;top:-38px;width:94px;height:55px;animation:nypeek 2.6s steps(2) infinite}' +
     '.ny-banner__lamb svg{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}.ny-banner__lamb .b{visibility:hidden}.ny-banner.is-step .ny-banner__lamb .a{visibility:hidden}.ny-banner.is-step .ny-banner__lamb .b{visibility:visible}' +
-    '.ny-banner__tassel{position:absolute;bottom:-26px;width:12px;height:24px;background:linear-gradient(#E8B23A 0 6px,#C8372D 6px 9px,#E8B23A 9px);box-shadow:2px 2px 0 rgba(58,31,28,.35)}.ny-banner__tassel--l{left:18px}.ny-banner__tassel--r{right:18px}' +
+    '.ny-banner__tassel{position:absolute;bottom:-26px;width:12px;height:24px;background:linear-gradient(#E5484D 0 6px,#4A3A36 6px 9px,#E5484D 9px);box-shadow:2px 2px 0 rgba(58,31,28,.35)}.ny-banner__tassel--l{left:18px}.ny-banner__tassel--r{right:18px}' +
     '.ny-banner__p{position:absolute;left:-30px;top:-22px;width:36px;height:40px;background:' + POUCH + ' center/100% 100% no-repeat;image-rendering:pixelated;transform-origin:50% 0;animation:nyswing 2s ease-in-out infinite alternate}' +
     // 아이콘에서 빼꼼 · 하트 · 아기 양 행진 · 누르면 반짝
     '.ny-peek{position:absolute;z-index:2;left:-18%;top:-24%;width:40%;aspect-ratio:9/8;pointer-events:none;animation:nybob 1.6s steps(2) infinite}' +
@@ -93,7 +94,7 @@
     '.ny-lamb svg{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}.ny-lamb .b{visibility:hidden}.ny-lamb.is-step .a{visibility:hidden}.ny-lamb.is-step .b{visibility:visible}' +
     '.ny-lamb__flag{position:absolute;left:44px;bottom:30px;font:700 11px/1 "Gmarket Sans",sans-serif;color:#fff;background:#C8372D;padding:4px 5px;border:2px solid #3A1F1C;white-space:nowrap}' +
     '.ny-lamb__flag::after{content:"";position:absolute;left:-4px;top:-3px;width:2px;height:34px;background:#3A1F1C}' +
-    '@media (max-width:999px),(max-height:620px){.ny-banner{left:12px;top:auto;bottom:16px;transform:none;width:178px;padding:10px 10px 9px;animation:none}.ny-banner small{font-size:9px;letter-spacing:.22em;margin:0 0 4px}.ny-banner__num{width:104px;height:37px;margin-bottom:4px}.ny-banner b{font-size:11px}.ny-banner__lamb{width:63px;height:37px;right:-14px;top:-28px}.ny-banner__tassel{display:none}.ny-banner__p{width:26px;height:29px;left:-12px;top:-16px}.nygoat__say{display:none}.ny-lamb{bottom:120px;width:52px;height:31px}}' +
+    '@media (max-width:999px),(max-height:620px){.ny-banner{left:12px;top:auto;bottom:16px;transform:none;width:178px;padding:16px 8px 9px;animation:none}.ny-banner::before{height:7px}.ny-banner small{font-size:9px;letter-spacing:.22em;margin:0 0 4px}.ny-banner__num{width:104px;height:37px;margin-bottom:4px}.ny-banner b{font-size:10px;letter-spacing:0}.ny-banner__lamb{width:63px;height:37px;right:-14px;top:-28px}.ny-banner__tassel{display:none}.ny-banner__p{width:26px;height:29px;left:-12px;top:-16px}.nygoat__say{display:none}.ny-lamb{bottom:120px;width:52px;height:31px}}' +
     'html.scene-lock .ny-banner,html.scene-lock .ny-lamb,html.scene-lock .ny-pop,html.scene-lock .ny-bit{display:none!important}' +
     '@media (prefers-reduced-motion:reduce){.ny-banner,.ny-banner__lamb,.ny-peek,.ny-banner__p{animation:none}}' +
     // 새해 창
@@ -101,7 +102,7 @@
     '#ny[hidden]{display:none}' +
     '.ny__box{position:relative;width:min(560px,100%);max-height:calc(100vh - 32px);overflow:auto;background:#FFF6E6;color:#3A1F1C;font-family:"Gmarket Sans",sans-serif;box-shadow:6px 6px 0 #A3261F;border:3px solid #3A1F1C}' +
     '.ny__head{position:relative;padding:18px 52px 14px 18px;background:#C8372D;color:#fff;border-bottom:3px solid #3A1F1C}' +
-    '.ny__hg{display:inline-block;vertical-align:middle;width:52px;height:38px;margin:-4px 8px 0 0;padding:3px 4px;background:#FFF6E6;box-shadow:2px 2px 0 #3A1F1C}.ny__hg svg{display:block;width:100%;height:100%}' +
+    '.ny__hg{display:inline-block;vertical-align:middle;width:46px;height:40px;margin:-4px 8px 0 0;padding:3px 4px;background:#FFF6E6;box-shadow:2px 2px 0 #3A1F1C}.ny__hg svg{display:block;width:100%;height:100%}' +
     '.ny__head p{margin:0;font-size:12px;letter-spacing:.08em;color:#FFE79A}.ny__head h2{margin:4px 0 2px;font-size:22px;line-height:1.25}.ny__head span{font-size:13px;opacity:.95}' +
     '.ny__x{position:absolute;right:10px;top:10px;width:36px;height:36px;border:0;background:#3A1F1C;color:#fff;font-size:18px;cursor:pointer}' +
     '.ny__tabs{display:flex;border-bottom:3px solid #3A1F1C}' +
@@ -201,7 +202,7 @@
   /* ---------- 새해 배너 (아기 양이 올라탐) ---------- */
   var ban = document.createElement('div'); ban.className = 'ny-banner'; ban.setAttribute('role', 'button'); ban.tabIndex = 0; ban.setAttribute('aria-label', '2027 정미년 새해 운세 · 내 목표 열기');
   ban.innerHTML = '<i class="ny-banner__p" aria-hidden="true"></i><i class="ny-banner__lamb" aria-hidden="true">' + lambA.replace('<svg ', '<svg class="a" ') + lambB.replace('<svg ', '<svg class="b" ') + '</i>' +
-    '<small>HAPPY NEW YEAR</small><span class="ny-banner__num" aria-hidden="true">' + pixNum('2027') + '</span><b>정미년 · 붉은 양의 해 🐑</b>' +
+    '<small>HAPPY NEW YEAR</small><span class="ny-banner__num" aria-hidden="true">' + pixNum('2027') + '</span><b>새해 복 많이 받으세요 · 정미년</b>' +
     '<i class="ny-banner__tassel ny-banner__tassel--l" aria-hidden="true"></i><i class="ny-banner__tassel ny-banner__tassel--r" aria-hidden="true"></i>';
   document.body.appendChild(ban);
   ban.addEventListener('click', function () { open('f'); });
