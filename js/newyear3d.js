@@ -284,6 +284,8 @@
     P.legL = limb(0.36, 0.8, 0.38, o.pants || 0x2A1C1E, -0.2, 0.8); P.legR = limb(0.36, 0.8, 0.38, o.pants || 0x2A1C1E, 0.2, 0.8);
     g.add(box(0.95, 0.95, 0.62, o.coat, 0, 1.27, 0));
     P.armL = limb(0.26, 0.85, 0.3, o.coat, -0.6, 1.68); P.armR = limb(0.26, 0.85, 0.3, o.coat, 0.6, 1.68);
+    if (o.saek) [P.armL, P.armR].forEach(function (ar) { [0xE5484D, 0xF7C948, 0x3FA66B, 0x4F86D9, 0xF48FB1].forEach(function (c, k) { ar.add(box(0.28, 0.14, 0.32, c, 0, -0.1 - k * 0.14, 0)); }); });
+    if (o.skirt) g.add(box(1.1, 0.8, 0.78, o.skirt, 0, 0.62, 0));
     if (o.scarf) g.add(box(1.0, 0.26, 0.68, o.scarf, 0, 1.78, 0));
     g.add(box(0.82, 0.8, 0.8, o.skin || 0xF3D2B5, 0, 2.3, 0));
     g.add(box(0.12, 0.14, 0.05, 0x2A1C1E, -0.18, 2.32, 0.41)); g.add(box(0.12, 0.14, 0.05, 0x2A1C1E, 0.18, 2.32, 0.41));
@@ -354,7 +356,7 @@
       var P = person(c[3]); P.g.position.set(c[0], 0, c[1]); P.g.rotation.y = c[2]; scene.add(P.g); P.armR.rotation.x = -0.9; life.push({ kind: 'idle', P: P, ph: i * 2 });
     });
     // 눈 덮인 소나무 (층마다 가장자리)
-    [[-27, 0], [27, 0], [-27, -34], [27, -34], [-18, -14], [18, -14], [-18, -26], [18, -26], [-12, -40], [12, -40], [-9, 52], [9, 52], [-24, 17], [24, 17]].forEach(function (t, i) { smallTree(t[0], t[1], 0.85 + (i % 3) * 0.12, 30 + i); });
+    [[-27, 0], [27, 0], [-27, -34], [27, -34], [-18, -14], [18, -14], [-12, -40], [12, -40], [-9, 52], [9, 52], [-24, 17], [24, 17]].forEach(function (t, i) { smallTree(t[0], t[1], 0.85 + (i % 3) * 0.12, 30 + i); });
     // 꼭대기 벤치에 앉아 연 구경하는 사람들
     var SIT = [{ coat: 0xE87C8A, hair: 0x5A3A2E, longHair: 1, muff: 0xFFFFFF }, { coat: 0x3E6FB0, hair: 0x2A1C1E, hat: 0x2E7D5B }, { coat: 0xF2C94C, hair: 0x6B4A3A }, { coat: 0x8E6CC8, hair: 0x2A1C1E, longHair: 1, scarf: 0xFF8AD8 },
       { coat: 0x2E7D5B, hair: 0x3A2A22, hat: 0xD62B35 }, { coat: 0xFFFFFF, hair: 0x5A3A2E, longHair: 1, scarf: 0xD62B35 }, { coat: 0xC0393B, hair: 0x2A1C1E }, { coat: 0x5EC8C8, hair: 0x6B4A3A, muff: 0xFF8AD8 }];
@@ -369,16 +371,17 @@
     // 걸어 다니는 사람들 (계단길을 오르내리고, 층마다 옆으로 산책)
     var WALK = [{ coat: 0xD62B35, hair: 0x2A1C1E, scarf: 0xFFFFFF }, { coat: 0x5E7CE2, hair: 0x5A3A2E, longHair: 1, hat: 0xFFFFFF, pom: 0xFF8AD8 }, { coat: 0xF2A65A, hair: 0x2A1C1E, muff: 0xFFFFFF },
       { coat: 0x2E7D5B, hair: 0x6B4A3A, longHair: 1, scarf: 0xFFD23F }, { coat: 0x8E6CC8, hair: 0x2A1C1E, hat: 0x2E7D5B }, { coat: 0xFF8AD8, hair: 0x3A2A22, longHair: 1, muff: 0xFFFFFF }];
-    var LINES = [[[-1.1, 46], [-1.1, -17]], [[1.1, -17], [1.1, 46]], [[-1.1, 30], [-1.1, -5]], [[-26, 6], [-5, 6]], [[16, 1], [5, 1]], [[-9, -14.5], [9, -14.5]]];
+    var LINES = [[[-1.1, 46], [-1.1, -17]], [[1.1, -17], [1.1, 46]], [[-1.1, 30], [-1.1, -5]], [[-28.6, 8], [-28.6, -38]], [[16, 1], [5, 1]], [[-9, -14.5], [9, -14.5]]];
     WALK.forEach(function (o, i) { var P = person(o); scene.add(P.g); life.push({ kind: 'line', P: P, a: LINES[i][0], b: LINES[i][1], u: (i * 0.37) % 1, dir: 1, spd: 2.2 + (i % 3) * 0.3, ph: i }); });
     // 큰 양 (복주머니 메고 손 흔들며, 1층을 오가며)
     var santa = person({ coat: 0xFFFFFF, santa: 1, s: 1.35, skin: 0xFFE7D2, pants: 0x5A4A44 }); scene.add(santa.g); santaL = { kind: 'line', P: santa, a: [-25, 18.3], b: [25, 18.3], u: 0.45, dir: 1, spd: 1.8, ph: 9, wave: 1, cool: 0, toss: 6, stop: 0 }; life.push(santaL);
     santaSay = new T.Sprite(new T.SpriteMaterial({ map: canvasTex(256, 80, function (c, W, H) { c.fillStyle = '#FFFFFF'; c.fillRect(4, 4, W - 8, H - 20); c.fillRect(W / 2 - 8, H - 18, 16, 10); c.strokeStyle = '#C8473B'; c.lineWidth = 6; c.strokeRect(4, 4, W - 8, H - 20); c.fillStyle = '#C8473B'; c.font = 'bold 30px "Gmarket Sans", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('복 받으세요! 🐑', W / 2, (H - 16) / 2 + 2); }), transparent: true, depthWrite: false }));
     santaSay.material.map.minFilter = T.LinearFilter; santaSay.scale.set(3.6, 1.13, 1); santaSay.visible = false; scene.add(santaSay);
     // 뛰어다니는 아기 양 (입구 장터 앞 · 1층 마당)
-    [[0xFFF8EE, 0xFFFFFF, 0, 11, 3], [0xF6EEE2, 0xFFFFFF, 0, 11, 3], [0xFFF8EE, 0xEFE4D4, 0, 11, 3], [0xF1E6D6, 0xFFFFFF, 14, 40, 0], [0xFFFFFF, 0xF1E6D6, -14, 40, 0], [0xFFF8EE, 0xFFFFFF, 0, -27, 9]].forEach(function (c, i) {
+    [[0xFFF8EE, 0xFFFFFF, 0, 11, 3], [0xF6EEE2, 0xFFFFFF, 0, 11, 3], [0xFFF8EE, 0xEFE4D4, 0, 11, 3], [0xF1E6D6, 0xFFFFFF, 23, 40, 0], [0xFFFFFF, 0xF1E6D6, -23, 40, 0], [0xFFF8EE, 0xFFFFFF, 0, -27, 9]].forEach(function (c, i) {
       var C = catMesh(c[0], c[1]); scene.add(C.g); cats.push({ C: C, cx: c[2], cz: c[3], cy: c[4], r: 4 + (i % 3) * 0.7, rt: 5, ang: i * 1.6, dir: i % 2 ? 1 : -1, spd: 3 + (i % 3) * 0.6, tm: 1 + i, rmin: c[4] === 9 ? 4.2 : 3.2, rmax: c[4] === 9 ? 6 : 6.5 });
     });
+    buildFun();
     // 하늘을 도는 큰 방패연
     var sl = new T.Group(), kt = new T.Mesh(new T.PlaneGeometry(4.2, 5.4), new T.MeshBasicMaterial({ map: kiteTex(0, false), transparent: true, side: T.DoubleSide, fog: false }));
     kt.position.y = 1; sl.add(kt); sl.scale.setScalar(1.4); scene.add(sl); sleigh = sl;
@@ -404,6 +407,107 @@
       });
       yuts.push({ g: g4, sticks: sticks, ppl: ppl, t: yp[2] * 1.4, who: 0, land: [] });
       obstacles.push({ x: yp[0], z: yp[1], r: 3.3 }); mapMarks.push({ x: yp[0], z: yp[1], s: 4, c: '#E9C98F', t: '윷' });
+    });
+  }
+  // 움직이지 않는 블록들을 한 덩어리로 (그리기 횟수를 줄여 휴대폰에서 가볍게)
+  function mergeIn(obj, skip) {
+    var buckets = {}, rm = [];
+    obj.children.forEach(function (c) {
+      if (!c.isMesh || c.isInstancedMesh || Array.isArray(c.material) || c.material.map || c.material.transparent || c.userData.keep || skip.indexOf(c) >= 0 || !c.geometry.attributes.normal) return;
+      var kind = c.material.type; if (kind !== 'MeshLambertMaterial' && kind !== 'MeshBasicMaterial') return;
+      c.updateMatrix();
+      var gg = c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone(); gg.applyMatrix4(c.matrix);
+      var n = gg.attributes.position.count, col = new Float32Array(n * 3), cc = c.material.color;
+      for (var i = 0; i < n; i++) { col[i * 3] = cc.r; col[i * 3 + 1] = cc.g; col[i * 3 + 2] = cc.b; }
+      (buckets[kind] = buckets[kind] || []).push({ g: gg, col: col }); rm.push(c);
+    });
+    if (rm.length < 2) return;
+    rm.forEach(function (c) { obj.remove(c); });
+    Object.keys(buckets).forEach(function (kind) {
+      var L = buckets[kind], tot = 0; L.forEach(function (x) { tot += x.g.attributes.position.count; });
+      var P = new Float32Array(tot * 3), N = new Float32Array(tot * 3), C = new Float32Array(tot * 3), o = 0;
+      L.forEach(function (x) { P.set(x.g.attributes.position.array, o * 3); N.set(x.g.attributes.normal.array, o * 3); C.set(x.col, o * 3); o += x.g.attributes.position.count; x.g.dispose(); });
+      var geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(P, 3)); geo.setAttribute('normal', new T.BufferAttribute(N, 3)); geo.setAttribute('color', new T.BufferAttribute(C, 3));
+      obj.add(new T.Mesh(geo, kind === 'MeshBasicMaterial' ? new T.MeshBasicMaterial({ vertexColors: true }) : new T.MeshLambertMaterial({ vertexColors: true })));
+    });
+  }
+  // ---------- 설날 놀이 (원장님 2026-12-08 "사람을 더 넣고 더 다양한 설날 활동") ----------
+  var funs = [];
+  var HB = [ // 한복 색 (저고리 · 치마/바지)
+    { coat: 0xF7C948, skirt: 0xE5484D, saek: 1, hair: 0x2A1C1E, longHair: 1 }, { coat: 0x7FC8A9, skirt: 0xF48FB1, saek: 1, hair: 0x3A2A22, longHair: 1 },
+    { coat: 0xFFF6E0, pants: 0x4F86D9, saek: 1, hair: 0x2A1C1E }, { coat: 0x4F86D9, pants: 0x3A3A5A, hair: 0x3A2A22, hat: 0x22222E, pom: 0x22222E },
+    { coat: 0xF48FB1, skirt: 0x8E5CC8, saek: 1, hair: 0x5A3A2E, longHair: 1 }, { coat: 0x3FA66B, pants: 0x7A4E30, saek: 1, hair: 0x2A1C1E }];
+  function hb(i, sc) { var o = {}, b = HB[i % HB.length]; for (var k in b) o[k] = b[k]; o.s = sc || 1.0; return o; }
+  function sitP(P) { P.legL.rotation.x = P.legR.rotation.x = -1.45; P.armL.rotation.x = P.armR.rotation.x = -0.5; P.sh.visible = false; }
+  function sign2(text, col, w) { var sp = new T.Sprite(new T.SpriteMaterial({ map: canvasTex(320, 72, function (c, W, H) { c.fillStyle = '#FFF8EC'; c.fillRect(4, 4, W - 8, H - 8); c.strokeStyle = col; c.lineWidth = 6; c.strokeRect(4, 4, W - 8, H - 8); c.fillStyle = col; c.font = 'bold 30px "Gmarket Sans", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, W / 2, H / 2 + 2); }), transparent: true, depthWrite: false })); sp.material.map.minFilter = T.LinearFilter; sp.scale.set(w || 3.4, (w || 3.4) * 72 / 320, 1); return sp; }
+  function spot(x, z, label, col, r) { var g = new T.Group(); g.position.set(x, groundY(x, z) + 0.15, z); scene.add(g); obstacles.push({ x: x, z: z, r: r || 2.6 }); mapMarks.push({ x: x, z: z, s: 3, c: col, t: '놀이' }); if (label) { var sg = sign2(label, col); sg.position.set(0, 4.6, 0); g.add(sg); } return g; }
+  function buildFun() {
+    // 떡메치기 (장터 · 두 사람이 번갈아 떡메로 쿵)
+    var g = spot(-16, 31, '🍡 떡메치기', '#C8473B', 2.8);
+    g.add(box(2.6, 0.7, 1.6, 0x8A5A3A, 0, 0.35, 0)); var dough = box(1.3, 0.35, 0.9, 0xFFFFFF, 0, 0.88, 0); dough.userData.keep = true; g.add(dough);
+    var pounders = [-1, 1].map(function (sx, i) {
+      var P = person(hb(i ? 3 : 5)); P.g.position.set(sx * 2.0, 0, 0); P.g.rotation.y = -sx * Math.PI / 2; g.add(P.g);
+      var m = new T.Group(); m.position.set(0, -0.8, 0.1); m.add(box(0.14, 1.4, 0.14, 0x7A4E30, 0, 0.5, 0)); m.add(box(0.5, 0.5, 0.9, 0x9A6A44, 0, 1.25, 0)); P.armR.add(m); return P;
+    });
+    funs.push(function (dt, tt) { pounders.forEach(function (P, i) { var k = (tt * 1.6 + i * 0.5) % 1, a = k < 0.6 ? -2.6 * (k / 0.6) : -2.6 + 2.6 * Math.min(1, (k - 0.6) / 0.12); P.armR.rotation.x = P.armL.rotation.x = a - 0.2; }); var hit = Math.min((tt * 1.6) % 0.5, 0.5 - (tt * 1.6) % 0.5); dough.scale.set(1 + (hit < 0.05 ? 0.15 : 0), hit < 0.05 ? 0.7 : 1, 1); });
+    // 팽이치기 (얼음판 · 팽이 세 개가 돌고, 아이들이 채찍질)
+    g = spot(16, 31, '🌀 팽이치기', '#4F86D9', 3.6);
+    g.add(box(6, 0.06, 6, 0xCFE6F2, 0, 0.0, 0)); g.add(box(5.6, 0.07, 5.6, 0xE4F2F8, 0, 0.0, 0));
+    var tops = [0, 1, 2].map(function (i) { var t2 = new T.Group(); t2.add(new T.Mesh(new T.CylinderGeometry(0.42, 0.05, 0.6, 8), new T.MeshLambertMaterial({ color: [0xE5484D, 0xF7C948, 0x3FA66B][i] }))); t2.children[0].position.y = 0.32; t2.add(box(0.5, 0.08, 0.5, 0xFFFFFF, 0, 0.6, 0)); g.add(t2); return t2; });
+    var whippers = [[-2.4, 1.2], [2.2, -1.8]].map(function (pp, i) { var P = person(hb(i ? 1 : 2, 0.82)); P.g.position.set(pp[0], 0, pp[1]); P.g.rotation.y = Math.atan2(-pp[0], -pp[1]); P.armR.add(box(0.08, 0.08, 1.4, 0x5A3A2E, 0, -0.8, 0.6)); g.add(P.g); return P; });
+    funs.push(function (dt, tt) { tops.forEach(function (t2, i) { var a = tt * (0.7 + i * 0.2) + i * 2.1, r = 1.1 + Math.sin(tt * 0.5 + i) * 0.4; t2.position.set(Math.cos(a) * r, 0.02, Math.sin(a) * r); t2.rotation.y += dt * 22; t2.rotation.z = Math.sin(tt * 9 + i) * 0.08; }); whippers.forEach(function (P, i) { P.armR.rotation.x = -1.0 + Math.sin(tt * 5 + i * 2) * 0.7; }); });
+    // 투호 (장터 · 항아리에 화살 던지기)
+    g = spot(16, 42.5, '🏺 투호', '#2E7D4F', 2.6);
+    var pot = new T.Group(); pot.position.set(0, 0, -1.6); pot.add(box(0.9, 0.9, 0.9, 0x3F6FC0, 0, 0.45, 0)); pot.add(box(0.6, 0.4, 0.6, 0x2F5DA8, 0, 1.1, 0)); pot.add(box(0.7, 0.1, 0.7, 0xF7C948, 0, 0.6, 0)); g.add(pot);
+    var thrower = person(hb(0)); thrower.g.position.set(0, 0, 1.8); thrower.g.rotation.y = Math.PI; g.add(thrower.g);
+    var watcher = person(hb(3)); watcher.g.position.set(1.8, 0, 0.4); watcher.g.rotation.y = -Math.PI * 0.6; g.add(watcher.g);
+    var arrow = new T.Group(); arrow.add(box(0.07, 0.07, 1.3, 0xC9935F)); arrow.add(box(0.2, 0.2, 0.18, 0xE5484D, 0, 0, -0.6)); g.add(arrow); var stuck = [];
+    funs.push(function (dt, tt) {
+      var k = (tt % 2.6) / 2.6; thrower.armR.rotation.x = k < 0.25 ? -0.6 - k * 6 : -2.1 + Math.min(1, (k - 0.25) * 6) * 1.6;
+      if (k > 0.3 && k < 0.7) { var u = (k - 0.3) / 0.4; arrow.visible = true; arrow.position.set(0, 2.6 + Math.sin(u * Math.PI) * 1.6 - u * 1.2, 1.4 - u * 3.0); arrow.rotation.x = -0.6 + u * 1.6; }
+      else arrow.visible = false;
+      var n3 = Math.floor(tt / 2.6) % 4; while (stuck.length > n3) pot.remove(stuck.pop()); while (stuck.length < n3) { var a2 = box(0.07, 1.0, 0.07, 0xC9935F, -0.2 + stuck.length * 0.2, 1.6, 0.05 * stuck.length); a2.rotation.z = (stuck.length - 1) * 0.15; pot.add(a2); stuck.push(a2); }
+      watcher.armL.rotation.x = watcher.armR.rotation.x = k > 0.7 && k < 0.85 ? -2.6 : -0.4;
+    });
+    // 널뛰기 (1층 · 널판이 오르내리며 한 사람씩 높이 뜀)
+    g = spot(-13, 6.8, '🤸 널뛰기', '#E5484D', 3.4);
+    g.add(box(0.8, 0.5, 1.2, 0xF3E2C0, 0, 0.25, 0));
+    var plank = new T.Group(); plank.position.y = 0.55; plank.add(box(5.4, 0.16, 0.9, 0xB8702E)); g.add(plank);
+    var jumpers = [-1, 1].map(function (sx, i) { var P = person(hb(i ? 4 : 0)); g.add(P.g); return { P: P, sx: sx }; });
+    funs.push(function (dt, tt) {
+      var ph = tt * 2.4, ang = Math.sin(ph) * 0.22; plank.rotation.z = ang;
+      jumpers.forEach(function (J) { var air = Math.max(0, J.sx * Math.cos(ph)) * 1.7, yy = Math.max(0.66, 0.66 + J.sx * Math.sin(ang) * 2.35) + air; J.P.g.position.set(J.sx * 2.35, yy, 0); J.P.armL.rotation.z = -0.8 - air * 0.3; J.P.armR.rotation.z = 0.8 + air * 0.3; J.P.legL.rotation.x = J.P.legR.rotation.x = air > 0.3 ? -0.4 : 0; });
+    });
+    // 제기차기 (1층 · 아이들이 둘러서서 차례로)
+    g = spot(14, 6.6, '🪶 제기차기', '#8E5CC8', 2.6);
+    var kickers = [0, 1, 2].map(function (i) { var a = i / 3 * Math.PI * 2 + 0.4, P = person(hb(i + 1, 0.82)); P.g.position.set(Math.cos(a) * 1.5, 0, Math.sin(a) * 1.5); P.g.rotation.y = Math.atan2(-Math.cos(a), -Math.sin(a)); g.add(P.g); return { P: P, a: a }; });
+    var jegi = new T.Group(); jegi.add(box(0.26, 0.12, 0.26, 0xF7C948)); [0xE5484D, 0x4F86D9, 0x3FA66B, 0xF48FB1].forEach(function (c, k) { var f = box(0.08, 0.5, 0.08, c, Math.cos(k * 1.57) * 0.08, 0.28, Math.sin(k * 1.57) * 0.08); f.rotation.z = Math.cos(k * 1.57) * 0.4; f.rotation.x = Math.sin(k * 1.57) * 0.4; jegi.add(f); }); g.add(jegi);
+    funs.push(function (dt, tt) {
+      var k = tt * 1.4, who = Math.floor(k) % 3, u = k % 1, K = kickers[who], kx = Math.cos(K.a) * 0.9, kz = Math.sin(K.a) * 0.9;
+      jegi.position.set(kx, 0.5 + Math.sin(u * Math.PI) * 2.4, kz); jegi.rotation.y += dt * 3;
+      kickers.forEach(function (Q, i) { Q.P.legR.rotation.x = i === who && (u < 0.12 || u > 0.92) ? -1.2 : 0; Q.P.armL.rotation.z = i === who ? -0.6 : 0; });
+    });
+    // 강강술래 (2층 옆마당 · 손잡고 빙글빙글)
+    g = spot(17.5, -33, '💃 강강술래', '#E8902A', 3.2);
+    var ring = new T.Group(); g.add(ring);
+    var dancers = [0, 1, 2, 3, 4, 5].map(function (i) { var a = i / 6 * Math.PI * 2, P = person(hb(i)); P.g.position.set(Math.cos(a) * 2.4, 0, Math.sin(a) * 2.4); P.g.rotation.y = Math.atan2(-Math.sin(a), Math.cos(a)); P.armL.rotation.z = -1.1; P.armR.rotation.z = 1.1; ring.add(P.g); return P; });
+    funs.push(function (dt, tt) { ring.rotation.y = -tt * 0.6; dancers.forEach(function (P, i) { var sw = Math.sin(tt * 7 + i) * 0.5; P.legL.rotation.x = sw; P.legR.rotation.x = -sw; P.g.position.y = Math.abs(Math.sin(tt * 7 + i)) * 0.08; }); });
+    // 떡국 먹는 가족 (2층 옆마당 · 상에 둘러앉음)
+    g = spot(-17.5, -33, '🍲 떡국 한 그릇', '#7A4A2A', 2.8);
+    g.add(box(2.6, 0.12, 2.6, 0xC8473B, 0, 0.06, 0)); g.add(box(1.6, 0.14, 1.2, 0x7A4E30, 0, 0.75, 0)); [-0.6, 0.6].forEach(function (x2) { g.add(box(0.14, 0.6, 1.0, 0x5A3A2E, x2, 0.35, 0)); });
+    [[-0.45, -0.3], [0.45, -0.3], [-0.45, 0.3], [0.45, 0.3]].forEach(function (b2) { g.add(box(0.36, 0.18, 0.36, 0xFFFFFF, b2[0], 0.92, b2[1])); g.add(box(0.28, 0.05, 0.28, 0xF4EEE2, b2[0], 1.02, b2[1])); g.add(box(0.08, 0.05, 0.08, 0xF7C948, b2[0] + 0.05, 1.05, b2[1])); });
+    var eaters = [[0, 1.5, Math.PI, hb(3)], [0, -1.5, 0, hb(1)], [1.5, 0, -Math.PI / 2, hb(2, 0.8)], [-1.5, 0, Math.PI / 2, hb(4, 0.8)]].map(function (e) { var P = person(e[3]); P.g.position.set(e[0], 0.05, e[1]); P.g.rotation.y = e[2]; sitP(P); g.add(P.g); return P; });
+    funs.push(function (dt, tt) { eaters.forEach(function (P, i) { P.armR.rotation.x = -0.9 - Math.max(0, Math.sin(tt * 2.2 + i * 1.3)) * 0.7; }); });
+    // 꼭대기에서 작은 연 날리는 아이들
+    [[-10, -24], [10, -22], [-4, -17]].forEach(function (kp, i) {
+      var gy = groundY(kp[0], kp[1]) + 0.15, P = person(hb(i + 2, 0.82)); P.g.position.set(kp[0], gy, kp[1]); P.g.rotation.y = Math.PI; P.armR.rotation.x = P.armL.rotation.x = -2.0; scene.add(P.g); obstacles.push({ x: kp[0], z: kp[1], r: 0.7 });
+      var kt2 = new T.Sprite(new T.SpriteMaterial({ map: kiteTex(i % 4, false), transparent: true, fog: false })); kt2.scale.set(1.4, 1.8, 1); scene.add(kt2);
+      var ln = new T.Line(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, 0, 0, 0], 3)), new T.LineBasicMaterial({ color: 0xFFF6E0 })); scene.add(ln);
+      funs.push(function (dt, tt) { var kx = kp[0] + Math.sin(tt * 0.8 + i) * 1.5, ky = gy + 9 + Math.sin(tt * 1.3 + i) * 0.8, kz = kp[1] - 7 + Math.cos(tt * 0.6 + i) * 1.2; kt2.position.set(kx, ky, kz); kt2.material.rotation = Math.sin(tt * 1.5 + i) * 0.2; var a3 = ln.geometry.attributes.position.array; a3[0] = kp[0]; a3[1] = gy + 2.6; a3[2] = kp[1] - 0.4; a3[3] = kx; a3[4] = ky - 0.8; a3[5] = kz; ln.geometry.attributes.position.needsUpdate = true; P.armR.rotation.x = -2.0 + Math.sin(tt * 1.3 + i) * 0.15; });
+    });
+    // 한복 입은 가족들 (계단길을 오르내림)
+    [[[1.7, 46], [1.7, -16], 0.1], [[-1.7, -16], [-1.7, 46], 0.6]].forEach(function (F, fi) {
+      [0, 1, 2].forEach(function (k) { var P = person(hb(fi * 3 + k, k ? 0.8 : 1.05)); scene.add(P.g); life.push({ kind: 'line', P: P, a: [F[0][0] + (k - 1) * 0.5, F[0][1]], b: [F[1][0] + (k - 1) * 0.5, F[1][1]], u: F[2] - k * 0.012, dir: 1, spd: 1.8, ph: k * 1.7 + fi }); });
     });
   }
   function updateLife(dt, tt) {
@@ -445,6 +549,7 @@
       c.C.tail.rotation.x = -0.7 + Math.sin(tt * 6 + c.ang) * 0.3;
     });
     santaUpdate(dt, tt);
+    funs.forEach(function (f) { f(dt, tt); });
     if (sleigh) { var a = tt * 0.09; sleigh.position.set(TREE.x + Math.cos(a) * 46, 48 + Math.sin(tt * 0.9) * 2, TREE.z + Math.sin(a) * 46); sleigh.rotation.y = Math.atan2(TREE.x - sleigh.position.x, TREE.z - sleigh.position.z); sleigh.rotation.z = Math.sin(tt * 1.1) * 0.18; }
     yuts.forEach(function (Y) {
       Y.t += dt;
@@ -500,6 +605,7 @@
     var c0 = mxy(TREE.x, TREE.z);
     mapMarks.forEach(function (m) {
       var a = mxy(m.x, m.z), h = Math.max(6, m.s * MK * 0.42), tall = m.t && m.t !== '학원';
+      if (m.t === '놀이') { g.fillStyle = '#FFFFFF'; g.fillRect(a[0] - 5, a[1] - 5, 10, 10); g.fillStyle = m.c; g.fillRect(a[0] - 4, a[1] - 4, 8, 8); g.fillStyle = '#F7C948'; g.fillRect(a[0] - 1, a[1] - 1, 2, 2); return; }
       if (m.t === '세배') { g.fillStyle = '#8E5CC8'; g.fillRect(a[0] - 4, a[1] - 6, 8, 8); g.fillStyle = '#FFFFFF'; g.fillRect(a[0] - 4, a[1] + 3, 8, 6); return; }
       if (m.t === '윷') { g.fillStyle = '#B8433A'; g.fillRect(a[0] - 8, a[1] - 8, 16, 16); g.fillStyle = '#E9C98F'; g.fillRect(a[0] - 6, a[1] - 6, 12, 12); g.fillStyle = '#8A5A3A'; [-4, -1, 2].forEach(function (o2) { g.fillRect(a[0] + o2, a[1] - 4, 2, 8); }); return; }
       pxHouse(g, a[0], a[1], h, hexOf(m.c), m.t === '학원' ? '#3E4A56' : tall ? '#888' : '#3E4A56', tall);
@@ -738,6 +844,7 @@
     var sh = new T.Mesh(new T.CircleGeometry(0.75, 12), new T.MeshBasicMaterial({ color: 0x2A1C2E, transparent: true, opacity: 0.28, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; me.add(sh);
     me.scale.set(1.15, 1.15, 1.15); scene.add(me);
     buildLife();
+    var mg = [], skip = groundHits.concat(treeHit); scene.traverse(function (o) { if (!o.isMesh && o.children && o.children.length) mg.push(o); }); mg.forEach(function (o) { mergeIn(o, skip); });
     mapCv = q('.n3__map'); mapCx = mapCv.getContext('2d'); drawMapBase();
     built = true;
   }
@@ -1059,7 +1166,7 @@
   q('.n3__x').addEventListener('click', close);
   var titleEl = q('.n3__title'), foldT = 0;
   q('.n3__fold').addEventListener('click', function () { titleEl.classList.toggle('is-fold'); clearTimeout(foldT); });
-  window.LeeshNewYear3D = { open: open, close: close, _santa: function () { var p2 = santaL.P.g.position; return [p2.x, p2.z]; }, _view: function (a, b, c, x, z) { yaw = a; pitch = b; dist = c; if (x != null) { pos.x = x; pos.z = z; } } };
+  window.LeeshNewYear3D = { open: open, close: close, _info: function () { return R && R.info.render; }, _santa: function () { var p2 = santaL.P.g.position; return [p2.x, p2.z]; }, _view: function (a, b, c, x, z) { yaw = a; pitch = b; dist = c; if (x != null) { pos.x = x; pos.z = z; } } };
 
   // ---------- 모양 ----------
   var css = document.createElement('style');
