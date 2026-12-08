@@ -29,22 +29,73 @@
   var KITE = px(['wwwwwwwwwww', 'wRRRRwbbbbw', 'wRRRRwbbbbw', 'wRRRwwwbbbw', 'wRRwRRRwbbw', 'wwwRRRRRwww', 'wGGwRRRwGGw', 'wGGGwwwGGGw', 'wGGGGwGGGGw', 'wGGGGwGGGGw', 'wwwwwwwwwww',
     '.....R.....', '....R......', '.....R.....', '......R....', '.....R.....'], C);
 
+  // 아기 양 (17 × 10, 두 걸음): 하얀 털 · 분홍 귀 · 볼
+  var LC = { O: '#4A1E1B', W: '#FFF8EE', w: '#EBD9C7', F: '#FFE9D6', K: '#2A1C1E', P: '#FF9AA2', E: '#F7A6A0', m: '#C2463F', L: '#5A2E29', R: '#E0483B' };
+  var LAMB = ['..OO.OO.OO.OOOO..', '.OWWOWWOWWOWWWWO.', 'OWWWWWWWWEOFFFFFO', 'OWWWWwWWWWOFKFKFO', 'OWWWWWWWWWOPFFFPO', 'OWWwWWWWWWOFFmFFO', '.OwwwwwwwwwOFFFO.', '..OOOOOOOOORRO...'];
+  var LLA = ['...LL..LL.LL.LL..', '...OO..OO.OO.OO..'], LLB = ['..LL..LL...LL.LL.', '..OO..OO...OO.OO.'];
+  var lambA = px(LAMB.concat(LLA), LC), lambB = px(LAMB.concat(LLB), LC);
+  // 아이콘 뒤에서 빼꼼 (아기 양 얼굴 9 × 8)
+  var PEEK = px(['.OO.OOOO.', 'OWWOWWWWO', 'OWFFFFFWO', 'EFKFFFKFE', 'OFFFFFFFO', 'OPFFmFFPO', '.OFFFFFO.', '..OOOOO..'], LC);
+  // 하트 · 복 동전
+  var HEART = px(['.RR.RR.', 'RYRRRRR', 'RRRRRRR', '.RRRRR.', '..RRR..', '...R...'], { R: '#E0483B', Y: '#FFC2BA' });
+  var COIN = px(['..GGG..', '.GgggG.', 'GgGGGgG', 'GgGgGgG', 'GgGGGgG', '.GgggG.', '..GGG..'], { G: '#F2C14E', g: '#B5821A' });
+  // "2027" 8비트 숫자 (3 × 5 글꼴)
+  var DIG = { '0': ['111', '101', '101', '101', '111'], '2': ['111', '001', '111', '100', '111'], '7': ['111', '001', '001', '010', '010'] };
+  function pixNum(txt) {
+    var cols = txt.length * 4 - 1, o = '';
+    [['#5E1712', 1], ['#FFD34D', 0]].forEach(function (lay) {
+      txt.split('').forEach(function (ch, k) {
+        DIG[ch].forEach(function (row, y) { for (var x = 0; x < 3; x++) if (row[x] === '1') o += '<rect x="' + (k * 4 + x + lay[1] * 0.35) + '" y="' + (y + lay[1] * 0.35) + '" width="1" height="1" fill="' + lay[0] + '"/>'; });
+      });
+    });
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + (cols + 0.4) + ' 5.4" shape-rendering="crispEdges">' + o + '</svg>';
+  }
+
   var st = document.createElement('style');
   st.textContent =
     '#nyfall{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9000;image-rendering:pixelated}' +
-    '#nybtn{position:fixed;right:12px;bottom:128px;z-index:9001;font:600 13px/1 "Gmarket Sans",sans-serif;padding:9px 13px;border:0;background:#A3261F;color:#fff;box-shadow:3px 3px 0 #5E1712;cursor:pointer}' +
+    '#nybtn{position:fixed;right:12px;top:12px;z-index:9001;font:600 13px/1 "Gmarket Sans",sans-serif;padding:9px 13px;border:0;background:#A3261F;color:#fff;box-shadow:3px 3px 0 #5E1712;cursor:pointer}' +
     '.icon__img{position:relative}' +
     '.ny-pouch{position:absolute;z-index:3;right:-10%;top:-14%;width:30%;aspect-ratio:9/10;background:' + POUCH + ' center/100% 100% no-repeat;image-rendering:pixelated;pointer-events:none;transform-origin:50% 0;animation:nyswing 2.4s ease-in-out infinite alternate;filter:drop-shadow(2px 2px 0 rgba(40,20,20,.22))}' +
     '@keyframes nyswing{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}' +
     '.ny-kite{position:fixed;z-index:8998;top:12vh;left:0;width:54px;pointer-events:none;filter:drop-shadow(3px 4px 0 rgba(30,20,30,.2))}' +
     '.ny-kite svg{display:block;width:100%;height:auto;image-rendering:pixelated}' +
-    '#nygoat{position:fixed;right:max(18px,3vw);bottom:20px;z-index:9002;width:130px;height:95px;padding:0;border:0;background:none;cursor:pointer;filter:drop-shadow(3px 3px 0 rgba(30,20,20,.25))}' +
+    '#nygoat{position:fixed;right:max(18px,3vw);bottom:20px;z-index:9002;width:170px;height:124px;padding:0;border:0;background:none;cursor:pointer;filter:drop-shadow(3px 3px 0 rgba(30,20,20,.25))}' +
     '#nygoat svg{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated}' +
     '#nygoat .b{visibility:hidden}#nygoat.is-step .a{visibility:hidden}#nygoat.is-step .b{visibility:visible}' +
     '#nygoat:hover,#nygoat:focus-visible{transform:translateY(-3px)}' +
-    '.nygoat__say{position:absolute;right:64%;bottom:92%;white-space:nowrap;font:700 13px/1.25 "Gmarket Sans",sans-serif;color:#3A1F1C;background:#FFF6E6;padding:8px 10px;box-shadow:3px 3px 0 #A3261F;text-align:left}' +
+    '#nygoat.is-hop{animation:nyhop .5s steps(5)}@keyframes nyhop{40%{transform:translateY(-22px)}70%{transform:translateY(-6px)}}' +
+    '#nygoat::before{content:"";position:absolute;left:4%;right:-2%;bottom:-6px;height:12px;background:radial-gradient(ellipse at center,rgba(255,211,77,.55),rgba(255,211,77,0) 70%);pointer-events:none}' +
+    '.nygoat__say{position:absolute;right:94%;bottom:34%;white-space:nowrap;font:700 13px/1.25 "Gmarket Sans",sans-serif;color:#3A1F1C;background:#FFF6E6;padding:8px 10px;box-shadow:3px 3px 0 #A3261F;text-align:left}' +
     '.nygoat__say small{display:block;font-weight:500;font-size:11px;color:#A3261F}' +
-    '@media (max-width:600px){#nybtn{bottom:96px;font-size:12px;padding:7px 10px}#nygoat{width:92px;height:67px;bottom:16px}.nygoat__say{font-size:12px;padding:6px 8px}.ny-kite{width:40px}}' +
+    '@media (max-width:600px){#nybtn{top:auto;bottom:124px;right:8px;font-size:12px;padding:7px 10px}#nygoat{width:124px;height:91px;bottom:14px;right:8px}.nygoat__say{font-size:12px;padding:6px 8px}.ny-kite{width:40px}}' +
+    // 새해 배너 (컴퓨터: 위 가운데 · 휴대폰: 왼쪽 아래)
+    '.ny-banner{position:fixed;z-index:8999;left:50%;top:146px;transform:translateX(-50%);width:300px;box-sizing:border-box;padding:14px 16px 12px;text-align:center;background:#C8372D;color:#fff;border:3px solid #3A1F1C;box-shadow:5px 5px 0 #3A1F1C,inset 0 0 0 3px #E8B23A,inset 0 0 0 6px #C8372D,inset 0 0 0 7px rgba(255,211,77,.55);font-family:"Gmarket Sans",sans-serif;cursor:pointer;animation:nyfloat 3.2s ease-in-out infinite alternate}' +
+    '@keyframes nyfloat{from{transform:translateX(-50%) translateY(0)}to{transform:translateX(-50%) translateY(-5px)}}' +
+    '.ny-banner small{display:block;font-size:11px;letter-spacing:.32em;color:#FFE79A;margin:2px 0 6px}' +
+    '.ny-banner__num{display:block;width:150px;height:54px;margin:0 auto 6px}.ny-banner__num svg{display:block;width:100%;height:100%}' +
+    '.ny-banner b{display:block;font-size:14px;letter-spacing:.04em}' +
+    '.ny-banner__lamb{position:absolute;right:-22px;top:-38px;width:94px;height:55px;animation:nypeek 2.6s steps(2) infinite}' +
+    '.ny-banner__lamb svg{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}.ny-banner__lamb .b{visibility:hidden}.ny-banner.is-step .ny-banner__lamb .a{visibility:hidden}.ny-banner.is-step .ny-banner__lamb .b{visibility:visible}' +
+    '.ny-banner__tassel{position:absolute;bottom:-26px;width:12px;height:24px;background:linear-gradient(#E8B23A 0 6px,#C8372D 6px 9px,#E8B23A 9px);box-shadow:2px 2px 0 rgba(58,31,28,.35)}.ny-banner__tassel--l{left:18px}.ny-banner__tassel--r{right:18px}' +
+    '.ny-banner__p{position:absolute;left:-30px;top:-22px;width:36px;height:40px;background:' + POUCH + ' center/100% 100% no-repeat;image-rendering:pixelated;transform-origin:50% 0;animation:nyswing 2s ease-in-out infinite alternate}' +
+    // 아이콘에서 빼꼼 · 하트 · 아기 양 행진 · 누르면 반짝
+    '.ny-peek{position:absolute;z-index:2;left:-18%;top:-24%;width:40%;aspect-ratio:9/8;pointer-events:none;animation:nybob 1.6s steps(2) infinite}' +
+    '.ny-peek svg{display:block;width:100%;height:100%;image-rendering:pixelated}' +
+    '@keyframes nybob{50%{transform:translateY(-3px)}}' +
+    '.icon:hover .ny-peek{animation:nyhop .5s steps(5)}' +
+    '.ny-pop{position:fixed;z-index:9003;width:20px;height:18px;pointer-events:none;image-rendering:pixelated;animation:nyup 1.6s steps(8) forwards}' +
+    '.ny-pop svg{display:block;width:100%;height:100%}' +
+    '@keyframes nyup{to{transform:translate(var(--dx,0),-70px);opacity:0}}' +
+    '.ny-bit{position:fixed;z-index:9003;width:14px;height:14px;pointer-events:none;animation:nyburst .7s steps(5) forwards}.ny-bit svg{display:block;width:100%;height:100%}' +
+    '@keyframes nyburst{to{transform:translate(var(--dx),var(--dy));opacity:0}}' +
+    '.ny-lamb{position:fixed;z-index:9001;bottom:22px;left:0;width:68px;height:40px;pointer-events:none;filter:drop-shadow(2px 2px 0 rgba(30,20,20,.25))}' +
+    '.ny-lamb svg{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}.ny-lamb .b{visibility:hidden}.ny-lamb.is-step .a{visibility:hidden}.ny-lamb.is-step .b{visibility:visible}' +
+    '.ny-lamb__flag{position:absolute;left:44px;bottom:30px;font:700 11px/1 "Gmarket Sans",sans-serif;color:#fff;background:#C8372D;padding:4px 5px;border:2px solid #3A1F1C;white-space:nowrap}' +
+    '.ny-lamb__flag::after{content:"";position:absolute;left:-4px;top:-3px;width:2px;height:34px;background:#3A1F1C}' +
+    '@media (max-width:999px),(max-height:620px){.ny-banner{left:12px;top:auto;bottom:16px;transform:none;width:178px;padding:10px 10px 9px;animation:none}.ny-banner small{font-size:9px;letter-spacing:.22em;margin:0 0 4px}.ny-banner__num{width:104px;height:37px;margin-bottom:4px}.ny-banner b{font-size:11px}.ny-banner__lamb{width:63px;height:37px;right:-14px;top:-28px}.ny-banner__tassel{display:none}.ny-banner__p{width:26px;height:29px;left:-12px;top:-16px}.nygoat__say{display:none}.ny-lamb{bottom:120px;width:52px;height:31px}}' +
+    'html.scene-lock .ny-banner,html.scene-lock .ny-lamb,html.scene-lock .ny-pop,html.scene-lock .ny-bit{display:none!important}' +
+    '@media (prefers-reduced-motion:reduce){.ny-banner,.ny-banner__lamb,.ny-peek,.ny-banner__p{animation:none}}' +
     // 새해 창
     '#ny{position:fixed;inset:0;z-index:9500;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(40,16,14,.55)}' +
     '#ny[hidden]{display:none}' +
@@ -127,8 +178,9 @@
 
   /* ---------- 아이콘 복주머니 · 하늘의 방패연 ---------- */
   document.querySelectorAll('.icons .icon').forEach(function (a, i) {
-    var im = a.querySelector('.icon__img'); if (!im || i % 3 !== 1) return;
-    var p = document.createElement('span'); p.className = 'ny-pouch'; p.style.animationDelay = (-i * 0.37) + 's'; im.appendChild(p);
+    var im = a.querySelector('.icon__img'); if (!im) return;
+    if (i % 3 === 1) { var p = document.createElement('span'); p.className = 'ny-pouch'; p.style.animationDelay = (-i * 0.37) + 's'; im.appendChild(p); }
+    else if (i % 4 === 0) { var k = document.createElement('span'); k.className = 'ny-peek'; k.setAttribute('aria-hidden', 'true'); k.style.animationDelay = (-i * 0.29) + 's'; k.innerHTML = PEEK; im.appendChild(k); }
   });
   if (!reduce) {
     var kite = document.createElement('div'); kite.className = 'ny-kite'; kite.setAttribute('aria-hidden', 'true'); kite.innerHTML = KITE; document.body.appendChild(kite);
@@ -145,6 +197,60 @@
   goat.innerHTML = goatA.replace('<svg ', '<svg class="a" ') + goatB.replace('<svg ', '<svg class="b" ') + '<span class="nygoat__say">새해 운세 · 내 목표 ✦<small>2027 붉은 양의 해</small></span>';
   document.body.appendChild(goat);
   if (!reduce) setInterval(function () { goat.classList.toggle('is-step'); }, 420);
+
+  /* ---------- 새해 배너 (아기 양이 올라탐) ---------- */
+  var ban = document.createElement('div'); ban.className = 'ny-banner'; ban.setAttribute('role', 'button'); ban.tabIndex = 0; ban.setAttribute('aria-label', '2027 정미년 새해 운세 · 내 목표 열기');
+  ban.innerHTML = '<i class="ny-banner__p" aria-hidden="true"></i><i class="ny-banner__lamb" aria-hidden="true">' + lambA.replace('<svg ', '<svg class="a" ') + lambB.replace('<svg ', '<svg class="b" ') + '</i>' +
+    '<small>HAPPY NEW YEAR</small><span class="ny-banner__num" aria-hidden="true">' + pixNum('2027') + '</span><b>정미년 · 붉은 양의 해 🐑</b>' +
+    '<i class="ny-banner__tassel ny-banner__tassel--l" aria-hidden="true"></i><i class="ny-banner__tassel ny-banner__tassel--r" aria-hidden="true"></i>';
+  document.body.appendChild(ban);
+  ban.addEventListener('click', function () { open('f'); });
+  ban.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open('f'); } });
+  if (!reduce) setInterval(function () { ban.classList.toggle('is-step'); }, 650);
+
+  function locked() { return document.documentElement.classList.contains('scene-lock') || !root.hidden; }
+  function pop(x, y, svg, cls, dx, dy, ms) {
+    var e = document.createElement('span'); e.className = cls; e.setAttribute('aria-hidden', 'true'); e.innerHTML = svg;
+    e.style.left = x + 'px'; e.style.top = y + 'px'; if (dx != null) e.style.setProperty('--dx', dx + 'px'); if (dy != null) e.style.setProperty('--dy', dy + 'px');
+    document.body.appendChild(e); setTimeout(function () { e.remove(); }, ms);
+  }
+  /* ---------- 엄마 양: 가끔 폴짝 + 하트 ---------- */
+  if (!reduce) setInterval(function () {
+    if (locked() || document.hidden) return;
+    var r = goat.getBoundingClientRect();
+    goat.classList.remove('is-hop'); void goat.offsetWidth; goat.classList.add('is-hop');
+    for (var n = 0; n < 3; n++) (function (n) { setTimeout(function () { pop(r.left + r.width * (0.62 + Math.random() * 0.2), r.top + r.height * 0.15, n === 1 ? COIN : HEART, 'ny-pop', (Math.random() * 30 - 15).toFixed(0), null, 1700); }, n * 220); })(n);
+  }, 4200);
+  /* ---------- 아기 양 3마리 행진 (크리스마스 썰매처럼 가끔 지나감) ---------- */
+  function parade() {
+    if (locked() || document.hidden) return;
+    var span = innerWidth + 240, t0 = performance.now(), dur = Math.max(9000, span * 11);
+    var lambs = [0, 1, 2].map(function (k) {
+      var l = document.createElement('div'); l.className = 'ny-lamb'; l.setAttribute('aria-hidden', 'true');
+      l.innerHTML = lambA.replace('<svg ', '<svg class="a" ') + lambB.replace('<svg ', '<svg class="b" ') + (k === 0 ? '<span class="ny-lamb__flag">복 받으세요!</span>' : '');
+      document.body.appendChild(l); return l;
+    });
+    var gap = innerWidth < 600 ? 58 : 78, lastC = 0;
+    (function step(t) {
+      var k = (t - t0) / dur, x = k * span - 120;
+      lambs.forEach(function (l, i) {
+        var hop = Math.abs(Math.sin((t / 140) + i)) * 7;
+        l.style.transform = 'translate(' + (x - i * gap).toFixed(1) + 'px,' + (-hop).toFixed(1) + 'px)';
+        l.classList.toggle('is-step', Math.floor(t / 180 + i) % 2 === 0);
+      });
+      if (t - lastC > 900 && x > 40 && x < innerWidth - 40) { lastC = t; var b = lambs[2].getBoundingClientRect(); pop(b.left + 10, b.top - 4, COIN, 'ny-pop', 0, null, 1700); }
+      if (k < 1 && !document.documentElement.classList.contains('scene-lock')) requestAnimationFrame(step); else lambs.forEach(function (l) { l.remove(); });
+    })(t0);
+  }
+  if (!reduce) { setTimeout(parade, 2500); setInterval(parade, 32000); }
+  /* ---------- 아무 데나 누르면 하트 · 복 동전이 톡톡 ---------- */
+  if (!reduce) document.addEventListener('pointerdown', function (e) {
+    if (!root.hidden || document.documentElement.classList.contains('scene-lock')) return;
+    for (var n = 0; n < 6; n++) {
+      var a = n / 6 * 6.283 + Math.random() * 0.5, d = 34 + Math.random() * 22;
+      pop(e.clientX - 7, e.clientY - 7, n % 2 ? COIN : HEART, 'ny-bit', Math.cos(a) * d, Math.sin(a) * d, 750);
+    }
+  }, { passive: true });
 
   /* ---------- 새해 창 ---------- */
   var TAGS = [['보컬', '🎤'], ['오디션', '🎬'], ['입시', '🎓'], ['생활', '🌱']];
