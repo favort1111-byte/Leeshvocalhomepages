@@ -145,6 +145,10 @@
     var cons = button("🎯 원장 컨설팅", "sys-link");
     cons.addEventListener("click", consultPage);
     side.appendChild(cons);
+    // 오디션 후기 (원장님 2026-12-08): 이제 선생님이 작성 → 머리 메뉴에서 바로
+    var rvb = button("📝 오디션 후기", "sys-link");
+    rvb.addEventListener("click", reviewPage);
+    side.appendChild(rvb);
     // 입시 컨설팅 리포트 (원장님 2026-12-02): 지금은 원장님 · 관리자만 (선생님 보기는 나중에 cfg.ipsiTeachers + 서버 settings.ipsi_teachers)
     if (window.LeeshIpsi && (me === "원장님" || cfg.ipsiTeachers)) {
       var ipb = button("📝 입시 컨설팅", "sys-link");
@@ -485,6 +489,19 @@
   }
 
   /* 상담 리스트 현황 (원장님 2026-12-05): 원장님만, 상담 기록 · 대기 명단 적고 고치기 */
+  /* 오디션 후기 쓰기 · 보기 (원장님 2026-12-08: 선생님이 작성) */
+  function reviewPage() {
+    clear();
+    app.appendChild(header());
+    var back = button("← 담당 학생", "sys-link tch__back");
+    back.addEventListener("click", start);
+    app.appendChild(back);
+    app.appendChild(el("h3", "tch__name", "📝 오디션 후기"));
+    var box = el("div");
+    app.appendChild(box);
+    reviewsBox(box, true);
+  }
+
   function consultListPage() {
     clear();
     app.appendChild(header());
@@ -638,18 +655,26 @@
     });
   }
 
-  /* 학생 오디션 후기 (원장님 2026-11-09 "작성은 학생이, 보는 건 선생님들이랑 관리자만" · "선생님 모두"):
-     담당이 아니어도 모든 학생 후기를 봐요 (기획사별로 무엇을 물어봤는지 같이 보려고). 보기만. 서버 teacher_reviews. */
-  var RV_TEXT = [["asked", "질문 리스트"], ["tip", "나만의 꿀팁 · 나의 후기"], ["process", "진행 순서 · 상황 설명"], ["note", "특이사항"]];
-  var RV_KIND = { "내방": "🏫 학원 내방 오디션", "본사": "🏢 본사 오디션 (기획사)", "공개": "📣 공개 오디션 (기획사)" }; // 원장님 2026-11-18
+  /* 오디션 후기 (원장님 2026-12-08 "이제 샘들이 작성 · 학생 작성은 막기 · 외부 오디션도"):
+     선생님이 내 담당 학생의 후기를 써요 (원장님은 모든 학생). 모든 선생님이 모든 후기를 봐요 (기획사별로 무엇을 물어봤는지 같이 보려고).
+     내가 쓴 후기만 고치기 · 지우기. 서버 teacher_reviews · teacher_review_save · teacher_review_delete. 예전에 학생이 직접 쓴 후기도 같이 보여요. */
+  var RV_TEXT = [
+    ["asked", "질문 리스트", "예) 자기소개 해보세요 / 다른 곡 한 소절 더 / 춤 출 수 있어요? / 연습생 경험 있어요?", 2000, 3],
+    ["tip", "꿀팁 · 후기", "예) 대기가 길어서 물 꼭 챙기기. 첫 음은 잘 잡았는데 후렴 호흡이 모자랐다고 함", 2000, 3],
+    ["process", "진행 순서 · 상황 설명", "예) 번호표 → 5명씩 입장 → 자기소개 30초 → 노래 1분 → 춤. 심사위원 2명", 2000, 3],
+    ["note", "특이사항", "예) 현장에서 영상 촬영함 / 다음 주에 2차 연락 준다고 함", 1000, 2]
+  ];
+  var RV_KINDS = [["내방", "🏫 학원 내방 오디션"], ["본사", "🏢 본사 오디션 (기획사)"], ["공개", "📣 공개 오디션 (기획사)"], ["외부", "🌍 외부 오디션"]];
+  var RV_KIND = {}; RV_KINDS.forEach(function (k) { RV_KIND[k[0]] = k[1]; });
+  var RV_KCLS = { "내방": "visit", "공개": "open", "외부": "ext" };
   function reviewCard(r) {
     var c = el("article", "rv tch__rv");
     var h = el("p", "rv__head");
     h.appendChild(el("b", null, r.company));
-    if (r.kind) h.appendChild(el("span", "rv__kind rv__kind--" + ({ "내방": "visit", "공개": "open" }[r.kind] || "hq"), RV_KIND[r.kind] || r.kind));
+    if (r.kind) h.appendChild(el("span", "rv__kind rv__kind--" + (RV_KCLS[r.kind] || "hq"), RV_KIND[r.kind] || r.kind));
     h.appendChild(el("span", "rv__tag", r.name + (r.teacher ? " · 담당 " + r.teacher : "")));
     c.appendChild(h);
-    c.appendChild(el("p", "rv__when", "📅 오디션 본 날 · " + String(r.date).slice(0, 4) + "년 " + dayLabel(r.date)));
+    c.appendChild(el("p", "rv__when", "📅 오디션 본 날 · " + String(r.date).slice(0, 4) + "년 " + dayLabel(r.date) + " · " + (r.by ? "✍️ " + r.by + (r.by === "원장님" ? "" : " 선생님") + " 작성" : "학생이 직접 씀")));
     var info = [r.gender, r.birth, r.height && "키 " + r.height, r.weight && "몸무게 " + r.weight].filter(Boolean).join(" · ");
     if (info) c.appendChild(el("p", "rv__info", info));
     if (r.songVocal || r.songDance || r.songVocal2 || r.songDance2) {
@@ -666,15 +691,136 @@
     });
     return c;
   }
-  function reviewsBox(holder) {
+  function rvField(label, node) { var l = el("label", "sys-field"); l.appendChild(el("span", null, label)); l.appendChild(node); return l; }
+  /** 후기 쓰기 · 고치기 칸. r = 고칠 후기(없으면 새로), ctx = { students, items }, done(saved) */
+  function reviewForm(r, ctx, done) {
+    var f = el("form", "sys rv__form tch__rvform");
+    var today = todayKst();
+    var who = el("select");
+    who.required = true;
+    if (r) {
+      var only = el("option", null, r.name); only.value = r.member || ""; who.appendChild(only); who.disabled = true;
+    } else {
+      var first = el("option", null, ctx.students.length ? "학생 고르기" : "쓸 수 있는 담당 학생이 없어요"); first.value = ""; who.appendChild(first);
+      var groups = {}, order = [];
+      ctx.students.forEach(function (st) { var g = st.teacher || "담당 없음"; if (!groups[g]) { groups[g] = []; order.push(g); } groups[g].push(st); });
+      order.sort().forEach(function (g) {
+        var holder = order.length > 1 ? el("optgroup") : who;
+        if (order.length > 1) { holder.label = g; who.appendChild(holder); }
+        groups[g].forEach(function (st) { var o = el("option", null, st.name); o.value = st.id; holder.appendChild(o); });
+      });
+    }
+    f.appendChild(rvField("학생", who));
+    var kindSet = el("fieldset", "apply__set rv__kindset");
+    kindSet.appendChild(el("legend", null, "어떤 오디션이었나요?"));
+    var kindRow = el("div", "sys-radios apply__radios");
+    RV_KINDS.forEach(function (k) {
+      var l = el("label"), ra = el("input");
+      ra.type = "radio"; ra.name = "rvkind"; ra.value = k[0]; ra.required = true;
+      if (r && r.kind === k[0]) ra.checked = true;
+      l.appendChild(ra);
+      l.appendChild(document.createTextNode(" " + k[1]));
+      kindRow.appendChild(l);
+    });
+    kindSet.appendChild(kindRow);
+    kindSet.appendChild(el("p", "sys-note", "외부 오디션 = 방송 · 대회 · 다른 곳에서 본 오디션처럼 위 세 가지가 아닌 것"));
+    f.appendChild(kindSet);
+    var gender = el("select"); gender.required = true;
+    [["", "골라주세요"], ["여", "여"], ["남", "남"]].forEach(function (g) { var o = el("option", null, g[1]); o.value = g[0]; gender.appendChild(o); });
+    var birth = el("input"); birth.maxLength = 20; birth.placeholder = "예) 2009.03.15 (모르면 비워 두기)";
+    var ht = el("input"); ht.maxLength = 20; ht.placeholder = "예) 165cm (선택)";
+    var wt = el("input"); wt.maxLength = 20; wt.placeholder = "예) 48kg (선택)";
+    function prefill(src) { gender.value = src.gender || ""; birth.value = src.birth || ""; ht.value = src.height || ""; wt.value = src.weight || ""; }
+    if (r) prefill(r);
+    // 학생을 고르면 그 학생의 가장 최근 후기에서 성별 · 생년월일 · 키 · 몸무게를 미리 채워요
+    who.addEventListener("change", function () {
+      var last = ctx.items.filter(function (x) { return x.member && x.member === who.value; })[0];
+      if (last) prefill(last);
+    });
+    var row1 = el("div", "sys-row");
+    row1.appendChild(rvField("성별", gender));
+    row1.appendChild(rvField("생년월일", birth));
+    f.appendChild(row1);
+    var rowHw = el("div", "sys-row");
+    rowHw.appendChild(rvField("키", ht));
+    rowHw.appendChild(rvField("몸무게", wt));
+    f.appendChild(rowHw);
+    var co = el("input"); co.maxLength = 60; co.required = true; co.placeholder = "예) SM 엔터테인먼트"; co.value = r ? r.company : "";
+    var day = el("input"); day.type = "date"; day.value = r ? r.date : ""; day.max = today; day.required = true;
+    var row2 = el("div", "sys-row");
+    row2.appendChild(rvField("기획사 · 오디션 이름", co));
+    row2.appendChild(rvField("오디션 본 날짜", day));
+    f.appendChild(row2);
+    var songs = [["songVocal", "준비한 곡 · 보컬곡", "예) 아이유 - 밤편지 (1절 + 후렴)"], ["songDance", "준비한 곡 · 댄스곡", "없으면 비워 두기"],
+      ["songVocal2", "추가 곡 · 보컬곡", "없으면 비워 두기"], ["songDance2", "추가 곡 · 댄스곡", "없으면 비워 두기"]];
+    var boxes = {}, rowS = null;
+    songs.forEach(function (x, i) {
+      var inp = el("input"); inp.maxLength = 300; inp.placeholder = x[2]; inp.value = r && r[x[0]] || "";
+      boxes[x[0]] = inp;
+      if (i % 2 === 0) { rowS = el("div", "sys-row"); f.appendChild(rowS); }
+      rowS.appendChild(rvField(x[1], inp));
+    });
+    RV_TEXT.forEach(function (x) {
+      var ta = el("textarea"); ta.rows = x[4]; ta.maxLength = x[3]; ta.placeholder = x[2]; ta.value = r && r[x[0]] || "";
+      boxes[x[0]] = ta;
+      f.appendChild(rvField(x[1], ta));
+    });
+    var btns = el("div", "sys-row rv__btns");
+    var save = el("button", "sys-btn", r ? "고친 내용 저장" : "후기 저장");
+    save.type = "submit";
+    btns.appendChild(save);
+    var cancel = button("닫기", "sys-btn sys-btn--ghost");
+    cancel.addEventListener("click", function () { done(false); });
+    btns.appendChild(cancel);
+    f.appendChild(btns);
+    var note = el("p", "sys-msg");
+    note.setAttribute("role", "status");
+    f.appendChild(note);
+    f.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var picked = f.querySelector("[name=rvkind]:checked");
+      if (!r && !who.value) return say(note, "학생을 골라주세요.", "error");
+      if (!picked) return say(note, "어떤 오디션이었는지 골라주세요.", "error");
+      if (!day.value) return say(note, "오디션 본 날짜를 골라주세요.", "error");
+      var data = { kind: picked.value, gender: gender.value, birth: birth.value, height: ht.value, weight: wt.value, company: co.value, date: day.value };
+      Object.keys(boxes).forEach(function (k) { data[k] = boxes[k].value; });
+      save.disabled = true;
+      say(note, "저장하는 중…");
+      LeeshAPI.rpc("teacher_review_save", { p_review: r ? r.id : null, p_member: r ? null : who.value, p_data: data }, undefined, { retry: 1 }).then(function (res) {
+        save.disabled = false;
+        if (!res.ok) return say(note, res.error, "error");
+        done(true);
+      });
+    });
+    return f;
+  }
+  function reviewsBox(holder, openIt, flash) {
     LeeshAPI.rpc("teacher_reviews", {}).then(function (res) {
       if (!res.ok) return;
-      var items = res.items || [];
+      var items = res.items || [], ctx = { students: res.students || [], items: items };
       holder.textContent = "";
       var box = el("details", "tch__rvbox");
-      box.appendChild(el("summary", "tch__rvsum", "📝 학생 오디션 후기 " + items.length + "개"));
-      box.appendChild(el("p", "sys-note", "학생들이 내 폴더에서 쓴 오디션 후기예요. 선생님들과 학원만 보고, 다른 학생 · 학부모에게는 보이지 않아요."));
-      if (!items.length) { box.appendChild(el("p", "book__empty", "아직 학생이 쓴 후기가 없어요.")); holder.appendChild(box); return; }
+      box.id = "tchReviews";
+      box.open = !!openIt;
+      box.appendChild(el("summary", "tch__rvsum", "📝 오디션 후기 쓰기 · 보기 (" + items.length + "개)"));
+      box.appendChild(el("p", "sys-note", "학생이 오디션을 보고 오면 담당 선생님이 여기에 후기를 적어요. 선생님들과 학원만 보고, 학생 · 학부모에게는 보이지 않아요." +
+        (res.month_count != null ? " · 이번 달 내가 쓴 후기 " + res.month_count + "개" : "")));
+      var msg = el("p", "sys-msg" + (flash ? " sys-msg--ok" : ""), flash || "");
+      msg.setAttribute("role", "status");
+      box.appendChild(msg);
+      var writeBtn = button("✏️ 새 오디션 후기 쓰기", "sys-btn tch__rvwrite");
+      var formSlot = el("div");
+      writeBtn.addEventListener("click", function () {
+        writeBtn.hidden = true;
+        formSlot.textContent = "";
+        formSlot.appendChild(reviewForm(null, ctx, function (saved) {
+          if (saved) return reviewsBox(holder, true, "후기를 저장했어요.");
+          formSlot.textContent = ""; writeBtn.hidden = false;
+        }));
+      });
+      box.appendChild(writeBtn);
+      box.appendChild(formSlot);
+      if (!items.length) { box.appendChild(el("p", "book__empty", "아직 쓴 후기가 없어요.")); holder.appendChild(box); return; }
       var bar = el("div", "tch__rvbar");
       var q = el("input", "tch__find");
       q.type = "search";
@@ -685,12 +831,18 @@
       mine.type = "checkbox";
       mineL.appendChild(mine);
       mineL.appendChild(document.createTextNode(" 내 담당 학생만"));
+      var ownL = el("label", "tch__rvmine");
+      var own = el("input");
+      own.type = "checkbox";
+      ownL.appendChild(own);
+      ownL.appendChild(document.createTextNode(" 내가 쓴 후기만"));
       bar.appendChild(q);
       bar.appendChild(mineL);
+      bar.appendChild(ownL);
       box.appendChild(bar);
-      // 내방 / 본사 고르는 탭 (원장님 2026-11-18)
+      // 오디션 종류 탭 (원장님 2026-11-18 · 외부 오디션은 2026-12-08)
       var kind = "", kinds = el("div", "rv__kinds");
-      [["", "전체"], ["내방", "🏫 학원 내방"], ["본사", "🏢 본사"], ["공개", "📣 공개"]].forEach(function (k) {
+      [["", "전체"], ["내방", "🏫 학원 내방"], ["본사", "🏢 본사"], ["공개", "📣 공개"], ["외부", "🌍 외부"]].forEach(function (k) {
         var n = k[0] ? items.filter(function (r) { return r.kind === k[0]; }).length : items.length;
         var b = el("button", "rv__kindtab" + (k[0] === kind ? " is-on" : ""), k[1] + " " + n);
         b.type = "button";
@@ -708,21 +860,46 @@
       more.type = "button";
       box.appendChild(more);
       var shown = 10;
+      function card(r) {
+        var c = reviewCard(r);
+        if (!r.own) return c;
+        // 내가 쓴 후기: 고치기 · 지우기 (두 번 누르기)
+        var tools = el("p", "rv__tools"), n2 = el("p", "sys-msg");
+        var edit = button("고치기", "sys-link"), del = button("지우기", "sys-link fold__del");
+        edit.addEventListener("click", function () {
+          var f = reviewForm(r, ctx, function (saved) { if (saved) reviewsBox(holder, true, "고친 내용을 저장했어요."); else f.replaceWith(c); });
+          c.replaceWith(f);
+        });
+        del.addEventListener("click", function () {
+          if (del.getAttribute("data-armed") !== "1") { del.setAttribute("data-armed", "1"); del.textContent = "한 번 더 누르면 지워요"; return; }
+          LeeshAPI.rpc("teacher_review_delete", { p_review: r.id }).then(function (res2) {
+            if (!res2.ok) return say(n2, res2.error, "error");
+            reviewsBox(holder, true, "후기를 지웠어요.");
+          });
+        });
+        tools.appendChild(edit);
+        tools.appendChild(del);
+        c.appendChild(tools);
+        c.appendChild(n2);
+        return c;
+      }
       function draw() {
         var w = q.value.trim();
         var hit = items.filter(function (r) {
           if (mine.checked && !r.mine) return false;
+          if (own.checked && !r.own) return false;
           if (kind && r.kind !== kind) return false;
           if (!w) return true;
           return [r.company, r.name, r.songVocal, r.songDance, r.songVocal2, r.songDance2].some(function (v) { return v && String(v).indexOf(w) !== -1; });
         });
         listEl.textContent = "";
         if (!hit.length) listEl.appendChild(el("p", "book__empty", "찾는 후기가 없어요."));
-        hit.slice(0, shown).forEach(function (r) { listEl.appendChild(reviewCard(r)); });
+        hit.slice(0, shown).forEach(function (r) { listEl.appendChild(card(r)); });
         more.hidden = hit.length <= shown;
       }
       q.addEventListener("input", function () { shown = 10; draw(); });
       mine.addEventListener("change", function () { shown = 10; draw(); });
+      own.addEventListener("change", function () { shown = 10; draw(); });
       more.addEventListener("click", function () { shown += 20; draw(); });
       draw();
       holder.appendChild(box);
@@ -872,7 +1049,7 @@
     app.appendChild(header());
     var back = button("← 담당 학생", "sys-link tch__back");
     // 쓰던 일지는 저장하고 나가요 (인터넷이 약하면 이 기기에 보관한 채로)
-    back.addEventListener("click", function () { (book.page ? book.page.leave() : Promise.resolve(true)).then(function (ok) { if (ok !== false) start(); }); });
+    back.addEventListener("click", function () { leaveAll(book).then(function (ok) { if (ok !== false) start(); }); });
     app.appendChild(back);
     app.appendChild(el("h3", "tch__name", s.name + (s.status !== "재원" ? " (" + s.status + ")" : "")));
     // 맨 위 한눈에 보기: 저번 시간 수업 내용 + 최근 연습 일지 + 레퍼토리 (원장님 2026-10-29: 수업하면서 한 화면에)
@@ -881,9 +1058,15 @@
     app.appendChild(slot);
 
     book.go = function (target) {
-      var leaving = book.page ? book.page.leave() : Promise.resolve(true);
+      // 아래 "곡·자료"에서 같은 시트를 고치는 중이면 그쪽을 저장하고 닫은 뒤에 (한 시트를 두 곳에서 고치지 않게)
+      var same = target && target.kind === "s" && book.inline && book.inline.id === target.obj.id;
+      var leaving = (same ? book.inline.close() : Promise.resolve(true)).then(function (ok0) {
+        if (ok0 === false) return false;
+        return book.page ? book.page.leave() : true;
+      });
       return leaving.then(function (ok) {
         if (ok === false) return; // 저장이 안 됐으면 (너무 긴 칸 등) 그대로 둬요
+        book.curSheet = target && target.kind === "s" ? target.obj.id : null;
         var p = target && target.kind === "s" ? sheetForm(book, target.obj) : noteForm(book, target ? target.obj : null, target && target.draft, target && target.fresh);
         slot.textContent = "";
         slot.appendChild(p.node);
@@ -1052,7 +1235,7 @@
   /** 시트 통째로 복사본 (선생님 의견 2026-11-07 "시트 자체 복사가 안 돼요", 구글시트의 "복사본 만들기"처럼).
    *  일지 → 오늘 날짜 새 일지 "○○ 사본" (수업 날짜 칸에서 바꾸기) · 곡·자료 → 새 시트 "○○ 사본". 둘 다 맨 왼쪽 탭. */
   function dupTab(book, e, label) {
-    (book.page ? book.page.leave() : Promise.resolve(true)).then(function (ok) {
+    leaveAll(book).then(function (ok) {
       if (ok === false) return; // 지금 시트가 저장이 안 됐으면 그대로
       if (e.kind === "s") {
         var x = e.obj;
@@ -1378,6 +1561,14 @@
     };
   }
 
+  /** 위쪽 시트 + 아래 곡·자료에서 고치던 것까지 저장하고 나가도 되는지 */
+  function leaveAll(book) {
+    return (book.page ? book.page.leave() : Promise.resolve(true)).then(function (ok) {
+      if (ok === false) return false;
+      return book.inline ? book.inline.leave() : ok;
+    });
+  }
+
   /** 곡·자료 한 장 (노래 가사 · 발성 · OT · 양식 …): 아래 탭에서 열고 고쳐요. 구글시트에서 온 탭을 고치면 그 뒤로 시트가 덮지 않아요. */
   function sheetForm(book, x) {
     var s = book.s;
@@ -1524,33 +1715,72 @@
     return box;
   }
 
-  /** 곡·자료: 선생님 구글시트의 날짜 아닌 탭 (곡 가사 · 곡별 피드백 · OT · 발성 · 알림장). 보기만, 누르면 열려요. */
+  /** 곡·자료: 선생님 구글시트의 날짜 아닌 탭 (곡 가사 · 곡별 피드백 · OT · 발성 · 알림장).
+   *  누르면 그 자리에서 바로 고칠 수 있는 시트로 열려요 (선생님 의견 2026-12-08: "이 시트 열어서 고치기"를 한 번 더 누르지 않게). 저절로 저장. */
   function sheetPage(page, sheets, book) {
     if (!sheets.length) {
       page.appendChild(el("p", "book__empty", "아직 없어요. 선생님 구글시트의 곡 · OT · 발성 탭이 여기에 저절로 들어와요."));
       return;
     }
-    page.appendChild(el("p", "sys-note", "선생님 구글시트에서 1시간마다 저절로 가져와요. 위쪽 시트 아래 탭에서 열면 바로 고칠 수 있어요 (고친 탭은 그 뒤로 구글시트가 덮지 않아요)."));
-    var chips = el("div", "sys-chips tch__sheetchips"), box = el("div", "tch__sheetview"), cache = {};
+    page.appendChild(el("p", "sys-note", "이름을 누르면 바로 고칠 수 있는 시트로 열려요 (저절로 저장). 구글시트에서 가져온 탭을 고치면 그 뒤로는 구글시트가 덮지 않아요."));
+    var chips = el("div", "sys-chips tch__sheetchips"), box = el("div", "tch__sheetview"), seq = 0;
+    function press(b) { chips.querySelectorAll("button").forEach(function (y) { y.setAttribute("aria-pressed", y === b ? "true" : "false"); }); }
     sheets.forEach(function (x) {
       var b = button(x.title, "sys-chip");
       b.setAttribute("aria-pressed", "false");
       b.addEventListener("click", function () {
-        chips.querySelectorAll("button").forEach(function (y) { y.setAttribute("aria-pressed", y === b ? "true" : "false"); });
-        box.textContent = "";
-        box.appendChild(el("p", "sys-note", "불러오는 중…"));
-        (cache[x.id] ? Promise.resolve(cache[x.id]) : LeeshAPI.rpc("teacher_lesson_sheet", { p_id: x.id })).then(function (res) {
+        var my = ++seq;
+        // 고치던 다른 시트는 저장하고 닫아요
+        (book.inline ? book.inline.close() : Promise.resolve(true)).then(function (ok) {
+          if (ok === false || my !== seq) return;
+          press(b);
           box.textContent = "";
-          if (!res.ok) { box.appendChild(el("p", "sys-msg sys-msg--error", res.error)); return; }
-          cache[x.id] = res;
-          box.appendChild(el("h4", "tch__minihead", res.title));
-          box.appendChild(LeeshGrid.view(res.sheet));
-          var go = button("이 시트 열어서 고치기", "sys-link");
-          go.addEventListener("click", function () {
-            var obj = book.sheets.filter(function (y) { return y.id === x.id; })[0] || x;
-            book.go({ kind: "s", id: x.id, obj: obj }).then(function (p) { if (p) p.node.scrollIntoView({ behavior: "smooth", block: "start" }); });
+          var obj = book.sheets.filter(function (y) { return y.id === x.id; })[0] || x;
+          if (book.curSheet === x.id && book.page) {
+            // 같은 시트가 위쪽 시트 칸에 이미 열려 있음 → 한 시트를 두 곳에서 고치지 않게 위로 안내
+            box.appendChild(el("p", "sys-note", "이 시트는 위쪽 시트 칸에 이미 열려 있어요. 거기서 바로 고치면 돼요."));
+            book.page.node.scrollIntoView({ behavior: "smooth", block: "start" });
+            return;
+          }
+          box.appendChild(el("p", "sys-note", "불러오는 중…"));
+          (obj.data ? Promise.resolve({ ok: true, sheet: obj.data, src: obj.src, siteEdited: obj.siteEdited }) : LeeshAPI.rpc("teacher_lesson_sheet", { p_id: x.id }, undefined, { retry: 2 })).then(function (res) {
+            if (my !== seq) return;
+            box.textContent = "";
+            if (!res.ok) { box.appendChild(el("p", "sys-msg sys-msg--error", res.error)); return; }
+            obj.data = res.sheet;
+            var key = book.s.id + ":s:" + x.id, kept = draftGet(key), sv = null;
+            var wrap = el("div", "sys tch__form tch__inline");
+            wrap.appendChild(el("h4", "tch__minihead", "곡·자료 · " + (obj.title || x.title)));
+            if (res.src && !res.siteEdited) wrap.appendChild(el("p", "sys-note tch__src", "선생님 구글시트에서 가져온 탭이에요. 여기서 고치면 그 뒤로는 구글시트 내용으로 바뀌지 않아요."));
+            var grid = LeeshGrid.editor({ data: kept && kept.a ? kept.a.p_sheet : res.sheet, onInput: function () { sv.later(); } });
+            var msg = el("p", "sys-msg");
+            msg.setAttribute("role", "status");
+            wrap.appendChild(grid.node);
+            wrap.appendChild(msg);
+            box.appendChild(wrap);
+            sv = saver({
+              key: key, msg: msg,
+              check: function () { var long = grid.over(); return long ? long + " 칸이 너무 길어요 (한 칸에 5000자까지)." : null; },
+              args: function () { return { p_member: book.s.id, p_id: x.id, p_sheet: grid.get() }; },
+              call: function (a) { return LeeshAPI.rpc("teacher_sheet_save", a, undefined, { retry: 2 }); },
+              saved: function (r, a) { obj.data = a.p_sheet; if (obj.src) obj.siteEdited = true; }
+            });
+            var me = {
+              id: x.id,
+              leave: function () { return me.close(); },
+              /** 저장하고 닫기 (다른 시트를 열거나, 같은 시트를 위쪽 탭에서 열 때, 학생 화면을 나갈 때) */
+              close: function () {
+                return sv.leave().then(function (ok2) {
+                  if (ok2 === false) return false;
+                  sv.stop();
+                  if (book.inline === me) { book.inline = null; box.textContent = ""; press(null); }
+                  return true;
+                });
+              }
+            };
+            book.inline = me;
+            if (kept && kept.a) setTimeout(function () { sv.push(false); }, 300);
           });
-          box.appendChild(go);
         });
       });
       chips.appendChild(b);

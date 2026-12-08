@@ -829,7 +829,7 @@
     };
   })());
 
-  /* ================================================================ 12. 4줄 리듬 게임 (펌프처럼: 곡 4개 · 난이도 4단계 · 롱노트, 원장님 2026-12-01) */
+  /* ================================================================ 12. 4줄 리듬 게임 (펌프처럼: 곡 11개(장르 11가지, 2026-12-08) · 난이도 4단계 · 롱노트, 원장님 2026-12-01) */
   // 곡은 모두 이 파일에서 직접 만든 연주(코드 진행 · 베이스 · 멜로디 · 드럼)예요. 남의 노래는 안 씀.
   var TRACKS = [
     { id: "sunny", name: "Sunny Step", genre: "팝", bpm: 112, seed: 11, key: 60, bars: 32,
@@ -839,7 +839,22 @@
     { id: "neon", name: "Neon Rush", genre: "EDM", bpm: 128, seed: 37, key: 53, bars: 36,
       prog: [[0, 3, 7], [8, 12, 15], [3, 7, 10], [10, 14, 17]], lead: "sawtooth", color: "#7FB7E6" },
     { id: "boss", name: "Final Stage", genre: "보스", bpm: 150, seed: 53, key: 62, bars: 40,
-      prog: [[0, 3, 7], [10, 14, 17], [8, 12, 15], [7, 11, 14]], lead: "square", color: "#E7867A" }
+      prog: [[0, 3, 7], [10, 14, 17], [8, 12, 15], [7, 11, 14]], lead: "square", color: "#E7867A" },
+    // 장르 더하기 (학생 의견 2026-12-08): 아래 곡은 style 규칙(styleStep)으로 드럼 · 베이스 · 반주를 만듦. 모두 직접 만든 연주.
+    { id: "ballad", name: "Winter Letter", genre: "발라드", bpm: 76, seed: 71, key: 60, bars: 22, intro: 2, style: "ballad", dense: 0.8,
+      scale: [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19], prog: [[0, 4, 7], [9, 12, 16], [5, 9, 12], [7, 11, 14]], lead: "triangle", pad: ["sine", 0.07, 12, 12], color: "#C9B6E4" },
+    { id: "rock", name: "Garage Shout", genre: "록", bpm: 144, seed: 83, key: 52, bars: 38, style: "rock",
+      scale: [0, 3, 5, 7, 10, 12, 15, 17, 19], prog: [[0, 7, 12], [8, 15, 20], [3, 10, 15], [10, 17, 22]], lead: "sawtooth", pad: ["sawtooth", 0.045, 1.6, 1.3], color: "#D96C5F" },
+    { id: "hiphop", name: "Boom Bap Alley", genre: "힙합", bpm: 92, seed: 97, key: 57, bars: 24, intro: 2, style: "hiphop", swing: [2, 1, 0.3],
+      prog: [[0, 3, 7, 10], [8, 12, 15, 19], [5, 8, 12, 15], [7, 10, 14, 17]], lead: "square", pad: ["triangle", 0.07, 13, 6], color: "#8E9AAF" },
+    { id: "trot", name: "Ppongjjak Express", genre: "트로트", bpm: 136, seed: 101, key: 57, bars: 36, style: "trot",
+      scale: [0, 2, 3, 5, 7, 8, 11, 12, 14, 15, 17, 19], prog: [[0, 3, 7], [5, 8, 12], [7, 11, 14], [0, 3, 7]], lead: "square", pad: ["square", 0.03, 1.1, 1.1], color: "#E58FB1" },
+    { id: "latin", name: "Tropical Fiesta", genre: "라틴", bpm: 104, seed: 113, key: 59, bars: 28, intro: 2, style: "latin",
+      prog: [[0, 3, 7], [8, 12, 15], [3, 7, 10], [10, 14, 17]], lead: "triangle", pad: ["triangle", 0.06, 1.3, 1.3], color: "#F29E4C" },
+    { id: "swing", name: "Swing Cat", genre: "재즈 스윙", bpm: 138, seed: 127, key: 58, bars: 36, style: "swing", swing: [4, 2, 0.67], grid: 2, dense: 1.25,
+      scale: [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19], prog: [[2, 5, 9, 12], [7, 11, 14, 17], [0, 4, 7, 11], [9, 13, 16, 19]], lead: "triangle", pad: ["sine", 0.07, 2.2, 2.2], color: "#B9A27A" },
+    { id: "city", name: "City Lights", genre: "시티팝 · 디스코", bpm: 120, seed: 131, key: 60, bars: 32, style: "disco",
+      scale: [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19], prog: [[5, 9, 12, 16], [7, 11, 14, 17], [4, 7, 11, 14], [9, 12, 16, 19]], lead: "triangle", pad: ["sine", 0.06, 3, 1.4], color: "#6EC6C0" }
   ];
   var LEVELS = [
     { id: "easy", name: "쉬움", lv: 3, travel: 1.8, step: 4, double: 0, hold: false, trill: false },
@@ -847,16 +862,85 @@
     { id: "hard", name: "어려움", lv: 10, travel: 1.15, step: 1, double: 0.25, hold: true, trill: false },
     { id: "crazy", name: "지옥", lv: 14, travel: 0.95, step: 1, double: 0.4, hold: true, trill: true }
   ];
+  /** 새 장르의 한 칸(16분음표): 드럼(k 킥 · s 스네어 · h 하이햇 · o 열린 하이햇 · r 림 · c 박수) · 베이스 · 반주. */
+  function styleStep(tr, i, b, p, ch, light, last, nextRoot) {
+    var d = [], bass = null, bl = 0, chord = null, arp = null, cho = p.indexOf("chorus") === 0, root = tr.key - 24 + ch[0];
+    function on() { for (var k = 0; k < arguments.length; k++) if (arguments[k] === i) return true; return false; }
+    switch (tr.style) {
+      case "ballad": // 느린 8비트 + 피아노처럼 코드 음을 하나씩
+        if (on(0, 8) || (cho && i === 7)) d.push("k");
+        if (on(4, 12)) d.push(cho ? "s" : "r");
+        if (i % 2 === 0) d.push("h");
+        if (on(0, 8)) { bass = root; bl = 6; }
+        if (cho && i === 14) { bass = root + 7; bl = 1.8; }
+        if (i === 0) chord = ch;
+        if (i % 2 === 0) arp = tr.key + ch[[0, 1, 2, 1, 0, 2, 1, 2][i / 2] % ch.length] + (i === 8 ? 12 : 0);
+        break;
+      case "rock": // 8비트 록: 파워 코드 + 8분음표 베이스
+        if (on(0, 8, 10) || (cho && i === 6)) d.push("k");
+        if (on(4, 12)) d.push("s");
+        if (i % 2 === 0) d.push(cho && i === 0 ? "o" : "h");
+        if (i % 2 === 0) { bass = root; bl = 1.6; }
+        if (cho ? on(0, 3, 6, 8, 11, 14) : on(0, 8)) chord = ch;
+        break;
+      case "hiphop": // 붐뱁: 느긋한 킥 + 박수 섞인 스네어
+        if (b % 2 === 0 ? on(0, 7, 10) : on(0, 3, 10, 11)) { d.push("k"); bass = root; bl = 3; }
+        if (on(4, 12)) { d.push("s"); d.push("c"); }
+        if (i % 2 === 0 || (i === 15 && b % 2 === 1)) d.push("h");
+        if (cho && i === 14) d.push("o");
+        if (i === 0 || (cho && i === 8)) chord = ch;
+        break;
+      case "trot": // 뽕짝: 쿵(베이스) 짝(코드) 쿵 짝
+        if (i % 8 === 0) { d.push("k"); bass = root; bl = 3; }
+        if (i % 8 === 4) { d.push("s"); bass = root - 5; bl = 3; }
+        if (i % 4 === 2) { d.push("h"); chord = ch; }
+        if (cho && i % 4 === 0) d.push("h");
+        if (cho && i === 15) d.push("s");
+        break;
+      case "latin": // 뎀보우 리듬 (쿵 . . 따 쿵 . 따 .)
+        if (i % 4 === 0) d.push("k");
+        if (on(3, 6, 11, 14)) d.push("s");
+        if (i % 2 === 0 || cho) d.push("h");
+        if (on(0, 8)) { bass = root; bl = 2.5; }
+        if (on(3, 11)) { bass = root + 7; bl = 2.5; }
+        if (on(6, 14)) { bass = root + 12; bl = 1.8; }
+        if (cho ? on(2, 6, 10, 14) : on(0, 6)) chord = ch;
+        break;
+      case "swing": // 스윙: 라이드 심벌 + 걸어가는 베이스
+        if (i % 4 === 0 || i % 8 === 6) d.push("h");
+        if (i % 8 === 4) d.push("r");
+        if (i === 0) d.push("k");
+        if ((b % 4 === 3 && i === 14) || (cho && b % 2 === 1 && i === 6)) d.push("s");
+        if (i % 4 === 0) { bass = [root, root + ch[1] - ch[0], root + ch[2] - ch[0], nextRoot - 1][i / 4]; bl = 3.4; }
+        if (i === 6 || (cho && i === 14)) chord = ch;
+        break;
+      case "disco": // 네 박 킥 + 엇박 열린 하이햇 + 옥타브 베이스
+        if (i % 4 === 0) d.push("k");
+        if (on(4, 12)) { d.push("s"); d.push("c"); }
+        if (i % 4 === 2) d.push("o");
+        if (cho && i % 2 === 1) d.push("h");
+        if (i % 2 === 0) { bass = root + (i % 4 === 2 ? 12 : 0); bl = 1.6; }
+        if (i === 0 || (cho ? on(3, 6, 11, 14) : on(6, 14))) chord = ch;
+        break;
+    }
+    if (light) { // 인트로 앞쪽: 드럼은 가볍게, 베이스는 첫 박만
+      d = d.filter(function (k) { return k === "h" || k === "r" || k === "o"; });
+      if (i !== 0) bass = null; else bl = Math.max(bl, 6);
+    }
+    if (p === "break") { if (i >= 8) d = []; bass = null; chord = null; arp = null; }
+    if (last && i > 0) { d = []; bass = null; chord = null; arp = null; }
+    return { d: d, bass: bass, bl: bl, chord: chord, arp: arp };
+  }
   /** 곡 하나의 악보: 16분음표 칸마다 드럼 · 베이스 · 코드 · 멜로디. 같은 씨앗이면 늘 같은 곡. */
   function compose(tr) {
     var seed = tr.seed;
     function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
-    var bars = tr.bars, steps = bars * 16, ev = [], mel = [];
+    var bars = tr.bars, steps = bars * 16, ev = [], mel = [], IN = tr.intro || 4, dn = tr.dense || 1;
     // 구간: 인트로 4 · 벌스 · 후렴 · 쉬는 2마디 · 후렴 · 끝 2마디
     function part(b) {
-      if (b < 4) return "intro";
+      if (b < IN) return "intro";
       if (b >= bars - 2) return "outro";
-      var mid = Math.floor((bars - 6) / 2) + 4;
+      var mid = Math.floor((bars - IN - 2) / 2) + IN;
       if (b < mid - 4) return "verse";
       if (b < mid) return "chorus";
       if (b < mid + 2) return "break";
@@ -872,16 +956,21 @@
       m[0] = 1;
       return m;
     }
-    var motifs = { verse: motif(0.75), chorus: motif(1.15), chorus2: motif(1.3) };
+    var motifs = { verse: motif(0.75 * dn), chorus: motif(1.15 * dn), chorus2: motif(1.3 * dn) };
     var scale = [0, 2, 3, 5, 7, 8, 10, 12, 14, 15, 17, 19]; // 자연단음계 기준 (밝은 곡은 아래서 바꿈)
     if (tr.id === "sunny") scale = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19];
+    if (tr.scale) scale = tr.scale;
     var prevNote = 7;
     for (var b = 0; b < bars; b++) {
       var p = part(b), ch = tr.prog[b % tr.prog.length];
       for (var i = 0; i < 16; i++) {
-        var s = b * 16 + i, d = [];
+        var s = b * 16 + i, d = [], st = null;
+        if (tr.style) {
+          st = styleStep(tr, i, b, p, ch, p === "intro" && b < IN / 2, p === "outro" && b === bars - 1, tr.key - 24 + tr.prog[(b + 1) % tr.prog.length][0]);
+          d = st.d;
+        }
         // 드럼
-        if (p !== "break" || i < 8) {
+        if (!st && (p !== "break" || i < 8)) {
           if (i % 4 === 0 && (p !== "intro" || i === 0 || b >= 2)) d.push("k");
           if (tr.id === "funk" && (i === 10 || i === 3)) d.push("k");
           if (tr.id === "neon" && p.indexOf("chorus") === 0 && i % 4 === 0) d.push("k");
@@ -892,7 +981,8 @@
         if (p === "break" && b % 2 === 1 && i >= 8 && i % 2 === 0) d.push("s"); // 쉬는 구간 끝 스네어 몰아치기
         // 베이스 · 코드
         var bass = null, chord = null;
-        if (p !== "break" && !(p === "outro" && b === bars - 1 && i > 0)) {
+        if (st) { bass = st.bass; chord = st.chord; }
+        else if (p !== "break" && !(p === "outro" && b === bars - 1 && i > 0)) {
           if (tr.id === "funk" ? [0, 3, 6, 10, 12, 14].indexOf(i) >= 0 : i % 4 === 0 || (tr.bpm >= 128 && i % 2 === 0)) bass = tr.key - 24 + ch[0] + (i === 14 && tr.id === "funk" ? 12 : 0);
           if (i === 0 || (p.indexOf("chorus") === 0 && (i === 6 || i === 10)) || (tr.id === "funk" && (i === 4 || i === 12))) chord = ch;
         }
@@ -901,6 +991,7 @@
         if (motifs[p]) {
           var hit = motifs[p][s % 32];
           if (b % 4 === 3 && i >= 12) hit = i === 12 ? 2 : 0; // 4마디마다 숨 쉬기
+          if (tr.grid && i % tr.grid) hit = 0; // 스윙: 8분음표 자리만
           if (hit) {
             var tones = ch.map(function (x) { return x % 12; });
             var target = prevNote + Math.round((rnd() - 0.5) * 6);
@@ -915,7 +1006,11 @@
             len = hit === 2 ? 4 : 1;
           }
         }
-        ev.push({ s: s, drum: d.filter(Boolean), bass: bass, chord: chord, note: note, len: len, part: p });
+        var one = { s: s, drum: d.filter(Boolean), bass: bass, chord: chord, note: note, len: len, part: p };
+        if (st && st.bl) one.bl = st.bl;
+        if (st && st.arp != null) one.arp = st.arp;
+        if (tr.swing && i % tr.swing[0] === tr.swing[1]) one.o = tr.swing[2]; // 스윙: 엇박을 조금 늦게
+        ev.push(one);
         if (note != null) mel.push({ s: s, note: note, len: len, part: p });
       }
     }
@@ -941,7 +1036,7 @@
       return true;
     }
     song.ev.forEach(function (e) {
-      var t = e.s * sp, onGrid = e.s % L.step === 0, chorus = e.part.indexOf("chorus") === 0;
+      var t = (e.s + (e.o || 0)) * sp, onGrid = e.s % L.step === 0, chorus = e.part.indexOf("chorus") === 0;
       if (e.note != null && onGrid) {
         var lane = laneOf(e.note), hold = L.hold && e.len >= 4 ? e.len * sp * 0.9 : 0;
         if (add(t, lane, hold) && chorus && e.s % 16 === 0 && rnd() < L.double * 2) add(t, (lane + 2) % 4, 0);
@@ -974,9 +1069,12 @@
     function bestKey() { return "lanes_" + TRACKS[ti].id + "_" + LEVELS[li].id; }
     function drawPick() {
       pickT.textContent = ""; pickL.textContent = "";
-      pickT.appendChild(el("span", "g2__llab", "곡"));
+      pickT.className = "g2__lpick g2__lpick--tracks";
       TRACKS.forEach(function (tr, i) {
-        var b = btn(tr.name + " · " + tr.genre + " " + tr.bpm, "game__btn--ghost g2__lbtn" + (i === ti ? " is-on" : ""));
+        var b = btn("", "game__btn--ghost g2__lbtn g2__ltrack" + (i === ti ? " is-on" : ""));
+        b.appendChild(el("b", "g2__lgenre", tr.genre));
+        b.appendChild(el("span", "g2__lname", tr.name + " · " + tr.bpm));
+        b.style.setProperty("--tc", tr.color);
         b.setAttribute("aria-pressed", String(i === ti));
         b.addEventListener("click", function () { if (s) return; ti = i; drawPick(); draw(0); });
         pickT.appendChild(b);
@@ -1010,9 +1108,11 @@
       } else {
         var src = a.createBufferSource(), fl = a.createBiquadFilter();
         src.buffer = noise();
-        fl.type = kind === "h" ? "highpass" : "bandpass";
-        fl.frequency.value = kind === "h" ? 7000 : 1800;
-        g.gain.setValueAtTime(kind === "h" ? 0.14 : 0.45, at); g.gain.exponentialRampToValueAtTime(0.001, at + (kind === "h" ? 0.05 : 0.16));
+        // h 하이햇 · s 스네어 + (새 장르) o 열린 하이햇 · r 림 · c 박수 = [필터, 주파수, 크기, 길이]
+        var K = { h: ["highpass", 7000, 0.14, 0.05], o: ["highpass", 6200, 0.13, 0.2], r: ["bandpass", 2700, 0.22, 0.04], c: ["bandpass", 1250, 0.3, 0.11] }[kind] || ["bandpass", 1800, 0.45, 0.16];
+        fl.type = K[0];
+        fl.frequency.value = K[1];
+        g.gain.setValueAtTime(K[2], at); g.gain.exponentialRampToValueAtTime(0.001, at + K[3]);
         src.connect(fl).connect(g); src.start(at); src.stop(at + 0.2);
       }
     }
@@ -1028,12 +1128,13 @@
     function schedule() {
       var a = A.audio(), tr = TRACKS[s.ti], song = s.chart.song, sp = s.chart.sp;
       while (s.next < song.ev.length) {
-        var e = song.ev[s.next], at = s.t0 + e.s * sp;
+        var e = song.ev[s.next], at = s.t0 + (e.s + (e.o || 0)) * sp, pad = tr.pad || ["sine", 0.06, 3.5, 1.6];
         if (at > a.currentTime + 0.3) break;
         if (at > a.currentTime - 0.02) {
           e.drum.forEach(function (k) { drum(s.out, k, at); });
-          if (e.bass != null) voice(s.out, "triangle", e.bass, at, sp * 1.8, 0.32, 900);
-          if (e.chord) e.chord.forEach(function (x) { voice(s.out, "sine", tr.key + x, at, sp * (e.part.indexOf("chorus") === 0 ? 1.6 : 3.5), 0.06, 1800); });
+          if (e.bass != null) voice(s.out, "triangle", e.bass, at, sp * (e.bl || 1.8), 0.32, 900);
+          if (e.chord) e.chord.forEach(function (x) { voice(s.out, pad[0], tr.key + x, at, sp * (e.part.indexOf("chorus") === 0 ? pad[3] : pad[2]), pad[1], 1800); });
+          if (e.arp != null) voice(s.out, "triangle", e.arp, at, sp * 2.6, 0.09, 2200);
           if (e.note != null) voice(s.out, tr.lead, e.note, at, sp * e.len * 0.92, tr.lead === "sawtooth" || tr.lead === "square" ? 0.07 : 0.14, 3200);
         }
         s.next++;

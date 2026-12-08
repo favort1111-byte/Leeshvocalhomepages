@@ -13708,3 +13708,181 @@ end $$;
 alter table private.admin_log drop constraint admin_log_action_check;
 alter table private.admin_log add constraint admin_log_action_check check (action = any (array['insert', 'update', 'delete', 'view']));
 -- (admin_attendance_status 에 payment_generated · payment_received · payment_students 추가, cron leesh_payment_stale 10분마다 = 마이그레이션 leesh_payment_board_status)
+
+
+-- ===== leesh_review_teacher_write (2026-12-08) =====
+-- 오디션 후기: 외부 오디션 종류 추가 · 학생 작성 막기 · 선생님이 작성 (원장님 2026-12-08)
+alter table public.audition_reviews add column if not exists written_by bigint references public.teachers(id) on delete set null;
+alter table public.audition_reviews drop constraint if exists audition_reviews_kind;
+alter table public.audition_reviews add constraint audition_reviews_kind check (kind is null or kind in ('내방', '본사', '공개', '외부'));
+create index if not exists audition_reviews_written_by on public.audition_reviews (written_by) where written_by is not null;
+
+create or replace function private.review_json(r public.audition_reviews)
+ returns jsonb language sql stable set search_path to ''
+as $function$
+  select jsonb_build_object('id', r.id, 'date', r.audition_date, 'company', r.company, 'kind', r.kind, 'gender', r.gender, 'birth', r.birth, 'height', r.height, 'weight', r.weight,
+    'songVocal', r.song_vocal, 'songDance', r.song_dance, 'songVocal2', r.song_vocal2, 'songDance2', r.song_dance2, 'asked', r.asked, 'tip', r.tip, 'process', r.process, 'note', r.note,
+    'at', r.created_at, 'updated', r.updated_at, 'by', (select t.name from public.teachers t where t.id = r.written_by));
+$function$;
+
+-- 학생: 예전에 직접 쓴 후기만 보기 (선생님이 쓴 것은 안 보임), 새로 쓰기 · 고치기는 막음
+create or replace function public.member_reviews(p_id text, p_pin text)
+ returns jsonb language plpgsql stable security definer set search_path to ''
+as $function$
+declare who jsonb := private.check_ready(p_id, p_pin); m public.members;
+begin
+  if not (who ->> 'ok')::boolean then return who; end if;
+  select * into m from public.members where id = who ->> 'id';
+  return jsonb_build_object('ok', true, 'write', false, 'name', m.name, 'teacher', substring(m.memo from '담당\s*([^\s·,]+)'), 'items', coalesce((
+    select jsonb_agg(private.review_json(r) - 'by' order by r.audition_date desc, r.id desc)
+    from public.audition_reviews r where r.member_id = m.id and r.written_by is null), '[]'::jsonb));
+end $function$;
+
+create or replace function public.member_review_save(p_id text, p_pin text, p_review bigint, p_data jsonb)
+ returns jsonb language plpgsql security definer set search_path to ''
+as $function$
+declare who jsonb := private.check_ready(p_id, p_pin);
+begin
+  if not (who ->> 'ok')::boolean then return who; end if;
+  return private.fail('오디션 후기는 이제 담당 선생님이 작성해요. 오디션을 보고 오면 선생님께 이야기해 주세요.');
+end $function$;
+
+create or replace function public.member_review_delete(p_id text, p_pin text, p_review bigint)
+ returns jsonb language plpgsql security definer set search_path to ''
+as $function$
+declare who jsonb := private.check_ready(p_id, p_pin);
+begin
+  if not (who ->> 'ok')::boolean then return who; end if;
+  delete from public.audition_reviews where id = p_review and member_id = who ->> 'id' and written_by is null;
+  return jsonb_build_object('ok', true);
+end $function$;
+
+-- 선생님: 모든 후기 보기 + 내 담당 학생(원장님은 모든 재원 · 휴원 · 외부) 후기 쓰기
+create or replace function public.teacher_reviews()
+ returns jsonb language plpgsql stable security definer set search_path to ''
+as $function$
+declare t public.teachers := private.my_teacher(); boss boolean; mon date := date_trunc('month', private.now_kst())::date;
+begin
+  if t.id is null then return private.fail('선생님으로 연결된 계정만 볼 수 있어요.'); end if;
+  boss := t.name = '원장님';
+  return jsonb_build_object('ok', true, 'me', t.name,
+    'month_count', (select count(*) from public.audition_reviews r where r.written_by = t.id and (r.created_at at time zone 'Asia/Seoul')::date >= mon),
+    'students', coalesce((
+      select jsonb_agg(jsonb_build_object('id', m.id, 'name', m.name, 'teacher', substring(m.memo from '담당\s*([^\s·,]+)')) order by m.name, m.id)
+      from public.members m where m.status in ('재원', '휴원', '외부') and m.id <> 'DEMO' and (boss or private.teaches(t, m.id))), '[]'::jsonb),
+    'items', coalesce((
+      select jsonb_agg(private.review_json(r) || jsonb_build_object('name', m.name,
+               'teacher', substring(m.memo from '담당\s*([^\s·,]+)'), 'mine', private.teaches(t, m.id), 'own', r.written_by = t.id,
+               'member', case when boss or private.teaches(t, m.id) then m.id end)
+             order by r.audition_date desc, r.id desc)
+      from (select * from public.audition_reviews order by audition_date desc, id desc limit 300) r
+      join public.members m on m.id = r.member_id), '[]'::jsonb));
+end $function$;
+
+create or replace function public.teacher_review_save(p_review bigint, p_member text, p_data jsonb)
+ returns jsonb language plpgsql security definer set search_path to ''
+as $function$
+declare
+  t public.teachers := private.my_teacher(); m public.members;
+  d date; today date := private.now_kst()::date; v_id bigint;
+  f_company text; f_gender text; f_birth text; f_height text; f_weight text; f_vocal text; f_dance text; f_asked text; f_tip text; f_process text; f_note text; f_kind text; f_vocal2 text; f_dance2 text;
+begin
+  if t.id is null then return private.fail('선생님으로 연결된 계정만 쓸 수 있어요.'); end if;
+  if jsonb_typeof(p_data) <> 'object' then return private.fail('보낸 내용이 이상해요.'); end if;
+  if p_review is not null then
+    select mm.* into m from public.audition_reviews r join public.members mm on mm.id = r.member_id where r.id = p_review and r.written_by = t.id;
+    if m.id is null then return private.fail('내가 쓴 후기만 고칠 수 있어요.'); end if;
+  else
+    select * into m from public.members where id = p_member and status in ('재원', '휴원', '외부') and id <> 'DEMO';
+    if m.id is null then return private.fail('학생을 골라주세요.'); end if;
+    if not (t.name = '원장님' or private.teaches(t, m.id)) then return private.fail('내 담당 학생의 후기만 쓸 수 있어요.'); end if;
+  end if;
+  f_kind := nullif(trim(coalesce(p_data ->> 'kind', '')), '');
+  if f_kind is null or f_kind not in ('내방', '본사', '공개', '외부') then return private.fail('어떤 오디션이었는지 골라주세요.'); end if;
+  f_gender := nullif(trim(coalesce(p_data ->> 'gender', '')), '');
+  if f_gender is null or f_gender not in ('남', '여') then return private.fail('성별을 골라주세요.'); end if;
+  f_birth := nullif(left(trim(coalesce(p_data ->> 'birth', '')), 20), '');
+  f_height := nullif(left(trim(coalesce(p_data ->> 'height', '')), 20), '');
+  f_weight := nullif(left(trim(coalesce(p_data ->> 'weight', '')), 20), '');
+  f_company := left(trim(coalesce(p_data ->> 'company', '')), 60);
+  if f_company = '' then return private.fail('기획사(오디션) 이름을 적어주세요.'); end if;
+  begin d := (p_data ->> 'date')::date; exception when others then return private.fail('오디션 본 날짜를 골라주세요.'); end;
+  if d is null or d > today or d < today - 730 then return private.fail('오디션 본 날짜는 오늘부터 2년 전까지로 골라주세요.'); end if;
+  f_vocal := nullif(left(trim(coalesce(p_data ->> 'songVocal', '')), 300), '');
+  f_dance := nullif(left(trim(coalesce(p_data ->> 'songDance', '')), 300), '');
+  f_vocal2 := nullif(left(trim(coalesce(p_data ->> 'songVocal2', '')), 300), '');
+  f_dance2 := nullif(left(trim(coalesce(p_data ->> 'songDance2', '')), 300), '');
+  f_asked := nullif(trim(coalesce(p_data ->> 'asked', '')), '');
+  f_tip := nullif(trim(coalesce(p_data ->> 'tip', '')), '');
+  f_process := nullif(trim(coalesce(p_data ->> 'process', '')), '');
+  f_note := nullif(trim(coalesce(p_data ->> 'note', '')), '');
+  if char_length(coalesce(f_asked, '')) > 2000 or char_length(coalesce(f_tip, '')) > 2000
+     or char_length(coalesce(f_process, '')) > 2000 or char_length(coalesce(f_note, '')) > 1000 then
+    return private.fail('글이 너무 길어요. 조금 줄여주세요.');
+  end if;
+  if coalesce(f_vocal, f_dance, f_vocal2, f_dance2, f_asked, f_tip, f_process, f_note) is null then return private.fail('준비한 곡이나 후기를 하나 이상 적어주세요.'); end if;
+  if p_review is null then
+    if (select count(*) from public.audition_reviews where written_by = t.id and created_at > now() - interval '1 day') >= 30 then
+      return private.fail('하루에 30개까지 쓸 수 있어요.');
+    end if;
+    -- 같은 학생 · 같은 날 · 같은 곳 후기를 두 번 쓰지 않게 (후기 수로 수당을 세기 때문)
+    if exists (select 1 from public.audition_reviews r where r.member_id = m.id and r.audition_date = d and r.written_by is not null
+               and lower(replace(r.company, ' ', '')) = lower(replace(f_company, ' ', ''))) then
+      return private.fail('이 학생의 같은 날 · 같은 곳 후기가 이미 있어요. 아래 목록에서 확인해 주세요.');
+    end if;
+    insert into public.audition_reviews (member_id, audition_date, company, kind, gender, birth, height, weight, song_vocal, song_dance, song_vocal2, song_dance2, asked, tip, process, note, written_by)
+    values (m.id, d, f_company, f_kind, f_gender, f_birth, f_height, f_weight, f_vocal, f_dance, f_vocal2, f_dance2, f_asked, f_tip, f_process, f_note, t.id)
+    returning id into v_id;
+    perform private.notify('📝 오디션 후기 · ' || t.name || case when t.name = '원장님' then '' else 'T' end || ' 작성 · ' || m.name || ' · ' || f_company || ' · '
+      || case f_kind when '내방' then '학원 내방 오디션' when '공개' then '공개 오디션' when '외부' then '외부 오디션' else '본사 오디션' end || ' (' || to_char(d, 'MM/DD') || ')');
+    return jsonb_build_object('ok', true, 'id', v_id, 'new', true);
+  end if;
+  update public.audition_reviews set audition_date = d, company = f_company, kind = f_kind, gender = f_gender, birth = f_birth, height = f_height, weight = f_weight, song_vocal = f_vocal,
+    song_dance = f_dance, song_vocal2 = f_vocal2, song_dance2 = f_dance2, asked = f_asked, tip = f_tip, process = f_process, note = f_note, updated_at = now()
+  where id = p_review and written_by = t.id returning id into v_id;
+  if v_id is null then return private.fail('후기를 찾을 수 없어요.'); end if;
+  return jsonb_build_object('ok', true, 'id', v_id, 'new', false);
+end $function$;
+
+create or replace function public.teacher_review_delete(p_review bigint)
+ returns jsonb language plpgsql security definer set search_path to ''
+as $function$
+declare t public.teachers := private.my_teacher(); v_id bigint;
+begin
+  if t.id is null then return private.fail('선생님으로 연결된 계정만 쓸 수 있어요.'); end if;
+  delete from public.audition_reviews where id = p_review and written_by = t.id returning id into v_id;
+  if v_id is null then return private.fail('내가 쓴 후기만 지울 수 있어요.'); end if;
+  return jsonb_build_object('ok', true);
+end $function$;
+
+revoke all on function public.teacher_review_save(bigint, text, jsonb) from public, anon;
+revoke all on function public.teacher_review_delete(bigint) from public, anon;
+grant execute on function public.teacher_review_save(bigint, text, jsonb) to authenticated;
+grant execute on function public.teacher_review_delete(bigint) to authenticated;
+
+-- 관리자: 누가 썼는지 + 달마다 선생님별 작성 수 (후기 1건당 수당 계산용)
+create or replace function public.admin_reviews()
+ returns jsonb language plpgsql stable security definer set search_path to ''
+as $function$
+begin
+  if not public.is_admin() then return private.fail('관리자만 볼 수 있어요.'); end if;
+  return jsonb_build_object('ok', true,
+    'counts', coalesce((
+      select jsonb_agg(jsonb_build_object('month', x.mon, 'teacher', x.name, 'n', x.n) order by x.mon desc, x.name)
+      from (select to_char(r.created_at at time zone 'Asia/Seoul', 'YYYY-MM') mon, t.name, count(*) n
+            from public.audition_reviews r join public.teachers t on t.id = r.written_by group by 1, 2) x), '[]'::jsonb),
+    'items', coalesce((
+      select jsonb_agg(private.review_json(r) || jsonb_build_object('member', m.id, 'name', m.name,
+               'teacher', substring(m.memo from '담당\s*([^\s·,]+)'))
+             order by r.audition_date desc, r.id desc)
+      from public.audition_reviews r join public.members m on m.id = r.member_id), '[]'::jsonb));
+end $function$;
+
+
+-- ===== leesh_visit_slot_minutes (2026-12-08) =====
+-- 내방 · 월말평가 신청: 1명당 시간 (원장님 2026-12-08 "월말평가 1명당 7분으로 픽스")
+alter table public.audition_news add column if not exists slot_min smallint check (slot_min is null or slot_min between 1 and 60);
+alter table public.audition_news add column if not exists slot_start time;
+update public.audition_news set slot_min = 7, slot_start = '18:00',
+  body = replace(body, E'\n장소 : 이송희보컬레슨\n', E'\n장소 : 이송희보컬레슨\n진행 시간 : 1명당 7분\n')
+where form = 'eval' and id in (13834, 13835) and body not like '%1명당 7분%';

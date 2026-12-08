@@ -110,7 +110,7 @@
   }
   function frame(ts) {
     var dt = last ? Math.min(0.05, (ts - last) / 1000) : 0.016; last = ts; T += dt;
-    if (fall) {
+    if (fall && !document.documentElement.classList.contains('scene-lock')) { // 내 폴더가 열려 있으면 쉼
       var s = dt * 60; cx.clearRect(0, 0, W, H);
       for (var i = 0; i < bits.length; i++) {
         var b = bits[i]; b.a += b.w * s; b.y += b.v * s; b.x += Math.sin(b.a) * 0.6 * s;

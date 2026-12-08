@@ -238,7 +238,7 @@ MY_FOLDER = """  <section class="scene scene--book" id="scene-me" role="dialog" 
           <button type="button" role="tab" aria-selected="false" data-book-tab="videos">영상 추천</button>
           <button type="button" role="tab" aria-selected="false" data-book-tab="songs">레퍼토리</button>
           <button type="button" role="tab" aria-selected="false" data-book-tab="logs">연습 일지</button>
-          <button type="button" role="tab" aria-selected="false" data-book-tab="reviews">오디션 후기</button>
+          <button type="button" role="tab" aria-selected="false" data-book-tab="reviews" hidden>오디션 후기</button>
           <button type="button" role="tab" aria-selected="false" data-book-tab="partners">제휴 업체</button>
           <button type="button" role="tab" aria-selected="false" data-book-tab="suggest">건의함 🔒</button>
         </div>
@@ -638,7 +638,7 @@ GAME_LIST = [
     ("cresc", "📢", "작게→크게", "선을 따라 점점 크게, 다시 점점 작게.", "강약 조절", 1),
     ("rhythm", "🥁", "리듬 탭", "박자에 맞춰 톡톡. 빠른지 늦은지 알려줘요.", "박자감", 2),
     ("echo", "🔁", "리듬 메아리", "들려준 리듬을 똑같이 두드려요. 점점 복잡해져요.", "리듬 기억", 2),
-    ("lanes", "🎮", "4줄 리듬 게임", "곡 4개 · 난이도 4단계 · 롱노트! 떨어지는 화살표를 맞춰 눌러요.", "리듬 반응", 2),
+    ("lanes", "🎮", "4줄 리듬 게임", "곡 11개(발라드 · 록 · 힙합 · 트로트 …) · 난이도 4단계 · 롱노트! 떨어지는 화살표를 맞춰 눌러요.", "리듬 반응", 2),
     ("ox", "⭕", "보컬 OX 퀴즈", "고음은 목에 힘을 줘야 한다? 답마다 원포인트 레슨!", "보컬 상식", 3),
     ("sim", "🎬", "오디션 시뮬레이터", "JYP · SM · YG · 하이브 오디션 10문제, 문제마다 15초!", "오디션 연습", 3),
 ]

@@ -211,6 +211,11 @@
 /* 4줄 리듬 게임 곡 · 난이도 고르기 · 오디션 시뮬레이터 기획사 고르기 (2026-12-01) */
 .g2__lpick{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;margin:0 auto 8px;max-width:640px;}
 .g2__llab{font-size:13px;font-weight:700;margin-right:4px;opacity:.75;}
+/* 곡 고르기: 장르가 크게, 곡 이름은 작게 (장르 11가지, 2026-12-08) */
+.g2__lpick--tracks{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:6px;max-width:680px;}
+.game .g2__ltrack{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:48px;padding:7px 12px;border-radius:12px;text-align:left;border-left:6px solid var(--tc,#C9B79A);}
+.g2__lgenre{font-size:14.5px;font-weight:700;line-height:1.2;}
+.g2__lname{font-size:11.5px;opacity:.75;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;}
 .game .g2__lbtn{height:auto;min-height:40px;padding:6px 12px;font-size:14px;border-radius:999px;}
 .game .g2__lbtn--hard:not(.is-on){border-color:#B0412F;color:#B0412F;}
 .game .g2__lbtn--crazy:not(.is-on){background:#2B2522;color:#F6EBDD;border-color:#2B2522;}

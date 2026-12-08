@@ -1775,17 +1775,34 @@
 
   /* ---------------- 내방 오디션 신청서 (visit_applications; apply.html) ---------------- */
 
-  var visitRows = [];
+  var visitRows = [], visitNews = {}, visitSlot = null;
+  /** 1명당 시간 (원장님 2026-12-08 "월말평가 1명당 7분으로 픽스"): audition_news.slot_min · slot_start. 월말평가 신청서는 비어 있으면 7분,
+   *  시작 시각은 비어 있으면 글의 "일시 : … 18시"에서 읽음. 신청 순서대로 예상 시간을 보여줘요. */
+  function slotOf(n) {
+    if (!n) return null;
+    var per = n.slot_min || (n.form === "eval" ? 7 : 0);
+    if (!per) return null;
+    var st = n.slot_start ? String(n.slot_start).slice(0, 5) : "";
+    if (!st) { var m = /일시[^\n]*?(\d{1,2})시(?:\s*(\d{1,2})분)?/.exec(n.body || ""); if (m) st = (m[1].length < 2 ? "0" : "") + m[1] + ":" + (m[2] ? (m[2].length < 2 ? "0" : "") + m[2] : "00"); }
+    return { per: per, start: st || "18:00" };
+  }
+  function slotTime(slot, i) {
+    var p = slot.start.split(":"), a = Number(p[0]) * 60 + Number(p[1]) + slot.per * i, b = a + slot.per;
+    function hm(x) { x = ((x % 1440) + 1440) % 1440; return (x < 600 ? "0" : "") + Math.floor(x / 60) + ":" + (x % 60 < 10 ? "0" : "") + (x % 60); }
+    return hm(a) + " ~ " + hm(b);
+  }
   function loadVisits() {
     var sel = $("#visitPick"), keep = sel.value;
-    api("audition_news?select=id,company,title,event_date,deadline&kind=eq." + encodeURIComponent("내방") + "&order=event_date.desc.nullslast,id.desc&limit=60").then(function (res) {
+    api("audition_news?select=id,company,title,event_date,deadline,form,body,slot_min,slot_start&kind=eq." + encodeURIComponent("내방") + "&order=event_date.desc.nullslast,id.desc&limit=60").then(function (res) {
       sel.textContent = "";
       if (!res.ok || !res.data.length) {
         $("#visitBox").textContent = "";
         $("#visitBox").appendChild(el("p", "sys-empty", "아직 올린 학원 내방 오디션이 없어요. 오디션 소식 탭에서 \"학원 내방 오디션\"을 올리면 신청서가 열려요."));
         return;
       }
+      visitNews = {};
       res.data.forEach(function (n) {
+        visitNews[n.id] = n;
         var o = el("option", null, (n.event_date ? n.event_date + " · " : "") + (n.company ? n.company + " " : "") + n.title);
         o.value = n.id;
         sel.appendChild(o);
@@ -1805,6 +1822,33 @@
     api("visit_applications?select=*&news_id=eq." + id + "&order=created_at").then(function (res) {
       if (!res.ok) { box.appendChild(el("p", "sys-msg sys-msg--error", friendly(res, "불러오지 못했습니다."))); return; }
       visitRows = res.data;
+      var news = visitNews[id], slot = visitSlot = slotOf(news);
+      if (slot) {
+        // 1명당 시간 · 예상 끝 시각 · 고치기
+        var sb = el("div", "adm__slot");
+        var nn = res.data.length;
+        sb.appendChild(el("b", null, "⏱ 1명당 " + slot.per + "분"));
+        sb.appendChild(el("span", null, nn ? " · 신청 " + nn + "명 × " + slot.per + "분 = " + (nn * slot.per) + "분 · " + slot.start + " 시작 → " + slotTime(slot, nn - 1).split(" ~ ")[1] + "쯤 끝" : " · " + slot.start + " 시작"));
+        sb.appendChild(el("span", "sys-note", " (1시간에 " + Math.floor(60 / slot.per) + "명 · 2시간에 " + Math.floor(120 / slot.per) + "명 · 순서는 신청한 순서 기준 예상이에요)"));
+        var ed = el("span", "adm__slotedit");
+        var perI = el("input"); perI.type = "number"; perI.min = 1; perI.max = 60; perI.value = slot.per; perI.setAttribute("aria-label", "1명당 몇 분");
+        var stI = el("input"); stI.type = "time"; stI.value = slot.start; stI.setAttribute("aria-label", "첫 순서 시작 시각");
+        var sv = el("button", "sys-link", "저장");
+        sv.type = "button";
+        sv.addEventListener("click", function () {
+          var per = Number(perI.value);
+          if (!(per >= 1 && per <= 60) || !/^\d{2}:\d{2}$/.test(stI.value)) { msg($("#visitMsg"), "1명당 시간은 1~60분, 시작 시각을 골라주세요.", "error"); return; }
+          api("audition_news?id=eq." + id, { method: "PATCH", body: { slot_min: per, slot_start: stI.value } }).then(function (r) {
+            if (!r.ok) { msg($("#visitMsg"), friendly(r, "저장하지 못했습니다."), "error"); return; }
+            news.slot_min = per; news.slot_start = stI.value;
+            msg($("#visitMsg"), "1명당 " + per + "분 · " + stI.value + " 시작으로 저장했어요.", "ok");
+            loadVisitList();
+          });
+        });
+        ed.appendChild(document.createTextNode("1명당 ")); ed.appendChild(perI); ed.appendChild(document.createTextNode("분 · 시작 ")); ed.appendChild(stI); ed.appendChild(sv);
+        sb.appendChild(ed);
+        box.appendChild(sb);
+      }
       if (!res.data.length) { box.appendChild(el("p", "sys-empty", "아직 신청이 없어요.")); return; }
       var count = {};
       res.data.forEach(function (a) { count[a.field] = (count[a.field] || 0) + 1; });
@@ -1814,6 +1858,7 @@
         // 원장님이 정한 순서 (2026-10-28): 이름 · 성별 · 출생년도/나이 · 키/몸무게 · 지원분야 · 특이사항 · 댄스음원 · 신청 시간
         var li = el("li", "adm__card"), top = el("div", "adm__cardtop");
         top.appendChild(el("strong", null, (i + 1) + "번"));
+        if (slot) top.appendChild(el("span", "adm__slottime", "⏱ " + slotTime(slot, i) + " (예상)"));
         li.appendChild(top);
         var dl = el("dl", "adm__visit");
         var row = el("div", "adm__cardrow");
@@ -1875,9 +1920,10 @@
   $("#visitCopy").addEventListener("click", function () {
     if (!visitRows.length) { msg($("#visitMsg"), "복사할 신청이 없어요.", "error"); return; }
     var ev = visitRows.some(function (a) { return a.class || a.teacher; }); // 월말평가 = 담임선생님 · 클래스 칸
-    var lines = [["순번", "이름"].concat(ev ? ["담임선생님", "클래스"] : [], ["성별", "출생년도/나이", "키/몸무게", "지원분야", ev ? "비고" : "특이사항", "댄스음원", "신청 시각"]).join("\t")];
+    var slot = visitSlot;
+    var lines = [["순번"].concat(slot ? ["예상 시간 (1명당 " + slot.per + "분)"] : [], ["이름"], ev ? ["담임선생님", "클래스"] : [], ["성별", "출생년도/나이", "키/몸무게", "지원분야", ev ? "비고" : "특이사항", "댄스음원", "신청 시각"]).join("\t")];
     visitRows.forEach(function (a, i) {
-      lines.push([i + 1, a.name].concat(ev ? [a.teacher || "", a.class || ""] : [], [a.gender || "", a.birth || "", a.body_size || "", a.field || "",
+      lines.push([i + 1].concat(slot ? [slotTime(slot, i)] : [], [a.name], ev ? [a.teacher || "", a.class || ""] : [], [a.gender || "", a.birth || "", a.body_size || "", a.field || "",
         String(a.note || "").replace(/\s+/g, " "), a.music ? "있음" : "", stamp(a.created_at)]).join("\t"));
     });
     copyText(lines.join("\n"), $("#visitCopy"));
@@ -2707,6 +2753,7 @@
     api("rpc/admin_reviews", { method: "POST", body: {} }).then(function (res) {
       if (!res.ok || !res.data || !res.data.ok) { list.textContent = ""; list.appendChild(el("li", "sys-empty", "불러오지 못했어요.")); return; }
       reviewItems = res.data.items || [];
+      drawReviewCounts(res.data.counts || []);
       var sel = $("#reviewTeacher"), keep = sel.value;
       sel.length = 1;
       reviewItems.map(function (r) { return r.teacher; }).filter(function (t, i, a) { return t && a.indexOf(t) === i; }).sort()
@@ -2715,23 +2762,47 @@
       drawReviews();
     });
   }
+  /** 달마다 선생님별로 쓴 후기 수 (원장님 2026-12-08: 후기 1건당 수당 → 세기 쉽게). 쓴 달 = 후기를 저장한 달(한국 시간) */
+  var reviewMonth = "";
+  function drawReviewCounts(counts) {
+    var box = $("#reviewCounts");
+    if (!box) return;
+    box.textContent = "";
+    var months = counts.map(function (c) { return c.month; }).filter(function (m, i, a) { return a.indexOf(m) === i; }).sort().reverse();
+    box.appendChild(el("b", "rv__counts-h", "✍️ 선생님이 쓴 후기 수"));
+    if (!months.length) { box.appendChild(el("span", "sys-note", " 아직 선생님이 쓴 후기가 없어요.")); return; }
+    if (months.indexOf(reviewMonth) < 0) reviewMonth = months[0];
+    var sel = el("select");
+    sel.setAttribute("aria-label", "달 고르기");
+    months.forEach(function (m) { var o = el("option", null, m.slice(0, 4) + "년 " + Number(m.slice(5)) + "월"); o.value = m; sel.appendChild(o); });
+    sel.value = reviewMonth;
+    sel.addEventListener("change", function () { reviewMonth = sel.value; drawReviewCounts(counts); });
+    box.appendChild(sel);
+    var rows = counts.filter(function (c) { return c.month === reviewMonth; }), total = 0;
+    var chips = el("span", "rv__counts-chips");
+    rows.forEach(function (c) { total += c.n; chips.appendChild(el("span", "rv__counts-chip", c.teacher + " " + c.n + "건")); });
+    chips.appendChild(el("span", "rv__counts-chip rv__counts-chip--sum", "합계 " + total + "건"));
+    box.appendChild(chips);
+  }
   function drawReviews() {
-    var list = $("#reviewList"), q = $("#reviewFind").value.trim(), t = $("#reviewTeacher").value, kd = $("#reviewKind") ? $("#reviewKind").value : "";
-    var KIND = { "내방": "🏫 학원 내방 오디션", "본사": "🏢 본사 오디션 (기획사)", "공개": "📣 공개 오디션 (기획사)" }; // 원장님 2026-11-18
+    var list = $("#reviewList"), q = $("#reviewFind").value.trim(), t = $("#reviewTeacher").value, kd = $("#reviewKind") ? $("#reviewKind").value : "", by = $("#reviewBy") ? $("#reviewBy").value : "";
+    var KIND = { "내방": "🏫 학원 내방 오디션", "본사": "🏢 본사 오디션 (기획사)", "공개": "📣 공개 오디션 (기획사)", "외부": "🌍 외부 오디션" }; // 원장님 2026-11-18 · 외부 2026-12-08
     var hit = reviewItems.filter(function (r) {
       if (t && r.teacher !== t) return false;
       if (kd && (kd === "none" ? !!r.kind : r.kind !== kd)) return false;
+      if (by && (by === "teacher" ? !r.by : !!r.by)) return false;
       return !q || [r.company, r.name, r.songVocal, r.songDance, r.songVocal2, r.songDance2, r.member].some(function (v) { return v && String(v).indexOf(q) !== -1; });
     });
     $("#reviewCount").textContent = "후기 " + reviewItems.length + "개" + (hit.length !== reviewItems.length ? " 중 " + hit.length + "개" : "");
     list.textContent = "";
-    if (!hit.length) { list.appendChild(el("li", "sys-empty", reviewItems.length ? "찾는 후기가 없어요." : "아직 학생이 쓴 오디션 후기가 없어요.")); return; }
+    if (!hit.length) { list.appendChild(el("li", "sys-empty", reviewItems.length ? "찾는 후기가 없어요." : "아직 오디션 후기가 없어요.")); return; }
     hit.forEach(function (r) {
       var li = el("li", "adm__card rv");
       var h = el("p", "rv__head");
       h.appendChild(el("b", null, r.company));
-      if (r.kind) h.appendChild(el("span", "rv__kind rv__kind--" + ({ "내방": "visit", "공개": "open" }[r.kind] || "hq"), KIND[r.kind] || r.kind));
+      if (r.kind) h.appendChild(el("span", "rv__kind rv__kind--" + ({ "내방": "visit", "공개": "open", "외부": "ext" }[r.kind] || "hq"), KIND[r.kind] || r.kind));
       h.appendChild(el("span", "rv__tag", r.name + " (" + r.member + ")" + (r.teacher ? " · 담당 " + r.teacher : "")));
+      h.appendChild(el("span", "rv__tag rv__tag--by", r.by ? "✍️ " + r.by + (r.by === "원장님" ? "" : " 선생님") + " 작성" : "학생이 직접 씀"));
       li.appendChild(h);
       li.appendChild(el("p", "rv__when", "📅 오디션 본 날 · " + r.date + " (" + ["일", "월", "화", "수", "목", "금", "토"][new Date(r.date + "T00:00:00Z").getUTCDay()] + ")"));
       var info = [r.gender, r.birth, r.height && "키 " + r.height, r.weight && "몸무게 " + r.weight].filter(Boolean).join(" · ");
@@ -2748,13 +2819,14 @@
         li.appendChild(el("p", "rv__label", f[1]));
         li.appendChild(el("p", "rv__text", r[f[0]]));
       });
-      li.appendChild(el("p", "sys-note", "보낸 때 " + String(r.at).slice(0, 16).replace("T", " ") + (r.updated && r.updated.slice(0, 16) !== String(r.at).slice(0, 16) ? " · 고친 때 " + r.updated.slice(0, 16).replace("T", " ") : "")));
+      li.appendChild(el("p", "sys-note", "쓴 때 " + String(r.at).slice(0, 16).replace("T", " ") + (r.updated && r.updated.slice(0, 16) !== String(r.at).slice(0, 16) ? " · 고친 때 " + r.updated.slice(0, 16).replace("T", " ") : "")));
       list.appendChild(li);
     });
   }
   $("#reviewFind").addEventListener("input", drawReviews);
   $("#reviewTeacher").addEventListener("change", drawReviews);
   if ($("#reviewKind")) $("#reviewKind").addEventListener("change", drawReviews);
+  if ($("#reviewBy")) $("#reviewBy").addEventListener("change", drawReviews);
 
   /* ---------------- CCTV 동의 (원장님 2026-11-13): 누가 동의 · 동의 안 함 · 아직인지 (rpc admin_cctv) ---------------- */
   var cctvItems = [], cctvOn = false;

@@ -444,6 +444,12 @@ img{display:block;}
 .nfull__body .xs-scroll{max-height:none;}
 .nfull__body .lnote__did,.nfull__body .xs-sum{font-size:15px;}
 html.nfull-open,html.nfull-open body{overflow:hidden;}
+/* 내 폴더가 열려 있는 동안: 뒤의 첫 화면은 그 자리에 멈춤 (같이 스크롤되지 않게) + 눈 · 썰매 · 트리 장식은 쉼 (js/scene.js lock) */
+html.scene-lock{overflow:hidden;}
+html.scene-lock body{position:fixed;left:0;right:0;width:100%;overflow:hidden;}
+html.scene-lock #xsnow,html.scene-lock #xdrift,html.scene-lock #xsnowbtn,html.scene-lock #xtree,html.scene-lock .x-fly,html.scene-lock .x-spark,
+html.scene-lock #nyfall,html.scene-lock #nybtn,html.scene-lock .ny-kite,html.scene-lock #nygoat{display:none !important;}
+.scene{overscroll-behavior:contain;}
 .lsheets__toggle{display:block;margin:6px 0 6px auto;font-size:13px;}
 .lnote.is-folded .lnote__fold{margin-left:auto;}
 .lnote__more{margin:0 0 8px !important;}

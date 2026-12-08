@@ -13,7 +13,7 @@
   cfg.lessonRooms = true; // 레슨실 (실제와 같이 선생님은 보기만, 관리자 "선생님 예약 열기"를 누르면 체험에서도 열림)
   cfg.demoImages = true; // 내 폴더 shows the sample report pages even without a (fake) Kakao sign-in
   var KEY = "leesh_demo_db";
-  var VERSION = 41; // bump when the demo defaults change
+  var VERSION = 42; // bump when the demo defaults change
   var demoTg = { bot: null, chats: 0, bookings: false }; // 텔레그램 알림 (체험 모드, 새로고침하면 처음으로)
   var WD = ["일", "월", "화", "수", "목", "금", "토"];
 
@@ -161,7 +161,8 @@
           body: "일시 : 금요일 오후 7시 30분\n장소 : 이송희보컬레슨 (학원 내방 오디션)\n지원 자격 : 2007년생 ~ 2013년생 여학생만\n지원 분야 : 보컬 · 댄스 · 랩 중 택 2 (보컬 + 댄스 또는 보컬 + 랩)\n\n체험 모드 예시 글이에요.", link: null, image: null, published: true,
           created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
         { id: 46, kind: "내방", pick: "all", form: "eval", company: "월말평가", title: "이번 달 월말평가 1부", event_date: addDays(t, 6), deadline: null,
-          body: "일시 : 목요일 오후 6시\n신청서 : 이름 · 담임선생님 · 클래스 · 성별 · 나이(년생) · 키 · 몸무게 · 지원분야(보컬 · 랩 · 댄스 자유롭게) · 비고\n\n체험 모드 예시 글이에요.", link: null, image: null, published: true,
+          slot_min: 7, slot_start: "18:00",
+          body: "일시 : 목요일 오후 6시\n진행 시간 : 1명당 7분\n신청서 : 이름 · 담임선생님 · 클래스 · 성별 · 나이(년생) · 키 · 몸무게 · 지원분야(보컬 · 랩 · 댄스 자유롭게) · 비고\n\n체험 모드 예시 글이에요.", link: null, image: null, published: true,
           created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
         { id: 45, kind: "내방", company: "예시 엔터테인먼트", title: "학원 내방 오디션", event_date: addDays(t, -4), deadline: null,
           body: "체험 모드 예시 글이에요.", link: null, image: null, published: true,
@@ -216,7 +217,12 @@
         { id: 92, member_id: "S002", audition_date: addDays(t, -12), company: "예시 뮤직", kind: "내방", gender: "남", birth: "2008.11.02",
           song_vocal: "아이유 - 밤편지", song_dance: "르세라핌 - ANTIFRAGILE", asked: "춤 출 수 있어요? / 고음 부분만 한 번 더",
           tip: "MR은 USB랑 휴대폰 둘 다 챙기기", process: "3명씩 입장, 무반주 30초 후 MR, 마지막에 춤 20초", note: null,
-          created_at: new Date(Date.now() - 86400000 * 12).toISOString(), updated_at: new Date(Date.now() - 86400000 * 10).toISOString() }
+          created_at: new Date(Date.now() - 86400000 * 12).toISOString(), updated_at: new Date(Date.now() - 86400000 * 10).toISOString() },
+        // 2026-12-08부터 후기는 선생님이 씀 (written_by = 선생님 번호). 체험 선생님 안유정(501)이 쓴 예시 · 외부 오디션
+        { id: 93, member_id: "S004", written_by: 501, audition_date: addDays(t, -2), company: "예시 방송 오디션", kind: "외부", gender: "여", birth: "2010.05.20",
+          song_vocal: "이무진 - 신호등 (후렴)", song_dance: null, asked: "지원 동기 / 롤모델 / 다른 장르도 한 소절",
+          tip: "대기실이 추워서 겉옷 챙기기. 고음에서 턱에 힘이 들어감 → 다음 수업 때 체크", process: "서류 확인 → 2명씩 입장 → 노래 1분 → 질문 3개", note: "결과는 2주 뒤 문자",
+          created_at: new Date(Date.now() - 86400000 * 2).toISOString(), updated_at: new Date(Date.now() - 86400000 * 2).toISOString() }
       ],
       // 노래 추천: a made-up analysis in the same shape as the director's sheet
       song_recs: [
@@ -235,6 +241,10 @@
       ],
       // 내방 오디션 신청서 (apply.html): one sample application for the audition above
       visit_applications: [
+        { id: 93, news_id: 46, audition: "월말평가 이번 달 월말평가 1부", member_id: "S002", name: "이하늘", teacher: "안유정", class: "입시반", gender: "여", birth: "09년/18살",
+          body_size: "163/47", field: "보컬", music: null, note: "(체험 모드 예시)", created_at: new Date(Date.now() - 5400000).toISOString(), updated_at: new Date(Date.now() - 5400000).toISOString() },
+        { id: 94, news_id: 46, audition: "월말평가 이번 달 월말평가 1부", member_id: "S004", name: "정다온", teacher: "안유정", class: "오디션반", gender: "여", birth: "10년/17살",
+          body_size: "160/45", field: "보컬 + 댄스", music: null, note: null, created_at: new Date(Date.now() - 1800000).toISOString(), updated_at: new Date(Date.now() - 1800000).toISOString() },
         { id: 92, news_id: 44, audition: "샘플 뮤직 학원 내방 오디션", member_id: "S001", name: "김시우", gender: "남", birth: "08년/19살",
           body_size: "178/63", field: "보컬", music: null, note: "자유곡 2곡 준비 (체험 모드 예시)",
           created_at: new Date(Date.now() - 7200000).toISOString(), updated_at: new Date(Date.now() - 7200000).toISOString() },
@@ -892,32 +902,19 @@
       var who = checkReady(a.p_id, a.p_pin, uid);
       if (!who.ok) return who;
       var me = db.members.filter(function (x) { return x.id === who.id; })[0] || {};
-      return { ok: true, name: me.name, teacher: ((me.memo || "").match(/담당\s*([^\s·,]+)/) || [])[1] || null,
-        items: (db.audition_reviews || []).filter(function (r) { return r.member_id === who.id; }).sort(rvSort).map(rvJson) };
+      // 2026-12-08: 학생은 예전에 직접 쓴 후기만 봄 (선생님이 쓴 것은 안 보임), 새로 쓰기는 막힘
+      return { ok: true, write: false, name: me.name, teacher: ((me.memo || "").match(/담당\s*([^\s·,]+)/) || [])[1] || null,
+        items: (db.audition_reviews || []).filter(function (r) { return r.member_id === who.id && !r.written_by; }).sort(rvSort).map(rvJson) };
     },
     member_review_save: function (a, uid) {
       var who = checkReady(a.p_id, a.p_pin, uid);
       if (!who.ok) return who;
-      var d = a.p_data || {}, n = nowKst(), ago = diffDays(d.date, n.today);
-      if (isNaN(ago) || ago < 0 || ago > 730) return fail("오디션 날짜는 오늘부터 2년 전까지로 골라주세요.");
-      if (["남", "여"].indexOf(d.gender) < 0) return fail("성별을 골라주세요.");
-      if (!/\d{2}/.test(d.birth || "")) return fail("생년월일을 적어주세요. 예) 2009.03.15");
-      if (!String(d.company || "").trim()) return fail("기획사 이름을 적어주세요.");
-      if (!["songVocal", "songDance", "songVocal2", "songDance2", "asked", "tip", "process", "note"].some(function (k) { return String(d[k] || "").trim(); })) return fail("준비한 곡이나 후기를 하나 이상 적어주세요.");
-      db.audition_reviews = db.audition_reviews || [];
-      var row = a.p_review ? db.audition_reviews.filter(function (r) { return r.id === a.p_review && r.member_id === who.id; })[0] : null;
-      if (a.p_review && !row) return fail("후기를 찾을 수 없어요.");
-      if (!row) { row = { id: ++db.next, member_id: who.id, created_at: new Date().toISOString() }; db.audition_reviews.push(row); }
-      if (d.kind && ["내방", "본사", "공개"].indexOf(d.kind) < 0) return fail("어떤 오디션이었는지 골라주세요.");
-      Object.assign(row, { audition_date: d.date, company: String(d.company).trim(), kind: d.kind || row.kind || null, gender: d.gender, birth: d.birth, height: d.height || null, weight: d.weight || null, song_vocal: d.songVocal || null, song_dance: d.songDance || null, song_vocal2: d.songVocal2 || null, song_dance2: d.songDance2 || null,
-        asked: d.asked || null, tip: d.tip || null, process: d.process || null, note: d.note || null, updated_at: new Date().toISOString() });
-      save();
-      return { ok: true, id: row.id, "new": !a.p_review };
+      return fail("오디션 후기는 이제 담당 선생님이 작성해요. 오디션을 보고 오면 선생님께 이야기해 주세요.");
     },
     member_review_delete: function (a, uid) {
       var who = checkReady(a.p_id, a.p_pin, uid);
       if (!who.ok) return who;
-      db.audition_reviews = (db.audition_reviews || []).filter(function (r) { return !(r.id === a.p_review && r.member_id === who.id); });
+      db.audition_reviews = (db.audition_reviews || []).filter(function (r) { return !(r.id === a.p_review && r.member_id === who.id && !r.written_by); });
       save();
       return { ok: true };
     },
@@ -979,10 +976,58 @@
     teacher_reviews: function (a, uid) {
       var t = myTeacher(uid);
       if (!t) return fail("선생님으로 연결된 계정만 볼 수 있어요.");
-      return { ok: true, items: (db.audition_reviews || []).slice().sort(rvSort).map(function (r) {
-        var m = db.members.filter(function (x) { return x.id === r.member_id; })[0] || {};
-        var o = rvJson(r); o.name = m.name; o.teacher = ((m.memo || "").match(/담당\s*([^\s·,]+)/) || [])[1] || null; o.mine = teaches(t, r.member_id); return o;
-      }) };
+      var boss = t.name === "원장님", mon = nowKst().today.slice(0, 7);
+      function tOf(m) { return ((m.memo || "").match(/담당\s*([^\s·,]+)/) || [])[1] || null; }
+      return { ok: true, me: t.name,
+        month_count: (db.audition_reviews || []).filter(function (r) { return r.written_by === t.id && String(r.created_at).slice(0, 7) === mon; }).length,
+        students: db.members.filter(function (m) { return ["재원", "휴원", "외부"].indexOf(m.status) >= 0 && (boss || teaches(t, m.id)); })
+          .map(function (m) { return { id: m.id, name: m.name, teacher: tOf(m) }; }),
+        items: (db.audition_reviews || []).slice().sort(rvSort).map(function (r) {
+          var m = db.members.filter(function (x) { return x.id === r.member_id; })[0] || {};
+          var o = rvJson(r); o.name = m.name; o.teacher = tOf(m); o.mine = teaches(t, r.member_id); o.own = r.written_by === t.id;
+          o.member = boss || o.mine ? r.member_id : null; return o;
+        }) };
+    },
+    // 선생님이 후기 쓰기 · 고치기 · 지우기 (원장님 2026-12-08, 서버와 같은 규칙)
+    teacher_review_save: function (a, uid) {
+      var t = myTeacher(uid);
+      if (!t) return fail("선생님으로 연결된 계정만 쓸 수 있어요.");
+      var d = a.p_data || {}, n = nowKst(), ago = diffDays(d.date, n.today), row = null, m = null;
+      db.audition_reviews = db.audition_reviews || [];
+      if (a.p_review) {
+        row = db.audition_reviews.filter(function (r) { return r.id === a.p_review && r.written_by === t.id; })[0];
+        if (!row) return fail("내가 쓴 후기만 고칠 수 있어요.");
+      } else {
+        m = db.members.filter(function (x) { return x.id === a.p_member && ["재원", "휴원", "외부"].indexOf(x.status) >= 0; })[0];
+        if (!m) return fail("학생을 골라주세요.");
+        if (!(t.name === "원장님" || teaches(t, m.id))) return fail("내 담당 학생의 후기만 쓸 수 있어요.");
+      }
+      if (["내방", "본사", "공개", "외부"].indexOf(d.kind) < 0) return fail("어떤 오디션이었는지 골라주세요.");
+      if (["남", "여"].indexOf(d.gender) < 0) return fail("성별을 골라주세요.");
+      if (!String(d.company || "").trim()) return fail("기획사(오디션) 이름을 적어주세요.");
+      if (isNaN(ago) || ago < 0 || ago > 730) return fail("오디션 본 날짜는 오늘부터 2년 전까지로 골라주세요.");
+      if (!["songVocal", "songDance", "songVocal2", "songDance2", "asked", "tip", "process", "note"].some(function (k) { return String(d[k] || "").trim(); })) return fail("준비한 곡이나 후기를 하나 이상 적어주세요.");
+      if (!row) {
+        var same = String(d.company).replace(/\s/g, "").toLowerCase();
+        if (db.audition_reviews.some(function (r) { return r.member_id === m.id && r.audition_date === d.date && r.written_by && String(r.company).replace(/\s/g, "").toLowerCase() === same; }))
+          return fail("이 학생의 같은 날 · 같은 곳 후기가 이미 있어요. 아래 목록에서 확인해 주세요.");
+        row = { id: ++db.next, member_id: m.id, written_by: t.id, created_at: new Date().toISOString() };
+        db.audition_reviews.push(row);
+      }
+      Object.assign(row, { audition_date: d.date, company: String(d.company).trim(), kind: d.kind, gender: d.gender, birth: d.birth || null, height: d.height || null, weight: d.weight || null,
+        song_vocal: d.songVocal || null, song_dance: d.songDance || null, song_vocal2: d.songVocal2 || null, song_dance2: d.songDance2 || null,
+        asked: d.asked || null, tip: d.tip || null, process: d.process || null, note: d.note || null, updated_at: new Date().toISOString() });
+      save();
+      return { ok: true, id: row.id, "new": !a.p_review };
+    },
+    teacher_review_delete: function (a, uid) {
+      var t = myTeacher(uid);
+      if (!t) return fail("선생님으로 연결된 계정만 쓸 수 있어요.");
+      var before = (db.audition_reviews || []).length;
+      db.audition_reviews = (db.audition_reviews || []).filter(function (r) { return !(r.id === a.p_review && r.written_by === t.id); });
+      if (db.audition_reviews.length === before) return fail("내가 쓴 후기만 지울 수 있어요.");
+      save();
+      return { ok: true };
     },
     // 연결 요청을 못 끝낸 카카오 계정 (체험 모드 예시 2개)
     admin_kakao_stuck: function () {
@@ -1327,7 +1372,13 @@
       return { ok: true, name: (db.members.filter(function (m) { return m.id === a.p_member; })[0] || {}).name || a.p_member };
     },
     admin_reviews: function () {
-      return { ok: true, items: (db.audition_reviews || []).slice().sort(rvSort).map(function (r) {
+      var cnt = {};
+      (db.audition_reviews || []).forEach(function (r) {
+        if (!r.written_by) return;
+        var k = String(r.created_at).slice(0, 7) + "|" + ((db.teachers.filter(function (x) { return x.id === r.written_by; })[0] || {}).name || "?");
+        cnt[k] = (cnt[k] || 0) + 1;
+      });
+      return { ok: true, counts: Object.keys(cnt).map(function (k) { return { month: k.split("|")[0], teacher: k.split("|")[1], n: cnt[k] }; }), items: (db.audition_reviews || []).slice().sort(rvSort).map(function (r) {
         var m = db.members.filter(function (x) { return x.id === r.member_id; })[0] || {};
         var o = rvJson(r); o.member = r.member_id; o.name = m.name; o.teacher = ((m.memo || "").match(/담당\s*([^\s·,]+)/) || [])[1] || null; return o;
       }) };
@@ -2272,7 +2323,8 @@
   };
 
   function rvSort(x, y) { return x.audition_date < y.audition_date ? 1 : x.audition_date > y.audition_date ? -1 : y.id - x.id; }
-  function rvJson(r) { return { id: r.id, date: r.audition_date, company: r.company, kind: r.kind || null, gender: r.gender, birth: r.birth, height: r.height, weight: r.weight, songVocal: r.song_vocal, songDance: r.song_dance, songVocal2: r.song_vocal2 || null, songDance2: r.song_dance2 || null, asked: r.asked, tip: r.tip, process: r.process, note: r.note, at: r.created_at, updated: r.updated_at }; }
+  function rvJson(r) { return { id: r.id, date: r.audition_date, company: r.company, kind: r.kind || null, gender: r.gender, birth: r.birth, height: r.height, weight: r.weight, songVocal: r.song_vocal, songDance: r.song_dance, songVocal2: r.song_vocal2 || null, songDance2: r.song_dance2 || null, asked: r.asked, tip: r.tip, process: r.process, note: r.note, at: r.created_at, updated: r.updated_at,
+    by: r.written_by ? ((db.teachers.filter(function (x) { return x.id === r.written_by; })[0] || {}).name || null) : null }; }
   /* 레슨실 예약 (체험, 원장님 2026-11-24): 서버 lesson_room_* 와 같은 규칙. 정규 = 매주, 보강 = 한 번, 10분 단위, 24시간. */
   var LR_ROOMS = ["A1", "A2", "A3", "A4"];
   function wdOf(d) { return new Date(d + "T00:00:00Z").getUTCDay(); }

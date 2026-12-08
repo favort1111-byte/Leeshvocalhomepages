@@ -13,11 +13,30 @@
       Math.max(0, h - r.bottom) + "px " + Math.max(0, r.left) + "px round 2px)";
   }
 
+  // 폴더가 열려 있는 동안 뒤의 첫 화면이 같이 스크롤되지 않게 잠금 (학생 의견 2026-12-08: 레슨 노트를 내리면
+  // 뒤의 홈페이지 · 눈 장식까지 같이 움직여 렉). 휴대폰(iOS 포함)에서도 확실하게 body를 그 자리에 고정.
+  var lockY = 0, locked = false;
+  function lock() {
+    if (locked) return;
+    locked = true;
+    lockY = window.pageYOffset || document.documentElement.scrollTop || 0;
+    document.body.style.top = -lockY + "px";
+    document.documentElement.classList.add("scene-lock");
+  }
+  function unlock() {
+    if (!locked) return;
+    locked = false;
+    document.documentElement.classList.remove("scene-lock");
+    document.body.style.top = "";
+    window.scrollTo(0, lockY);
+  }
+
   function enter(scene, icon, detail) {
     var photo = scene.querySelector(".scene__photo");
     var from = icon.querySelector(".icon__img") || icon;
     current = { scene: scene, icon: icon, from: from };
     scene.hidden = false;
+    lock();
     scene.classList.remove("is-done", "is-leaving");
     // restart the handwriting each time the scene opens
     scene.classList.remove("is-open");
@@ -36,6 +55,7 @@
     if (!current) return;
     var c = current;
     current = null;
+    unlock();
     var done = function () { c.scene.hidden = true; c.scene.classList.remove("is-open", "is-leaving"); c.icon.focus({ preventScroll: true }); };
     var photo = c.scene.querySelector(".scene__photo");
     if (still || !photo.animate) return done();

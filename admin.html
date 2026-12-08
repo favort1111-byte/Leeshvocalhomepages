@@ -11,8 +11,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/system.css?v=3e5b019c">
-<link rel="stylesheet" href="css/admin.css?v=fdb414d3">
+<link rel="stylesheet" href="css/system.css?v=693b15af">
+<link rel="stylesheet" href="css/admin.css?v=e1a36a80">
 </head>
 <body class="sys adm">
 
@@ -485,14 +485,16 @@
       <ul class="adm__cards" id="suggestList"></ul>
     </section>
 
-    <!-- 오디션 후기 (학생 내 폴더 → 오디션 후기). 학생 본인 · 선생님 모두 · 관리자만 봄 (원장님 2026-11-09) -->
+    <!-- 오디션 후기: 2026-12-08부터 선생님이 작성 (선생님 화면 → 오디션 후기), 선생님 모두 · 관리자만 봄. 달마다 선생님별 작성 수 = 후기 수당 계산용 -->
     <section class="sys-card" data-panel="reviews" hidden>
       <h3 class="sys-h">오디션 후기</h3>
-      <p class="sys-note">학생이 내 폴더 → <b>오디션 후기</b>에서 쓴 글이에요. 학생 본인 · 선생님들(선생님 화면 맨 아래) · 관리자만 봐요. 학부모 · 다른 학생에게는 안 보여요.</p>
+      <p class="sys-note">이제 <b>담당 선생님이</b> 선생님 화면 → <b>📝 오디션 후기</b>에서 써요 (2026-12-08부터 학생은 쓰지 않아요). 선생님들 · 관리자만 보고, 학생 · 학부모에게는 안 보여요. 예전에 학생이 직접 쓴 후기도 여기에 그대로 있어요.</p>
+      <div class="rv__counts" id="reviewCounts"></div>
       <div class="adm__bar">
         <input type="search" id="reviewFind" placeholder="기획사 · 학생 이름 · 곡으로 찾기" aria-label="오디션 후기 찾기">
         <select id="reviewTeacher" aria-label="담당 선생님"><option value="">담당 선생님 전체</option></select>
-        <select id="reviewKind" aria-label="오디션 종류"><option value="">오디션 종류 전체</option><option value="내방">🏫 학원 내방 오디션</option><option value="본사">🏢 본사 오디션 (기획사)</option><option value="공개">📣 공개 오디션 (기획사)</option><option value="none">안 고른 후기</option></select>
+        <select id="reviewKind" aria-label="오디션 종류"><option value="">오디션 종류 전체</option><option value="내방">🏫 학원 내방 오디션</option><option value="본사">🏢 본사 오디션 (기획사)</option><option value="공개">📣 공개 오디션 (기획사)</option><option value="외부">🌍 외부 오디션</option><option value="none">안 고른 후기</option></select>
+        <select id="reviewBy" aria-label="누가 썼는지"><option value="">쓴 사람 전체</option><option value="teacher">선생님이 쓴 후기</option><option value="student">학생이 직접 쓴 후기</option></select>
       </div>
       <p class="sys-note" id="reviewCount"></p>
       <ul class="adm__cards" id="reviewList"></ul>
@@ -819,6 +821,6 @@
 <script src="js/mystudents.js?v=9c7e8b5d"></script>
 <script src="js/consultnote.js?v=31a53b1b"></script>
 <script src="js/practicetools.js?v=6a487eaf"></script>
-<script src="js/admin.js?v=999325fc"></script>
+<script src="js/admin.js?v=538e6118"></script>
 </body>
 </html>

@@ -234,3 +234,10 @@ video.adm__player{height:auto;max-height:240px;}
 .adm__telnote.is-ok{color:var(--sys-ok);}
 .adm__telnote.is-bad{color:var(--sys-error);white-space:normal;max-width:150px;}
 .adm__nophone{margin:0;white-space:nowrap;}
+
+/* 내방 신청: 1명당 시간 (월말평가 7분, 2026-12-08) */
+.adm__slot{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0 0 12px;padding:10px 12px;border:1px solid #E0C36A;border-radius:10px;background:#FFF8DC;font-size:14.5px;}
+.adm__slotedit{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;margin-left:auto;font-size:13.5px;}
+.adm__slotedit input{width:auto;min-height:34px;padding:2px 8px;}
+.adm__slotedit input[type=number]{width:64px;}
+.adm__slottime{margin-left:10px;padding:2px 10px;border-radius:999px;background:#FFF3C4;border:1px solid #E0C36A;font-size:13px;color:#5A3A00;}

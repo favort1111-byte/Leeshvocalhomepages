@@ -11,7 +11,8 @@
     5. 예약 화면에 오전 · 오후와 고른 내용 한 줄이 보이는지
     7. 제휴 업체 탭: 신청 칸 없이 업체 홈페이지 링크 + 실장님 카톡 안내
     6. 카카오톡 안에서 열었을 때 마이크 안내
-    8. 오디션 후기 쓰기: 학원 내방 / 본사 / 공개 고르기 · 오디션 본 날짜 · 추가 곡 2칸
+    8. 오디션 후기: 이제 선생님이 작성 → 학생은 예전에 쓴 후기 보기만 (새로 쓰기 없음 · 서버도 막음)
+   12. 내 폴더가 열려 있을 때 뒤 첫 화면은 스크롤 잠금 · 눈 장식 쉼
    10. 내방 오디션 신청서: 2개까지 고르는 오디션은 1개만 골라도 신청됨
    11. 연습실 예약: 밤 12시에 열릴 날(모레)을 미리 보기 — 막힌 칸만 보이고 예약은 안 됨, 12시가 되면 그날이 바로 열림
     9. 보컬 오락실: 소리 장치가 멈춘 뒤(다른 앱 · 마이크 · 아이폰 interrupted)에도 다음 게임에서 소리가 나는지
@@ -266,25 +267,55 @@ async function passConsent(page, wait) {
     await ctx.close();
   }
 
-  // 8. 오디션 후기: 내방 / 본사 고르기 + 오디션 본 날짜 (비어 있다가 골라야 함)
-  console.log('\n8. 오디션 후기 쓰기');
+  // 8. 오디션 후기 (원장님 2026-12-08: 이제 선생님이 작성 → 학생은 예전에 쓴 것 보기만, 새로 쓰기 없음)
+  console.log('\n8. 오디션 후기: 학생은 보기만');
   {
     const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
     const page = await ctx.newPage();
     const errs = []; page.on('pageerror', (e) => errs.push(e.message));
     const wait = (ms) => page.waitForTimeout(ms);
     await enter(page, base, wait); await passConsent(page, wait);
+    check('예전에 쓴 후기가 있는 학생에게는 탭이 보임', await page.locator('[data-book-tab="reviews"]').isVisible());
     await page.locator('[data-book-tab="reviews"]').click(); await wait(600);
     const card = await page.locator('#myReviews article.rv').first().innerText().catch(() => '');
-    check('내 후기 카드에 오디션 종류 · 본 날짜', /(내방|본사|공개) 오디션/.test(card) && /오디션 본 날/.test(card), card.split('\n').slice(0, 3).join(' | '));
-    await page.locator('#myReviews .rv__newbtn').click(); await wait(300);
-    const form = page.locator('#myReviews .rv__new form');
-    const st = { kinds: await form.locator('[name=rvkind]').count(), date: await form.locator('input[type=date]').inputValue() };
-    check('새 후기: 학원 내방 / 본사 / 공개 고르는 칸', st.kinds === 3, st.kinds + '개');
-    const lbl = await form.innerText();
-    check('새 후기: 추가 곡 보컬곡 · 댄스곡 칸', /추가 곡 · 보컬곡/.test(lbl) && /추가 곡 · 댄스곡/.test(lbl));
-    check('새 후기: 오디션 본 날짜는 비어 있음 (직접 골라야)', st.date === '', JSON.stringify(st.date));
-    check('안 고르면 보내지지 않음', !(await form.evaluate((f) => f.checkValidity())));
+    check('내 후기 카드에 오디션 종류 · 본 날짜', /(내방|본사|공개|외부) 오디션/.test(card) && /오디션 본 날/.test(card), card.split('\n').slice(0, 3).join(' | '));
+    const txt = await page.locator('#myReviews').innerText();
+    check('"이제 담당 선생님이 적어요" 안내', /담당 선생님이 적어요/.test(txt));
+    check('새로 쓰기 · 고치기 · 지우기 칸 없음', (await page.locator('#myReviews form, #myReviews .rv__newbtn, #myReviews .rv__tools').count()) === 0);
+    check('선생님이 쓴 후기는 학생에게 안 보임', !/선생님 작성/.test(txt) && !/예시 방송 오디션/.test(txt));
+    const blocked = await page.evaluate(() => {
+      const who = JSON.parse(sessionStorage.getItem('leesh_member') || localStorage.getItem('leesh_member') || '{}');
+      return LeeshAPI.rpc('member_review_save', { p_id: who.id || null, p_pin: who.key || null, p_review: null, p_data: { kind: '본사', gender: '여', birth: '2009', company: 'x', date: new Date().toISOString().slice(0, 10), songVocal: 'a' } });
+    });
+    check('서버도 학생 쓰기를 막음', blocked && blocked.ok === false, blocked && blocked.error);
+    check('자바스크립트 오류 없음', !errs.length, errs.slice(0, 3).join(' | '));
+    await ctx.close();
+  }
+
+  // 12. 내 폴더가 열려 있을 때 뒤의 첫 화면이 같이 스크롤되지 않음 (학생 의견 2026-12-08 "레슨 노트를 내리면 홈페이지도 같이 내려가서 렉")
+  console.log('\n12. 내 폴더: 뒤 화면 스크롤 잠금 · 눈 장식 쉼');
+  {
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage();
+    const errs = []; page.on('pageerror', (e) => errs.push(e.message));
+    const wait = (ms) => page.waitForTimeout(ms);
+    await enter(page, base, wait); await passConsent(page, wait);
+    const st = await page.evaluate(() => {
+      const cs = getComputedStyle(document.body), snow = document.getElementById('xsnow') || document.getElementById('nyfall');
+      window.scrollTo(0, 400);
+      return { lock: document.documentElement.classList.contains('scene-lock'), pos: cs.position, y: window.scrollY,
+        tall: document.documentElement.scrollHeight - window.innerHeight, snow: snow ? getComputedStyle(snow).display : 'none' };
+    });
+    check('폴더가 열리면 뒤 화면 잠금', st.lock && st.pos === 'fixed', JSON.stringify(st));
+    check('뒤 화면은 스크롤되지 않음', st.y === 0 && st.tall <= 0, 'scrollY ' + st.y + ' · 남는 높이 ' + st.tall);
+    check('눈 · 장식은 폴더가 열린 동안 쉼', st.snow === 'none', st.snow);
+    // 폴더 안(탭 줄 · 노트)에서 손가락으로 밀어도 뒤 화면은 그대로
+    const box = await page.locator('.book__tabs').boundingBox();
+    await page.mouse.move(box.x + 40, box.y + 10); await page.mouse.wheel(0, 600); await wait(300);
+    check('탭 줄에서 밀어도 뒤 화면 그대로', (await page.evaluate(() => window.scrollY)) === 0);
+    await page.click('[data-leave]'); await wait(900);
+    const after = await page.evaluate(() => ({ lock: document.documentElement.classList.contains('scene-lock'), pos: getComputedStyle(document.body).position }));
+    check('폴더를 닫으면 잠금이 풀림', !after.lock && after.pos !== 'fixed', JSON.stringify(after));
     check('자바스크립트 오류 없음', !errs.length, errs.slice(0, 3).join(' | '));
     await ctx.close();
   }

@@ -71,7 +71,7 @@
   function snap(v, g) { return Math.round(v / g) * g; }
   function frame(ts) {
     var dt = last ? Math.min(0.05, (ts - last) / 1000) : 0.016; last = ts; T += dt;
-    if (on) {
+    if (on && !document.documentElement.classList.contains('scene-lock')) { // 내 폴더가 열려 있으면 쉼 (렉 줄이기)
       var s = dt * 60, wind = Math.sin(T * 0.25) * 0.35;
       cx.clearRect(0, 0, W, H);
       for (var i = 0; i < flakes.length; i++) {
@@ -255,7 +255,7 @@
     document.head.appendChild(fs);
     var li = 0;
     function launch() {
-      if (document.hidden || !launchers.length) return;
+      if (document.hidden || !launchers.length || document.documentElement.classList.contains('scene-lock')) return;
       var im = launchers[li++ % launchers.length], b = im.getBoundingClientRect();
       if (b.width < 4 || b.bottom < 0 || b.top > innerHeight) return;
       im.classList.remove('x-launch'); void im.offsetWidth; im.classList.add('x-launch');
