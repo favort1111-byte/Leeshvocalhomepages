@@ -1673,11 +1673,63 @@
       var x = { id: "demo-" + Date.now(), member: a.p_member, teacher: t.id, booking: null, day: d, kind: a.p_kind || "기타", attendance: a.p_attendance, memo: String(a.p_memo || "").trim().slice(0, 200), rev: 1, sync_rev: 0, at: Date.now() };
       attDb().push(x); save(); return { ok: true, "new": true, att: attJson(x) };
     },
+    /* 결제 현황 (체험 · 관리자만) — 가짜 학생 · 가짜 금액. 실제 화면은 학생관리 시트가 보낸 값을 그대로 보여 줌 */
+    payment_board: function (a, uid) {
+      if (uid) return fail("관리자만 볼 수 있어요.");
+      var t = todayStr(), d = function (n) { return addDays(t, -n); }, at = function (min) { return new Date(Date.now() - min * 60000).toISOString(); };
+      var S = function (id, name, teacher, cn, ps, due, method, amt, o) {
+        o = o || {};
+        return { id: id, name: name, known: name != null, teacher: teacher, status: o.status || "재원", class_label: o.cls || "오디션반", cycle_now: cn, cycle_total: 4,
+          pay_state: ps, due_since: due, default_method: method, default_amount: amt, bill_state: o.bill || "", bill_sent_on: o.billOn || null,
+          notice_code: o.nc || "", notice_on: o.nOn || null, last_paid_on: o.paid || null, flags: o.flags || [] };
+      };
+      var students = [
+        S("S900", "박하늘", "이수빈", 4, "결제 요청 필요", d(7), "계좌이체", 400000, { nc: "02", nOn: d(2), paid: d(35), flags: ["다시 안내 나감"] }),
+        S("S903", "최유나", "안유정", 4, "결제 요청 필요", d(2), "카드결제", 440000, { bill: "미결제", billOn: d(1), nc: "07", nOn: d(1), paid: d(30), flags: ["카드 미결제"] }),
+        S("S905", "김시우", "안유정", 4, "결제 요청 필요", d(1), "현장결제", 400000, { paid: d(29), flags: ["자동 안내 없음(현장결제)"] }),
+        S("S901", "이하늘", "이수빈", 3, "다음 수업 후 결제 안내", null, "계좌이체", 400000, { paid: d(21), flags: ["선납 있음"] }),
+        S("S902", "정다온", "최홍주", 3, "다음 수업 후 결제 안내", null, "", null, { cls: "취미반", paid: d(22), flags: ["자동 안내 없음(수단·금액 빈칸)"] }),
+        S("S904", "한서윤", "안유정", 2, "진행 중", null, "계좌이체", 320000, { cls: "입시반", paid: d(12) }),
+        S("S906", "강도윤", "이하섬", 1, "진행 중", null, "카드결제", 440000, { bill: "결제 완료", paid: d(5) }),
+        S("S907", "윤서아", "이윤지", 1, "진행 중", null, "계좌이체", 400000, { status: "신규 등록", paid: d(3) }),
+        S("S999", null, "이윤지", 2, "진행 중", null, "계좌이체", 400000, { paid: d(9) })
+      ];
+      var by = {}; students.forEach(function (x) { by[x.id] = x; });
+      var D = function (id, min, who, amt, state, mid, match, note) {
+        var m = by[mid] || {};
+        return { id: id, deposited_at: at(min), depositor: who, amount: amt, state: state, member_id: mid || null, member_match: match, note: note || "",
+          name: m.name || null, known: !!m.name, teacher: m.teacher || null, cycle_now: m.cycle_now, cycle_total: m.cycle_total, default_amount: m.default_amount };
+      };
+      var deposits = [
+        D("D1", 35, "박하늘", 400000, "미등록", "S900", "단일"),
+        D("D2", 190, "최유나엄마", 400000, "미등록", "S903", "참고"),
+        D("D3", 260, "이하늘", 400000, "선납 대기", "S901", "단일"),
+        D("D4", 1500, "㈜새벽상사", 150000, "미등록", null, "없음")
+      ];
+      var P = function (id, mid, method, amt, state, n, cash) {
+        var m = by[mid] || {};
+        return { id: id, member_id: mid, name: m.name || null, known: !!m.name, teacher: m.teacher || "", method: method, amount: amt, state: state,
+          paid_on: state === "미결제" ? null : d(n), recorded_at: at(n * 1440), cash_receipt: cash || "" };
+      };
+      var payments = [
+        P("P1", "S907", "현금영수증 발급", 400000, "결제 완료", 3, "발급 완료"), P("P2", "S906", "카드결제", 440000, "결제 완료", 5, "해당 없음"),
+        P("P3", "S903", "카드결제", 440000, "미결제", 1, ""), P("P4", "S999", "현장결제", 400000, "결제 완료", 9, "발급 필요"),
+        P("P5", "S904", "현금영수증 발급", 320000, "결제 완료", 12, "발급 완료"), P("P6", "S901", "현장결제", 400000, "결제 완료", 21, "해당 없음"),
+        P("P7", "S902", "카드결제", 360000, "청구서 파기", 24, ""), P("P8", "S905", "현장결제", 400000, "결제 완료", 29, "해당 없음"),
+        P("P9", "S903", "카드결제", 440000, "결제 완료", 30, "해당 없음"), P("P10", "S900", "현금영수증 발급", 400000, "결제 완료", 35, "발급 완료")
+      ];
+      var m0 = t.slice(0, 7), done = payments.filter(function (x) { return x.state === "결제 완료" && (x.paid_on || "").slice(0, 7) === m0; }), mm = {};
+      done.forEach(function (x) { var k = mm[x.method] = mm[x.method] || { method: x.method, total: 0, count: 0 }; k.total += x.amount; k.count++; });
+      return { ok: true, today: t, generated_at: at(4), received_at: at(4), students: students, deposits: deposits, payments: payments,
+        month: { label: m0, total: done.reduce(function (n, x) { return n + x.amount; }, 0), count: done.length,
+          by: Object.keys(mm).map(function (k) { return mm[k]; }).sort(function (x, y) { return y.total - x.total; }) } };
+    },
     admin_attendance_status: function () {
       attSync(); var l = attDb();
       return { ok: true, on: true, url_set: true, pull_set: true, pending: l.filter(function (x) { return x.rev > x.sync_rev; }).length, check: 0,
         profile_pending: profDb().edits.filter(function (x) { return x.state === "대기"; }).length, profile_check: 0,
-        last_synced: l.length ? new Date(Math.max.apply(null, l.map(function (x) { return x.at; }))).toISOString() : null };
+        last_synced: l.length ? new Date(Math.max.apply(null, l.map(function (x) { return x.at; }))).toISOString() : null,
+        payment_students: 9, payment_generated: new Date(Date.now() - 4 * 60000).toISOString() };
     },
     student_profile_view: function (a, uid) {
       var who = lrActor(uid); if (who.err) return fail("선생님 계정으로 로그인해 주세요.");

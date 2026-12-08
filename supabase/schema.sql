@@ -13466,3 +13466,245 @@ begin
 end $$;
 revoke all on function public.consult_list_find(text) from public, anon;
 grant execute on function public.consult_list_find(text) to authenticated;
+
+-- ============================================================
+-- 결제 현황 (원장님 2026-12-08 · 학생관리 세션과 약속한 모양) — 1단계 = 보기만
+-- 시트가 원본. 학생관리 쪽이 sheet_sync_payments 로 보내고, 관리자만 payment_board 로 봄.
+-- 전화번호 · 계좌번호 · 입금 문자 원문 · 청구서 결제 주소 · 현금영수증 번호 칸은 없음.
+-- ============================================================
+create table if not exists public.payment_student (
+  member_id text primary key,
+  teacher text not null default '',
+  status text not null default '',
+  class_label text not null default '',
+  cycle_now int,
+  cycle_total int,
+  pay_state text not null default '',
+  due_since date,
+  default_method text not null default '',
+  default_amount bigint,
+  bill_state text not null default '',
+  bill_sent_on date,
+  notice_code text not null default '',
+  notice_on date,
+  last_paid_on date,
+  flags text[] not null default '{}',
+  sheet_synced_at timestamptz not null default now()
+);
+create table if not exists public.payment_deposit (
+  id text primary key,
+  deposited_at timestamptz,
+  depositor text not null default '',
+  amount bigint,
+  state text not null default '',
+  member_id text,
+  member_match text not null default '',
+  note text not null default '',
+  sheet_synced_at timestamptz not null default now()
+);
+create table if not exists public.payment_history (
+  id text primary key,
+  member_id text,
+  teacher text not null default '',
+  method text not null default '',
+  amount bigint,
+  state text not null default '',
+  paid_on date,
+  recorded_at timestamptz,
+  cash_receipt text not null default '',
+  sheet_synced_at timestamptz not null default now()
+);
+create index if not exists payment_deposit_state on public.payment_deposit (state, deposited_at desc);
+create index if not exists payment_history_paid on public.payment_history (paid_on desc);
+
+alter table public.payment_student enable row level security;
+alter table public.payment_deposit enable row level security;
+alter table public.payment_history enable row level security;
+revoke all on public.payment_student, public.payment_deposit, public.payment_history from anon, authenticated;
+
+drop trigger if exists zz_admin_log on public.payment_student;
+create trigger zz_admin_log after insert or update or delete on public.payment_student for each row execute function private.log_change();
+drop trigger if exists zz_admin_log on public.payment_deposit;
+create trigger zz_admin_log after insert or update or delete on public.payment_deposit for each row execute function private.log_change();
+drop trigger if exists zz_admin_log on public.payment_history;
+create trigger zz_admin_log after insert or update or delete on public.payment_history for each row execute function private.log_change();
+
+-- 받은 시각 · 늦음 알림 스위치 (한 줄)
+create table if not exists private.payment_sync (
+  id int primary key default 1 check (id = 1),
+  generated_at timestamptz,          -- 시트 쪽이 만든 시각 (화면 맨 위 "시트에서 받은 시각")
+  received_at timestamptz,           -- 홈페이지가 마지막으로 받은 시각
+  last_result jsonb,
+  stale_alert boolean not null default false,  -- 60분 넘게 안 오면 텔레그램 (시트 쪽이 "바뀐 게 없어도 주기적으로" 보낼 때 켬)
+  alerted boolean not null default false
+);
+insert into private.payment_sync (id) values (1) on conflict do nothing;
+
+-- 학생관리 → 홈페이지 (sheet_sync_members 와 같은 열쇠). 한 번의 호출은 통째로 되거나 통째로 안 됨.
+create or replace function public.sheet_sync_payments(p_key text, p_payload jsonb)
+returns jsonb language plpgsql security definer set search_path = '' set statement_timeout = '30s' as $$
+declare
+  s private.sheet_sync; g timestamptz;
+  ns int := 0; nd int := 0; np int := 0; res jsonb;
+begin
+  select * into s from private.sheet_sync where id = 1;
+  if s.key_hash is null or s.key_hash <> extensions.digest(coalesce(p_key, ''), 'sha256') then
+    return private.fail('연결 열쇠가 맞지 않아요.');
+  end if;
+  if p_payload is null or jsonb_typeof(p_payload) <> 'object' then return private.fail('자료 모양이 맞지 않아요.'); end if;
+  if p_payload ? 'students' then
+    if jsonb_typeof(p_payload -> 'students') <> 'array' then return private.fail('students 모양이 맞지 않아요.'); end if;
+    if jsonb_array_length(p_payload -> 'students') = 0 then return private.fail('empty students'); end if;
+    if jsonb_array_length(p_payload -> 'students') > 3000 then return private.fail('students 가 너무 많아요.'); end if;
+  end if;
+  if p_payload ? 'deposits' and (jsonb_typeof(p_payload -> 'deposits') <> 'array' or jsonb_array_length(p_payload -> 'deposits') > 5000) then
+    return private.fail('deposits 모양이 맞지 않아요.');
+  end if;
+  if p_payload ? 'payments' and (jsonb_typeof(p_payload -> 'payments') <> 'array' or jsonb_array_length(p_payload -> 'payments') > 10000) then
+    return private.fail('payments 모양이 맞지 않아요.');
+  end if;
+
+  begin  -- 이 묶음 안에서 하나라도 틀리면 전부 되돌림
+    g := coalesce(nullif(p_payload ->> 'generated_at', '')::timestamptz, now());
+
+    if p_payload ? 'students' then
+      if exists (select 1 from jsonb_array_elements(p_payload -> 'students') r where upper(trim(coalesce(r ->> 'id', ''))) = '') then
+        raise exception 'students 에 id 가 빈 줄이 있어요.';
+      end if;
+      if (select count(*) <> count(distinct upper(trim(r ->> 'id'))) from jsonb_array_elements(p_payload -> 'students') r) then
+        raise exception 'students 에 같은 id 가 두 번 있어요.';
+      end if;
+      insert into public.payment_student as p (member_id, teacher, status, class_label, cycle_now, cycle_total, pay_state, due_since,
+          default_method, default_amount, bill_state, bill_sent_on, notice_code, notice_on, last_paid_on, flags, sheet_synced_at)
+      select upper(trim(r ->> 'id')), left(trim(coalesce(r ->> 'teacher', '')), 40), left(trim(coalesce(r ->> 'status', '')), 20),
+          left(trim(coalesce(r ->> 'class_label', '')), 40), nullif(r ->> 'cycle_now', '')::numeric::int, nullif(r ->> 'cycle_total', '')::numeric::int,
+          left(trim(coalesce(r ->> 'pay_state', '')), 30), nullif(r ->> 'due_since', '')::date,
+          left(trim(coalesce(r ->> 'default_method', '')), 20), nullif(r ->> 'default_amount', '')::numeric::bigint,
+          left(trim(coalesce(r ->> 'bill_state', '')), 20), nullif(r ->> 'bill_sent_on', '')::date,
+          left(trim(coalesce(r ->> 'notice_code', '')), 10), nullif(r ->> 'notice_on', '')::date, nullif(r ->> 'last_paid_on', '')::date,
+          case when jsonb_typeof(r -> 'flags') = 'array'
+               then coalesce((select array_agg(left(f, 60)) from (select f from jsonb_array_elements_text(r -> 'flags') f where trim(f) <> '' limit 20) x), '{}')
+               else '{}' end, g
+      from jsonb_array_elements(p_payload -> 'students') r
+      on conflict (member_id) do update set teacher = excluded.teacher, status = excluded.status, class_label = excluded.class_label,
+          cycle_now = excluded.cycle_now, cycle_total = excluded.cycle_total, pay_state = excluded.pay_state, due_since = excluded.due_since,
+          default_method = excluded.default_method, default_amount = excluded.default_amount, bill_state = excluded.bill_state,
+          bill_sent_on = excluded.bill_sent_on, notice_code = excluded.notice_code, notice_on = excluded.notice_on,
+          last_paid_on = excluded.last_paid_on, flags = excluded.flags, sheet_synced_at = excluded.sheet_synced_at;
+      get diagnostics ns = row_count;
+      -- 이번에 안 온 학생 줄은 지움 (휴원 · 퇴원)
+      delete from public.payment_student p
+      where not exists (select 1 from jsonb_array_elements(p_payload -> 'students') r where upper(trim(r ->> 'id')) = p.member_id);
+    end if;
+
+    if p_payload ? 'deposits' then
+      if exists (select 1 from jsonb_array_elements(p_payload -> 'deposits') r where trim(coalesce(r ->> 'id', '')) = '') then
+        raise exception 'deposits 에 id 가 빈 줄이 있어요.';
+      end if;
+      insert into public.payment_deposit as d (id, deposited_at, depositor, amount, state, member_id, member_match, note, sheet_synced_at)
+      select distinct on (trim(r ->> 'id')) left(trim(r ->> 'id'), 80), nullif(r ->> 'deposited_at', '')::timestamptz,
+          left(private.mask_phone_text(trim(coalesce(r ->> 'depositor', ''))), 60), nullif(r ->> 'amount', '')::numeric::bigint,
+          left(trim(coalesce(r ->> 'state', '')), 20), nullif(upper(trim(coalesce(r ->> 'member_id', ''))), ''),
+          left(trim(coalesce(r ->> 'member_match', '')), 10), left(private.mask_phone_text(coalesce(r ->> 'note', '')), 200), g
+      from jsonb_array_elements(p_payload -> 'deposits') r
+      on conflict (id) do update set deposited_at = excluded.deposited_at, depositor = excluded.depositor, amount = excluded.amount,
+          state = excluded.state, member_id = excluded.member_id, member_match = excluded.member_match, note = excluded.note,
+          sheet_synced_at = excluded.sheet_synced_at;
+      get diagnostics nd = row_count;
+    end if;
+
+    if p_payload ? 'payments' then
+      if exists (select 1 from jsonb_array_elements(p_payload -> 'payments') r where trim(coalesce(r ->> 'id', '')) = '') then
+        raise exception 'payments 에 id 가 빈 줄이 있어요.';
+      end if;
+      insert into public.payment_history as h (id, member_id, teacher, method, amount, state, paid_on, recorded_at, cash_receipt, sheet_synced_at)
+      select distinct on (trim(r ->> 'id')) left(trim(r ->> 'id'), 80), nullif(upper(trim(coalesce(r ->> 'member_id', ''))), ''),
+          left(trim(coalesce(r ->> 'teacher', '')), 40), left(trim(coalesce(r ->> 'method', '')), 20), nullif(r ->> 'amount', '')::numeric::bigint,
+          left(trim(coalesce(r ->> 'state', '')), 20), nullif(r ->> 'paid_on', '')::date, nullif(r ->> 'recorded_at', '')::timestamptz,
+          left(trim(coalesce(r ->> 'cash_receipt', '')), 20), g
+      from jsonb_array_elements(p_payload -> 'payments') r
+      on conflict (id) do update set member_id = excluded.member_id, teacher = excluded.teacher, method = excluded.method, amount = excluded.amount,
+          state = excluded.state, paid_on = excluded.paid_on, recorded_at = excluded.recorded_at, cash_receipt = excluded.cash_receipt,
+          sheet_synced_at = excluded.sheet_synced_at;
+      get diagnostics np = row_count;
+    end if;
+
+    -- 180일 넘은 줄 정리
+    delete from public.payment_deposit where coalesce(deposited_at, sheet_synced_at) < now() - interval '180 days';
+    delete from public.payment_history where coalesce(paid_on::timestamptz, recorded_at, sheet_synced_at) < now() - interval '180 days';
+
+    res := jsonb_build_object('ok', true, 'students', ns, 'deposits', nd, 'payments', np);
+    update private.payment_sync set generated_at = g, received_at = now(), last_result = res, alerted = false where id = 1;
+  exception when others then
+    return private.fail('자료를 넣지 못했어요 (아무것도 바뀌지 않았어요): ' || left(sqlerrm, 200));
+  end;
+  return res;
+end $$;
+revoke all on function public.sheet_sync_payments(text, jsonb) from public;
+grant execute on function public.sheet_sync_payments(text, jsonb) to anon, authenticated;
+
+-- 관리자만: 화면이 읽는 함수. p_log = true 면 "열어 봄"을 작업 기록에 남김 (저절로 새로 고침은 false)
+create or replace function public.payment_board(p_log boolean default true)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare y private.payment_sync; who text; today date := (now() at time zone 'Asia/Seoul')::date; m0 date;
+begin
+  if not public.is_admin() then return private.fail('관리자만 볼 수 있어요.'); end if;
+  select * into y from private.payment_sync where id = 1;
+  m0 := date_trunc('month', today)::date;
+  if coalesce(p_log, true) then
+    who := lower(coalesce(auth.jwt() ->> 'email', ''));
+    update private.admin_log set at = now(), n = n + 1
+     where id = (select id from private.admin_log where actor = who and tbl = 'payment_board' and action = 'view' and at > now() - interval '10 minutes' order by at desc limit 1);
+    if not found then
+      insert into private.admin_log (actor, tbl, action, row_id, label, labels, changes)
+      values (who, 'payment_board', 'view', null, '결제 현황 열어 봄', array['결제 현황 열어 봄'], '{}');
+    end if;
+  end if;
+  return jsonb_build_object('ok', true, 'today', today,
+    'generated_at', y.generated_at, 'received_at', y.received_at,
+    'students', coalesce((select jsonb_agg(jsonb_build_object('id', p.member_id, 'name', m.name, 'known', m.id is not null,
+        'teacher', p.teacher, 'status', p.status, 'class_label', p.class_label, 'cycle_now', p.cycle_now, 'cycle_total', p.cycle_total,
+        'pay_state', p.pay_state, 'due_since', p.due_since, 'default_method', p.default_method, 'default_amount', p.default_amount,
+        'bill_state', p.bill_state, 'bill_sent_on', p.bill_sent_on, 'notice_code', p.notice_code, 'notice_on', p.notice_on,
+        'last_paid_on', p.last_paid_on, 'flags', to_jsonb(p.flags)) order by p.teacher, m.name, p.member_id)
+      from public.payment_student p left join public.members m on m.id = p.member_id), '[]'::jsonb),
+    'deposits', coalesce((select jsonb_agg(jsonb_build_object('id', d.id, 'deposited_at', d.deposited_at, 'depositor', d.depositor, 'amount', d.amount,
+        'state', d.state, 'member_id', d.member_id, 'member_match', d.member_match, 'note', d.note, 'name', m.name, 'known', m.id is not null,
+        'teacher', coalesce(p.teacher, nullif(substring(m.memo from '담당 ([^ ·,]+)'), '')), 'cycle_now', p.cycle_now, 'cycle_total', p.cycle_total,
+        'default_amount', p.default_amount) order by d.deposited_at desc nulls last)
+      from public.payment_deposit d left join public.members m on m.id = d.member_id left join public.payment_student p on p.member_id = d.member_id
+      where d.state in ('미등록', '선납 대기')), '[]'::jsonb),
+    'payments', coalesce((select jsonb_agg(jsonb_build_object('id', h.id, 'member_id', h.member_id, 'name', m.name, 'known', m.id is not null,
+        'teacher', h.teacher, 'method', h.method, 'amount', h.amount, 'state', h.state, 'paid_on', h.paid_on, 'recorded_at', h.recorded_at,
+        'cash_receipt', h.cash_receipt) order by coalesce(h.paid_on, (h.recorded_at at time zone 'Asia/Seoul')::date) desc nulls last, h.recorded_at desc nulls last)
+      from public.payment_history h left join public.members m on m.id = h.member_id
+      where coalesce(h.paid_on, (h.recorded_at at time zone 'Asia/Seoul')::date, today) >= today - 90), '[]'::jsonb),
+    -- 이번 달 합계: 결제 완료만 · 테스트 계정(E129 · E137) 빼고
+    'month', jsonb_build_object('label', to_char(today, 'YYYY-MM'),
+      'total', (select coalesce(sum(amount), 0) from public.payment_history where state = '결제 완료' and paid_on >= m0 and paid_on < (m0 + interval '1 month')::date and coalesce(member_id, '') not in ('E129', 'E137')),
+      'count', (select count(*) from public.payment_history where state = '결제 완료' and paid_on >= m0 and paid_on < (m0 + interval '1 month')::date and coalesce(member_id, '') not in ('E129', 'E137')),
+      'by', coalesce((select jsonb_agg(jsonb_build_object('method', x.method, 'total', x.total, 'count', x.n) order by x.total desc)
+              from (select method, sum(amount) total, count(*) n from public.payment_history
+                    where state = '결제 완료' and paid_on >= m0 and paid_on < (m0 + interval '1 month')::date and coalesce(member_id, '') not in ('E129', 'E137')
+                    group by method) x), '[]'::jsonb)));
+end $$;
+revoke all on function public.payment_board(boolean) from public, anon;
+grant execute on function public.payment_board(boolean) to authenticated;
+
+-- 60분 넘게 안 오면 텔레그램 한 번 (다시 오면 풀림). stale_alert 스위치가 켜져 있을 때만.
+create or replace function private.payment_stale_alert()
+returns void language plpgsql security definer set search_path = '' as $$
+declare y private.payment_sync;
+begin
+  select * into y from private.payment_sync where id = 1;
+  if not coalesce(y.stale_alert, false) or y.received_at is null or y.alerted then return; end if;
+  if y.received_at > now() - interval '60 minutes' then return; end if;
+  update private.payment_sync set alerted = true where id = 1;
+  perform private.notify_send('💳 결제 현황 자료가 60분 넘게 안 들어왔어요 · 마지막 ' ||
+    to_char(y.received_at at time zone 'Asia/Seoul', 'MM/DD HH24:MI') || chr(10) || '시트(학생관리) 쪽을 확인해 주세요.');
+end $$;
+
+-- 결제 현황 "열어 봄"도 작업 기록에 남기게 (action = view)
+alter table private.admin_log drop constraint admin_log_action_check;
+alter table private.admin_log add constraint admin_log_action_check check (action = any (array['insert', 'update', 'delete', 'view']));
+-- (admin_attendance_status 에 payment_generated · payment_received · payment_students 추가, cron leesh_payment_stale 10분마다 = 마이그레이션 leesh_payment_board_status)

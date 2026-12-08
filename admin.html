@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/system.css?v=4e5a90b6">
+<link rel="stylesheet" href="css/system.css?v=3e5b019c">
 <link rel="stylesheet" href="css/admin.css?v=fdb414d3">
 </head>
 <body class="sys adm">
@@ -51,6 +51,7 @@
       <button type="button" role="tab" data-tab="lroom" aria-selected="false">레슨실 예약</button>
       <button type="button" role="tab" data-tab="attend" aria-selected="false">출석 기록</button>
       <button type="button" role="tab" data-tab="mystud" aria-selected="false">내 학생</button>
+      <button type="button" role="tab" data-tab="payments" aria-selected="false">결제 현황</button>
       <button type="button" role="tab" data-tab="members" aria-selected="false">수강 ID <span class="adm__badge" id="linkBadge" hidden></span></button>
       <button type="button" role="tab" data-tab="records" aria-selected="false">수업 기록</button>
       <button type="button" role="tab" data-tab="news" aria-selected="false">오디션 소식 <span class="adm__badge" id="newsBadge" hidden></span></button>
@@ -527,6 +528,13 @@
       <p class="sys-note">선생님이 수업 옆 버튼(출석 · 결석 · 딜레이, 잘못 누르면 작은 "잘못 눌렀어요(취소)")을 누르면 학생관리 시트 '수업기록'에 저절로 적혀요. 시트가 원본이고 홈페이지는 입력하는 문이에요. 지금은 출석 버튼을 켠 반만 보여요.</p>
       <div id="attBox"></div>
     </section>
+    <!-- 결제 현황 (원장님 2026-12-08 · 1단계 = 보기만): 시트가 원본, 학생관리 쪽이 sheet_sync_payments 로 보냄 (js/payments.js). 관리자만 -->
+    <section class="sys-card" data-panel="payments" hidden>
+      <h3 class="sys-h">결제 현황</h3>
+      <p class="sys-note">학생관리 시트의 결제 자료를 한눈에 보는 화면이에요. 관리자만 볼 수 있어요 (선생님 · 학생에게는 안 보여요).</p>
+      <div id="payBox"></div>
+    </section>
+
     <!-- 내 학생 (원장님 2026-12-05): 선생님이 시트 '학생 현황'의 상태 · 요일 · 시간 · 수업구분 · 메모를 홈페이지에서 고침 + 휴원/퇴원 사유 (js/mystudents.js). 시트가 원본 -->
     <section class="sys-card" data-panel="mystud" hidden>
       <h3 class="sys-h">내 학생 (선생님이 학생 정보 고치기)</h3>
@@ -806,10 +814,11 @@
 <script src="js/dropouts.js?v=4b9bac5a"></script>
 <script src="js/consultlist.js?v=80beb2e7"></script>
 <script src="js/ipsireport.js?v=ce615678"></script>
-<script src="js/attendance.js?v=fae47d38"></script>
+<script src="js/attendance.js?v=1c706eee"></script>
+<script src="js/payments.js?v=00150e1e"></script>
 <script src="js/mystudents.js?v=9c7e8b5d"></script>
 <script src="js/consultnote.js?v=31a53b1b"></script>
 <script src="js/practicetools.js?v=6a487eaf"></script>
-<script src="js/admin.js?v=89b39f1c"></script>
+<script src="js/admin.js?v=999325fc"></script>
 </body>
 </html>

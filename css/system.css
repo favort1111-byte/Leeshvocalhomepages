@@ -1123,3 +1123,72 @@ textarea.ip__in{resize:vertical;line-height:1.6}
 .pt__dot.is-on{background:var(--sys-accent);transform:scale(1.25);}
 .pt__dot--one.is-on{background:#F5C518;}
 @media (max-width:520px){.pt__note,.pt__bpm{font-size:52px;}.pt__play{min-width:0;flex:1 1 100%;}}
+
+/* 결제 현황 (js/payments.js, 관리자만 · 2026-12-08) */
+.pay__head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 14px;border-radius:10px;background:#F1F5F2;font-size:14px;margin-bottom:12px;}
+.pay__head.is-stale{background:#FFF1DC;}
+.pay__stale{color:#B45309;}
+.pay__nav{margin-bottom:14px;}
+.pay__grp{margin:0 0 20px;}
+.pay__gt{display:flex;align-items:baseline;gap:8px;margin:0 0 6px;font-size:16px;}
+.pay__gn{font-size:13px;font-weight:400;opacity:.65;}
+.pay__gnote{margin:0 0 8px;font-size:12.5px;opacity:.65;}
+.pay__card{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--sys-line);border-radius:12px;background:#fff;margin-bottom:8px;}
+.pay__card.is-late{border-color:#E2574C;background:#FFF5F4;}
+.pay__card.is-late .pay__days{background:#E2574C;color:#fff;}
+.pay__cardbody{flex:1;min-width:0;}
+.pay__l1{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;font-size:15px;}
+.pay__l2{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:5px;font-size:13px;color:#555;}
+.pay__right{display:flex;align-items:center;gap:8px;flex-shrink:0;}
+.pay__act:empty{display:none;}
+.pay__dep{font-weight:700;}
+.pay__amt{font-variant-numeric:tabular-nums;}
+.pay__time{font-size:13px;opacity:.65;}
+.pay__who{display:inline-flex;align-items:baseline;gap:5px;white-space:nowrap;}
+.pay__id{font-size:12px;padding:1px 6px;border-radius:6px;background:#EEF1F0;color:#3b4a48;font-variant-numeric:tabular-nums;}
+.pay__unk{opacity:.6;}
+.pay__days{font-size:13px;font-weight:700;padding:4px 10px;border-radius:999px;background:#FFF1DC;color:#92400E;white-space:nowrap;}
+.pay__days--soft{background:#eee;color:#666;font-weight:400;}
+.pay__diff{color:#D0342C;font-weight:700;}
+.pay__note{opacity:.75;}
+.pay__flags{display:inline-flex;flex-wrap:wrap;gap:4px;}
+.pay__flag{font-size:11.5px;padding:2px 7px;border-radius:6px;background:#FDF3D0;color:#7A5B00;}
+.pay__flag--warn{background:#FFE4E1;color:#B42318;}
+.pay__none{padding:22px 10px;text-align:center;opacity:.75;}
+.pay__bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px;}
+.pay__bar select,.pay__bar input{min-height:38px;padding:6px 10px;border:1px solid var(--sys-line);border-radius:8px;background:#fff;font:inherit;font-size:14px;max-width:100%;}
+.pay__bar select{width:auto;flex:0 0 auto;}
+.pay__bar input{flex:1 1 180px;width:auto;}
+.pay__cnt{font-size:13px;opacity:.7;}
+.pay__tr{display:grid;gap:4px 10px;align-items:center;padding:9px 10px;border-bottom:1px solid var(--sys-line);font-size:13.5px;}
+.pay__tbl--stu .pay__tr{grid-template-columns:minmax(120px,1.4fr) .7fr .45fr 1.5fr .8fr .9fr .7fr 1.1fr 1.3fr 1.4fr;}
+.pay__tbl--his .pay__tr{grid-template-columns:.6fr minmax(120px,1.5fr) .8fr 1fr .9fr .9fr 1fr;}
+.pay__tr--head{font-size:12px;font-weight:700;opacity:.7;border-bottom:2px solid var(--sys-line);}
+.pay__tr.is-void{opacity:.55;}
+.pay__c{min-width:0;overflow-wrap:anywhere;}
+.pay__c--amt{font-variant-numeric:tabular-nums;}
+.pay__state{display:inline-block;font-size:12px;padding:2px 8px;border-radius:12px;line-height:1.35;}
+.pay__state--ok{background:#E6F2EA;color:#1D6B3F;}
+.pay__state--soon{background:#FFF1DC;color:#92400E;}
+.pay__state--due{background:#FFE4E1;color:#B42318;font-weight:700;}
+.pay__state--void{background:#eee;color:#666;}
+.pay__sum{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:14px;border-radius:12px;background:#F1F5F2;margin-bottom:12px;}
+.pay__sumbig{display:flex;align-items:baseline;gap:8px;width:100%;}
+.pay__sumbig b{font-size:24px;font-variant-numeric:tabular-nums;}
+.pay__sumn{opacity:.7;}
+.pay__sumchip{font-size:13px;padding:4px 10px;border-radius:999px;background:#fff;border:1px solid var(--sys-line);}
+.pay__sumnote{width:100%;font-size:12px;opacity:.6;}
+.pay__foot{margin-top:16px;font-size:12.5px;opacity:.65;}
+@media (max-width:860px){
+  /* 좁은 화면: 표 대신 학생 · 결제 한 건이 카드 한 장 (옆으로 넘기지 않음) */
+  .pay__tbl .pay__tr.pay__tr--head{display:none;}
+  .pay__c.is-empty{display:none;}
+  .pay__bar select{flex:1 1 140px;}
+  .pay__tbl--stu .pay__tr,.pay__tbl--his .pay__tr{display:flex;flex-wrap:wrap;gap:4px 12px;padding:11px 4px;}
+  .pay__c--main{flex:1 1 60%;font-size:15px;}
+  .pay__c--state{margin-left:auto;}
+  .pay__c:not(.pay__c--main):not(.pay__c--state)::before{content:attr(data-l) " ";font-size:11px;opacity:.55;}
+  .pay__c--flags{flex-basis:100%;}
+  .pay__card{align-items:flex-start;}
+  .pay__right{flex-direction:column;align-items:flex-end;}
+}

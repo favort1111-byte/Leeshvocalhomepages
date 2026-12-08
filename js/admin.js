@@ -187,6 +187,7 @@
     if (name === "lroom" && window.LeeshLessonRoom) LeeshLessonRoom.render($("#lroomBox"), rpcCall);
     if (name === "attend" && window.LeeshAttendance) LeeshAttendance.render($("#attBox"), rpcCall, { admin: true });
     if (name === "mystud" && window.LeeshMyStudents) LeeshMyStudents.render($("#msBox"), rpcCall, { admin: true });
+    if (name === "payments" && window.LeeshPayments) LeeshPayments.render($("#payBox"), rpcCall);
     if (name === "adminlog") loadLog();
     if (name === "gameevent") loadGameEvent();
     if (name === "wishes") loadWishes();
@@ -2902,7 +2903,8 @@
     visit_applications: "내방 신청", lesson_notes: "레슨 노트", lesson_sheets: "곡 · 자료", lesson_photos: "레슨 사진",
     lesson_sources: "레슨 시트 가져오기", eval_reports: "월말평가", monthly_evals: "월말평가 (예전)", song_requests: "노래 추천 신청",
     song_recs: "노래 추천", member_contacts: "전화번호", partners: "제휴 업체", partner_requests: "제휴 신청", consults: "상담 신청",
-    practice_logs: "연습 일지", repertoire: "레퍼토리", audition_reviews: "오디션 후기", cctv_consents: "CCTV 동의"
+    practice_logs: "연습 일지", repertoire: "레퍼토리", audition_reviews: "오디션 후기", cctv_consents: "CCTV 동의",
+    payment_board: "결제 현황", payment_student: "결제 현황 (학생)", payment_deposit: "결제 현황 (입금)", payment_history: "결제 현황 (결제)"
   };
   var LOG_COL = {
     name: "이름", status: "상태", memo: "메모", phone: "전화번호", kakao_user: "카카오 연결", title: "제목", body: "내용",
@@ -2913,7 +2915,7 @@
     expires_on: "만료일", reply: "학생에게 보낼 말", info: "안내", category: "종류", sort: "순서", read_at: "읽음", tab_pos: "탭 순서",
     pass_type: "합격 종류", pass_stage: "합격 단계", initials: "이니셜", kind_fixed: "칸 고정", pages: "평가지 쪽 수", total: "총점", stage: "단계"
   };
-  var LOG_ACT = { insert: "추가", update: "고침", "delete": "지움" };
+  var LOG_ACT = { insert: "추가", update: "고침", "delete": "지움", view: "열어 봄" };
   var logState = { items: [], loaded: false };
   /* ---------------- 카톡 자동발송 (원장님 2026-11-10): 전날 오후 6시 솔라피 알림톡 리마인더 ---------------- */
   var KK_KINDS = ["상담", "컨설팅", "특강", "첫 레슨", "보강"];
