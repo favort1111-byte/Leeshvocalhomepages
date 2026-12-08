@@ -51,6 +51,21 @@
   var BOWL = px(['.WYWwGWYW..', 'OWWWWWWWWO.', 'OBBBBBBBBO.', '.OBBBBBBO..', '..OBBBBO...', '...OOOO....'], { O: '#3E2C2E', W: '#FFFFFF', w: '#F4EEE2', Y: '#F7C948', G: '#3FA66B', B: '#4F86D9' });
   // 해돋이 언덕 (첫 화면 오른쪽 아래, 엄마 양이 서 있는 곳): 8비트 눈 덮인 언덕
   var HILLSVG = px(['...........wwwwwww..........', '........wwwgggggggww........', '......wwggggGggggggggw......', '....wwgggGggggggggGgggww....', '..wwgggggggggGggggggggggww..', '.wgggGggggggggggggGggggggw..', 'wggggggggggGgggggggggggggggw', 'gggGgggggggggggggGgggggggggg', 'gggggggggGgggggggggggggGgggg'], { w: '#F7F3EC', g: '#5E9C62', G: '#4E8A56' });
+  // 다른 메뉴 설날 옷 (원장님 2026-12-08 "1월 1일인데 기존 홈페이지랑 달라야"): 기와 처마 · 청사초롱 · 노리개 · 현판 · 해 뜨는 산 · 메뉴마다 소품 든 양
+  var GIWA = url(px(['WWWWWWWWWWWW', 'WwWWWWWwWWWW', 'KKKKKKKKKKKK', 'SsSSSsSSSsSS', 'SsSSSsSSSsSS', 'SsSSSsSSSsSS', 'SsSSSsSSSsSS', 'KKKKKKKKKKKK', '.KK..KK..KK.', '.Kk..Kk..Kk.'],
+    { W: '#F7F3EC', w: '#E6DED2', K: '#2E3742', S: '#4F5B69', s: '#3B4552', k: '#E8B23A' }));
+  var LANTERN = px(['....K....', '...KKK...', '.YYYYYYY.', 'RRRRRRRRR', 'RRrRRRRRR', 'RRrRRRRRR', 'BBBBBBBBB', 'BBbBBBBBB', 'BBBBBBBBB', '.YYYYYYY.', '...RRR...', '...R.R...', '..R...R..'],
+    { K: '#2E3742', Y: '#E8B23A', R: '#E5484D', r: '#FF8A80', B: '#3F6FC0', b: '#7FA6E8' });
+  var TASSEL = function (c) { return px(['.KK.', 'KYYK', '.KK.', '.cc.', 'cccc', 'cccc', 'cccc', 'c.cc', 'c..c'], { K: '#4A3A36', Y: '#E8B23A', c: c }); };
+  var PROPS = { // 메뉴마다 양이 드는 소품 (8 × 8)
+    mic: px(['..KK....', '.KYYK...', '.KYYK...', '..KK....', '...K....', '...K....', '...K....', '..KKK...'], { K: '#3A3A44', Y: '#F7C948' }),
+    phones: px(['.KKKKKK.', 'K......K', 'K......K', 'RR....RR', 'RRR..RRR', 'RRR..RRR', 'RR....RR', '........'], { K: '#3A3A44', R: '#E5484D' }),
+    cap: px(['...KK...', '.KKKKKK.', 'KKKKKKKK', '.KKKKKK.', '..KKKK.Y', '..KKKK.Y', '.......Y', '......YY'], { K: '#2A2A36', Y: '#F7C948' }),
+    pad: px(['........', '.KKKKKK.', 'KKWKKRKK', 'KWWWKKGK', 'KKWKKBKK', '.KKKKKK.', '.K....K.', '........'], { K: '#4A3A36', W: '#FFFFFF', R: '#E5484D', G: '#3FA66B', B: '#4F86D9' }),
+    pin: px(['..RRRR..', '.RRRRRR.', '.RRWWRR.', '.RRWWRR.', '.RRRRRR.', '..RRRR..', '...RR...', '....R...'], { R: '#E5484D', W: '#FFFFFF' }),
+    chat: px(['YYYYYYYY', 'YKKYYKKY', 'YYYYYYYY', 'YKKKKKYY', 'YYYYYYYY', '.YY.....', 'YY......', '........'], { Y: '#FEE500', K: '#3A1D1D' }),
+    book: px(['RRRRRRR.', 'RWWWWWR.', 'RWKKKWR.', 'RWWWWWR.', 'RWKKKWR.', 'RWWWWWR.', 'RRRRRRR.', '.YYYYYYY'], { R: '#3F6FC0', W: '#FFF8EC', K: '#9A8A7A', Y: '#E8B23A' })
+  };
   // 하트 · 복 동전
   var HEART = px(['.RR.RR.', 'RYRRRRR', 'RRRRRRR', '.RRRRR.', '..RRR..', '...R...'], { R: '#E0483B', Y: '#FFC2BA' });
   var COIN = px(['..GGG..', '.GgggG.', 'GgGGGgG', 'GgGgGgG', 'GgGGGgG', '.GgggG.', '..GGG..'], { G: '#F2C14E', g: '#B5821A' });
@@ -148,6 +163,28 @@
     'html.ny-off .ny-strip,html.ny-off .ny-navsheep,html.ny-off #nymascot,html.ny-off .nymascot__x,html.ny-off #nyfall,html.ny-off .ny-lamb{display:none!important}html:not(.ny-off) #nyback{display:none}' +
     '@media (max-width:600px){#nymascot{width:62px;height:59px;bottom:12px;right:8px}.nymascot__x{bottom:70px;right:4px}.ny-navsheep{display:none}.nymascot__say{font-size:11px}}' +
     'html.scene-lock .ny-strip,html.scene-lock #nymascot,html.scene-lock .nymascot__x{display:none!important}' +
+    '.ny-top{position:absolute;left:0;right:0;top:0;height:110px;overflow:hidden;z-index:19;pointer-events:none}html.ny-off .ny-top{display:none}' +
+    '.ny-roof{position:absolute;left:0;right:0;top:0;height:40px;z-index:19;pointer-events:none;background:' + GIWA + ' 0 0/48px 40px repeat-x;image-rendering:pixelated;filter:drop-shadow(0 3px 0 rgba(30,20,20,.22))}' +
+    '.ny-lantern{position:absolute;top:38px;z-index:19;width:27px;height:39px;pointer-events:none;transform-origin:50% -10px;animation:nyswing 2.6s ease-in-out infinite alternate}' +
+    '.ny-lantern::before{content:"";position:absolute;left:50%;top:-10px;width:2px;height:10px;margin-left:-1px;background:#2E3742}' +
+    '.ny-lantern::after{content:"";position:absolute;left:-22px;right:-22px;top:-6px;bottom:-14px;z-index:-1;background:radial-gradient(circle,rgba(255,200,120,.55),rgba(255,200,120,0) 62%);animation:nyglow 2.2s ease-in-out infinite alternate}' +
+    '.ny-lantern svg{display:block;width:100%;height:100%;image-rendering:pixelated}' +
+    '@keyframes nyglow{from{opacity:.55}to{opacity:1}}' +
+    'html.ny-lite .ny-navsheep{position:absolute;top:0;z-index:21}' +
+    'html.ny-lite .nav a{position:relative;overflow:visible}' +
+    '.ny-tassel{position:absolute;left:50%;top:100%;width:10px;height:22px;margin-left:-5px;pointer-events:none;transform-origin:50% 0;animation:nyswing 1.9s ease-in-out infinite alternate}.ny-tassel svg{display:block;width:100%;height:100%;image-rendering:pixelated}' +
+    '.ny-plaque{display:block;width:max-content;max-width:calc(100% - 20px);position:relative;margin:0 0 14px;padding:12px 16px 8px;background:#FFF8EC;border:3px solid #4A3A36;box-shadow:4px 4px 0 rgba(30,20,20,.25);font:700 15px/1.25 "Gmarket Sans",sans-serif;color:#C8473B;letter-spacing:.02em;transform:rotate(-1.5deg);text-transform:none}' +
+    '.ny-plaque::before{content:"";position:absolute;left:-3px;right:-3px;top:-3px;height:7px;background:linear-gradient(90deg,#E5484D 0 20%,#F7C948 20% 40%,#3FA66B 40% 60%,#4F86D9 60% 80%,#F48FB1 80%)}' +
+    '.ny-plaque small{display:block;margin-top:2px;font-size:11px;font-weight:500;color:#7A4A2A;letter-spacing:.12em}' +
+    '.ny-plaque i{position:absolute;right:-16px;top:-14px;width:27px;height:30px;background:' + POUCH + ' center/100% 100% no-repeat;image-rendering:pixelated;transform-origin:50% 0;animation:nyswing 2.2s ease-in-out infinite alternate}' +
+    '.ny-plaque.is-center{margin-left:auto;margin-right:auto}' +
+    'html.ny-lite:not(.ny-off) body{padding-bottom:64px}' +
+    '#nydawn{position:fixed;left:0;right:0;bottom:0;width:100%;height:64px;z-index:8990;pointer-events:none;image-rendering:pixelated;filter:drop-shadow(0 -2px 0 rgba(30,20,20,.12))}' +
+    '.nymascot__prop{position:absolute;right:-6px;bottom:18%;width:30px;height:30px;transform:rotate(12deg);animation:nyswing 1.6s ease-in-out infinite alternate}.nymascot__prop svg{display:block;width:100%;height:100%;image-rendering:pixelated}' +
+    'html.ny-off .ny-roof,html.ny-off .ny-lantern,html.ny-off .ny-tassel,html.ny-off .ny-plaque,html.ny-off #nydawn{display:none!important}' +
+    'html.scene-lock #nydawn{display:none!important}' +
+    '@media (max-width:600px){.ny-roof{height:20px;background-size:24px 20px}.ny-lantern{display:none}.ny-tassel{width:7px;height:15px;margin-left:-3.5px}.ny-plaque{font-size:13px;padding:10px 12px 6px}.ny-plaque small{font-size:10px}#nydawn{height:44px}html.ny-lite:not(.ny-off) body{padding-bottom:44px}.nymascot__prop{width:22px;height:22px}}' +
+    '@media (prefers-reduced-motion:reduce){.ny-lantern,.ny-tassel,.ny-plaque i,.nymascot__prop,.ny-lantern::after{animation:none}}' +
     // 내 폴더 안 작은 설빔 양 스티커
     '.ny-bookpin{position:absolute;z-index:3;right:16px;top:-30px;width:48px;height:46px;pointer-events:none;transform:rotate(6deg);filter:drop-shadow(2px 2px 0 rgba(30,20,20,.25))}.ny-bookpin svg{display:block;width:100%;height:100%;image-rendering:pixelated}' +
     '.ny-bookband{position:absolute;left:0;right:0;top:0;height:5px;border-radius:4px 12px 0 0;pointer-events:none;background:linear-gradient(90deg,#E5484D 0 20%,#F7C948 20% 40%,#3FA66B 40% 60%,#4F86D9 60% 80%,#F48FB1 80%)}' +
@@ -328,7 +365,38 @@
   function setOff(v) { try { if (v) localStorage.setItem('leesh_ny_off', '1'); else localStorage.removeItem('leesh_ny_off'); } catch (e) { /* 저장 안 돼도 괜찮음 */ } document.documentElement.classList.toggle('ny-off', v); if (v) cx.clearRect(0, 0, W, H); }
   if (!home) {
     if (offNow()) { document.documentElement.classList.add('ny-off'); fall = false; }
-    var strip = document.createElement('div'); strip.className = 'ny-strip'; strip.setAttribute('aria-hidden', 'true'); document.body.appendChild(strip);
+    var topw = document.createElement('div'); topw.className = 'ny-top'; topw.setAttribute('aria-hidden', 'true'); document.body.appendChild(topw);
+    var roof = document.createElement('div'); roof.className = 'ny-roof'; topw.appendChild(roof);
+    [0.025, 0.075, 0.925, 0.975].forEach(function (f, i) { var L = document.createElement('i'); L.className = 'ny-lantern'; L.innerHTML = LANTERN; L.style.left = 'calc(' + (f * 100) + '% - 13px)'; L.style.animationDelay = (-i * 0.7) + 's'; topw.appendChild(L); });
+    var TC = ['#E5484D', '#F7C948', '#3FA66B', '#4F86D9', '#F48FB1'];
+    document.querySelectorAll('.nav a').forEach(function (a, i) { var t = document.createElement('i'); t.className = 'ny-tassel'; t.setAttribute('aria-hidden', 'true'); t.innerHTML = TASSEL(TC[i % TC.length]); t.style.animationDelay = (-i * 0.4) + 's'; a.appendChild(t); });
+    var pageName = (location.pathname.split('/').pop() || 'index.html').replace('.html', '');
+    var PLAQ = { about: '학원 소개', audition: '오디션 소식', results: '합격 현황', interview: '합격자 인터뷰', booking: '연습실 예약', schools: '입시 학교', contact: '오시는 길', consult: '상담 신청', games: '보컬 오락실', guide: '홈페이지 사용법', tips: '원포인트 레슨' };
+    var head = null; ['h1.booking__title', 'h1.about__title', 'main h1', 'h1', '.scrap__title'].some(function (q) { var e = document.querySelector(q); if (e && e.offsetHeight > 24 && e.getBoundingClientRect().top + scrollY > 50) { head = e; return true; } return false; });
+    if (head) {
+      var pq = document.createElement('div'); pq.className = 'ny-plaque'; pq.setAttribute('aria-hidden', 'true');
+      pq.innerHTML = '<i></i>🐑 2027 정미년 · 새해 복 많이 받으세요<small>HAPPY NEW YEAR' + (PLAQ[pageName] ? ' · ' + PLAQ[pageName] : '') + '</small>';
+      if (getComputedStyle(head).textAlign === 'center') pq.classList.add('is-center');
+      head.insertBefore(pq, head.firstChild);
+    }
+    // 해 뜨는 눈 덮인 산 (화면 맨 아래, 글 뒤)
+    var dawn = document.createElement('canvas'); dawn.id = 'nydawn'; dawn.setAttribute('aria-hidden', 'true'); document.body.appendChild(dawn);
+    function drawDawn() {
+      var Wd = Math.ceil(innerWidth / 4), Hd = innerWidth < 600 ? 11 : 16; dawn.width = Wd; dawn.height = Hd; var g = dawn.getContext('2d'); g.clearRect(0, 0, Wd, Hd);
+      var sx = Math.round(Wd * 0.5), sy = Math.round(Hd * 0.72), sr = Math.round(Hd * 0.6);
+      for (var yy = -sr; yy <= sr; yy++) for (var xx = -sr; xx <= sr; xx++) { var d = Math.sqrt(xx * xx + yy * yy); if (d <= sr) { g.fillStyle = d < sr * 0.6 ? '#FFE9A8' : d < sr * 0.85 ? '#FFC870' : '#FF9F55'; g.fillRect(sx + xx, sy + yy, 1, 1); } }
+      function ridge(base, amp, freq, col, snow, seed) {
+        for (var x = 0; x < Wd; x++) {
+          var h = Math.round(base + Math.sin(x * freq + seed) * amp + Math.sin(x * freq * 2.7 + seed * 2) * amp * 0.4), top = Hd - h;
+          g.fillStyle = col; g.fillRect(x, top, 1, h);
+          if (snow) { g.fillStyle = '#F7F3EC'; g.fillRect(x, top, 1, Math.max(1, Math.round(h * 0.18))); }
+        }
+      }
+      ridge(Hd * 0.62, Hd * 0.2, 0.09, '#6B83B8', true, 1);
+      ridge(Hd * 0.42, Hd * 0.16, 0.13, '#4F5B69', true, 4);
+      ridge(Hd * 0.18, Hd * 0.06, 0.2, '#F1EBE1', false, 7);
+    }
+    drawDawn(); addEventListener('resize', drawDawn);
     // 컴퓨터: 붉은 띠 아래를 하얀 양(①)이 천천히 왔다 갔다 (휴대폰은 메뉴와 겹쳐서 안 나옴)
     var ns = document.createElement('i'); ns.className = 'ny-navsheep'; ns.setAttribute('aria-hidden', 'true');
     ns.innerHTML = goatA.replace('<svg ', '<svg class="a" ') + goatB.replace('<svg ', '<svg class="b" ');
@@ -343,14 +411,18 @@
       requestAnimationFrame(walk);
     })(0);
     var mas = document.createElement('button'); mas.id = 'nymascot'; mas.type = 'button'; mas.setAttribute('aria-label', '새해 운세 · 2027 내 목표 열기');
-    mas.innerHTML = front + '<span class="nymascot__say">새해 복 많이 받으세요! 🐑</span>';
+    var PROP_OF = { about: 'mic', 'about-director': 'mic', 'about-teachers': 'mic', 'about-lesson': 'book', 'about-rules': 'book', 'about-why': 'mic', 'about-care': 'mic', 'about-results': 'mic', 'about-rooms': 'phones', 'about-tips': 'mic',
+      audition: 'mic', results: 'mic', interview: 'mic', tips: 'mic', post: 'book', booking: 'phones', schools: 'cap', games: 'pad', contact: 'pin', consult: 'chat', guide: 'book', privacy: 'book', welcome: 'book', apply: 'mic' };
+    var SAY_OF = { booking: '새해 첫 연습은 여기서 예약! 🎧', 'about-rooms': '새해 첫 연습은 여기서 예약! 🎧', schools: '2027 입시 꼭 합격해요! 🎓', games: '새해 첫 게임 한 판? 🎮', contact: '새해에도 선릉역에서 만나요 🗺', consult: '새해 상담은 카톡으로! 💬',
+      audition: '2027 오디션 합격 가즈아! 🎬', results: '올해 합격 소식도 기대해요! 🏆', interview: '올해 인터뷰 주인공은 나! 🎤', apply: '새해 첫 내방 오디션 신청! 🎤' };
+    mas.innerHTML = front + '<i class="nymascot__prop" aria-hidden="true">' + PROPS[PROP_OF[pageName] || 'mic'] + '</i><span class="nymascot__say">' + (SAY_OF[pageName] || '새해 복 많이 받으세요! 🐑') + '</span>';
     document.body.appendChild(mas);
     mas.addEventListener('click', function () { open('f'); });
     var mx = document.createElement('button'); mx.className = 'nymascot__x'; mx.type = 'button'; mx.textContent = '✕'; mx.setAttribute('aria-label', '새해 장식 끄기'); document.body.appendChild(mx);
     var back = document.createElement('button'); back.id = 'nyback'; back.type = 'button'; back.setAttribute('aria-label', '새해 장식 다시 켜기'); back.innerHTML = front; document.body.appendChild(back);
     mx.addEventListener('click', function () { setOff(true); fall = false; });
     back.addEventListener('click', function () { setOff(false); fall = !reduce; });
-    var says = ['새해 복 많이 받으세요! 🐑', '눌러서 새해 운세 뽑기 🔮', '2027 목표 적어 볼까요? 🎯', '올해도 즐겁게 노래해요 🎤'], si = 0;
+    var says = [SAY_OF[pageName] || '새해 복 많이 받으세요! 🐑', '새해 복 많이 받으세요! 🐑', '눌러서 새해 운세 뽑기 🔮', '2027 목표 적어 볼까요? 🎯'], si = 0;
     if (!reduce) setInterval(function () {
       if (document.hidden) return;
       mas.querySelector('.nymascot__say').textContent = says[si++ % says.length];
