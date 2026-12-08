@@ -4,7 +4,7 @@
    LeeshPayments.render(box, call) — call(fn, args) → Promise<{ ok, … }> */
 (function () {
   var NOTICE = { '01': '계좌이체 안내', '02': '계좌이체 다시 안내', '07': '카드 안내', '08': '카드 다시 안내' };
-  var STALE_MIN = 30;
+  var STALE_MIN = 40; // 시트가 5분마다 보고 30분마다는 꼭 보내서 최대 35분쯤 → 40분 넘으면 주황 (2026-12-08 학생관리 쪽 안내)
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function btn(text, cls) { var b = el('button', cls || 'sys-chip', text); b.type = 'button'; return b; }
   function won(n) { return n == null || n === '' ? '-' : Number(n).toLocaleString('ko-KR') + '원'; }
