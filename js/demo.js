@@ -404,6 +404,14 @@
     return { id: x.id, attendance: x.attendance, memo: x.memo, rev: x.rev, state: x.rev > x.sync_rev ? "대기" : x.state, synced: x.sync_rev >= x.rev,
       cycle: x.rev > x.sync_rev ? null : x.cycle, message: null, pressed_by: null, updated_at: new Date(x.at).toISOString() };
   }
+  // 출석 카드: 지난 수업 · 지금 회차 (체험)
+  function attInfo(member, d) {
+    var last = attDb().filter(function (x) { return x.member === member && x.day < d && x.attendance !== "취소"; })
+      .sort(function (x, y) { return x.day < y.day ? 1 : -1; })[0];
+    var p = (profDb().rows.filter(function (r) { return r.member === member; })[0] || {});
+    var done = attDb().filter(function (x) { return x.member === member && x.sync_rev >= x.rev && x.cycle; }).sort(function (x, y) { return y.at - x.at; })[0];
+    return { last_day: last ? last.day : (p.cycle_now ? addDays(d, -7) : null), last_att: last ? last.attendance : "출석", cycle: done ? String(done.cycle) : (p.cycle_now || null) };
+  }
   // 내 학생 (체험): 시트 거울 흉내. 고치고 12초 지나면 시트에 반영된 것처럼
   function profDb() {
     if (!db.prof || db.prof.v !== 2) {
@@ -1683,13 +1691,13 @@
         if (b.teacher !== t.id || !b.member || b.status !== "확정") return;
         if (b.kind === "보강" ? b.first !== d : (b.weekday !== wdOf(d) || b.first > d || (b.last && b.last < d) || db.lr.skips.some(function (k) { return k.id === b.id && k.day === d; }))) return;
         var at = attDb().filter(function (x) { return x.booking === b.id && x.day === d; })[0];
-        items.push({ booking: b.id, member: b.member, name: b.name, kind: b.kind, start: b.st, end: b.en, room: b.room, why: why || attMemberWhy(t, b.member), att: attJson(at) });
+        items.push({ booking: b.id, member: b.member, name: b.name, kind: b.kind, info: attInfo(b.member, d), start: b.st, end: b.en, room: b.room, why: why || attMemberWhy(t, b.member), att: attJson(at) });
       });
       items.sort(function (x, y) { return x.start - y.start; });
       attDb().forEach(function (x) {
         if (x.teacher !== t.id || x.day !== d || items.some(function (i) { return i.booking && i.booking === x.booking; })) return;
         var m = db.members.filter(function (y) { return y.id === x.member; })[0] || {};
-        items.push({ booking: null, member: x.member, name: m.name, kind: x.kind, start: null, end: null, room: null, why: why || attMemberWhy(t, x.member), att: attJson(x) });
+        items.push({ booking: null, member: x.member, name: m.name, kind: x.kind, info: attInfo(x.member, d), start: null, end: null, room: null, why: why || attMemberWhy(t, x.member), att: attJson(x) });
       });
       return { ok: true, enabled: true, link: true, admin: who.adm, teachers: who.adm ? on.map(function (x) { return { id: x.id, name: x.name }; }) : [],
         teacher: { id: t.id, name: t.name }, day: d, today: today, start_day: start, why: why, trial: false, items: items,

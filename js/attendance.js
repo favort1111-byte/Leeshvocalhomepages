@@ -120,9 +120,15 @@
       var h = el('div', 'att__top');
       h.appendChild(el('b', 'att__time', it.start != null ? hm(it.start) + '~' + hm(it.end) : '추가한 수업'));
       h.appendChild(el('span', 'att__name', it.name || it.member));
+      if (it.member) h.appendChild(el('span', 'att__id', it.member));
       h.appendChild(el('span', 'att__kind att__kind--' + it.kind, it.kind));
       if (it.room) h.appendChild(el('span', 'att__room', it.room));
       c.appendChild(h);
+      // 지난 수업 날짜 · 지금 회차 (회차는 시트 기준)
+      var inf = it.info || {}, sub = el('div', 'att__info');
+      sub.appendChild(el('span', null, inf.last_day ? '지난 수업 ' + dayText(inf.last_day) + ' ' + inf.last_att : '지난 수업 기록 없음'));
+      sub.appendChild(el('span', 'att__cyc', inf.cycle != null && inf.cycle !== '' ? '지금 ' + inf.cycle + '회차' : '회차 정보 없음'));
+      c.appendChild(sub);
       var s = stateText(a);
       if (s) c.appendChild(el('p', 'att__st ' + s[0], (a ? '[' + label(a.attendance) + '] ' : '') + s[1]));
       if (it.why) { c.appendChild(el('p', 'att__note', it.why)); return c; }
@@ -169,7 +175,7 @@
       var d = el('details', 'att__add');
       d.appendChild(el('summary', null, '+ 수업 추가 (예약에 없던 수업)'));
       var f = el('div', 'att__addf');
-      var who = el('select'); r.students.forEach(function (m) { var o = el('option', null, m.name); o.value = m.id; who.appendChild(o); });
+      var who = el('select'); r.students.forEach(function (m) { var o = el('option', null, m.name + ' (' + m.id + ')'); o.value = m.id; who.appendChild(o); });
       var kind = el('select'); ['정규', '보강', '기타'].forEach(function (k) { var o = el('option', null, k); o.value = k; kind.appendChild(o); });
       var memo = el('input', 'att__memo'); memo.type = 'text'; memo.maxLength = 200; memo.placeholder = '메모 (선택)';
       function lbl(t, e) { var l = el('label', 'att__f'); l.appendChild(el('span', null, t)); l.appendChild(e); return l; }
@@ -179,7 +185,7 @@
       ATT.forEach(function (x) {
         var b = btn(x[1], 'att__b att__b--' + x[1]);
         b.addEventListener('click', function () {
-          var name = who.options[who.selectedIndex] ? who.options[who.selectedIndex].textContent : '';
+          var name = who.options[who.selectedIndex] ? who.options[who.selectedIndex].textContent.replace(/ \([^)]*\)$/, '') : '';
           if (!window.confirm(name + ' ' + dayText(r.day) + ' ' + kind.value + ' 수업을 "' + x[1] + '"(으)로 넣을까요?')) return;
           row.querySelectorAll('button').forEach(function (y) { y.disabled = true; });
           var args = { p_member: who.value, p_day: r.day, p_kind: kind.value, p_attendance: x[0], p_memo: memo.value.trim() };
