@@ -2470,7 +2470,7 @@
     if (db.ipsi) return;
     db.ipsi = [{ id: ++db.next, member: "S002", name: "이하늘", day: addDays(todayStr(), -3), updated: new Date().toISOString(), data: {
       info: { school: "○○중 3", year: "2027", month: "10", teacher: "안유정", kind: ["예고 입시", "오디션 병행"] },
-      targets: [{ school: "○○예고 실용음악과", p: true, s: true }, { school: "△△예고 뮤지컬과", p: true, t: true }, { school: "" }],
+      targets: [{ school: "○○예고 실용음악과", p1: true, p2: true, s: true }, { school: "△△예고 뮤지컬과", p1: true, t: true }, { school: "□□예대 실용음악과", p: true }],
       diag: { "음정": "강점", "박자 · 리듬": "보통", "발성 · 호흡": "보완", "내추럴 보이스": "강점", "고음": "보완", "톤 메이킹": "보통", "감정 표현": "강점", "표정": "보통", "스피치": "보완", "의상": "보통" },
       strong: "음정이 정확하고 목소리 결이 자연스러워요. 감정 전달이 좋아요.", grow: "호흡을 먼저 채우고 고음에서 턱 힘 빼기. 시창 · 청음 기초부터.",
       base: { "시창": "보완", "청음": "보통", "화성학 · 기초이론": "보완", "피아노 · 미디": "보통" }, special: ["댄스"], specialEtc: "",

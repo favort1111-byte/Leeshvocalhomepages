@@ -231,7 +231,7 @@ MY_FOLDER = """  <section class="scene scene--book" id="scene-me" role="dialog" 
           <button type="button" role="tab" aria-selected="false" data-book-tab="msgs">메시지<b class="book__badge" id="myMsgBadge" hidden></b></button>
           <button type="button" role="tab" aria-selected="false" data-book-tab="feedback" hidden>원장님 컨설팅</button>
           <button type="button" role="tab" aria-selected="false" data-book-tab="bookings">내 예약</button>
-          <button type="button" role="tab" aria-selected="false" data-book-tab="plans">일정</button>
+          <button type="button" role="tab" aria-selected="false" data-book-tab="plans">오디션/월말평가 신청</button>
           <button type="button" role="tab" aria-selected="false" data-book-tab="notices">공지</button>
           <button type="button" role="tab" aria-selected="false" data-book-tab="evals">월말평가</button>
           <button type="button" role="tab" aria-selected="false" data-book-tab="recs">노래 추천</button>

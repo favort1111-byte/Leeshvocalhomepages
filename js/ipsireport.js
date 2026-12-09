@@ -1,6 +1,8 @@
 /* 입시 컨설팅 리포트 (원장님 2026-12-02 "원장님이 진행하는 입시반 컨설팅 미팅 메뉴, 작성은 원장님만 · 관리자 · 선생님들은 보기만 · 학생은 보이면 안 돼").
    원장님 종이 양식 "입시 컨설팅 리포트" 그대로: 00 학생 정보 · 01 목표 학교 · 02 보컬 · 퍼포먼스 진단 · 03 기초 · 전공 역량 · 04 추천 클래스 · 05 관리 로드맵 · 06 원장 메모.
    지금은 원장님(선생님 화면 "원장님") · 관리자만 보고 씀 (원장님 2026-12-02 "직접 해보고 넣게"). 선생님 보기(담당 학생만)는 서버 settings.ipsi_teachers를 켜야. 학생 · 학부모 못 봄.
+   원장님 2026-12-09: 01 목표 학교 = 1차 실기 · 2차 실기 따로 + 12지망까지(안 쓰는 줄은 접어 둠, 눌러서 펼침) · "📄 문서로 저장" = 가정통신문 모양 PDF 한 파일
+   (js/vendor/html2canvas (MIT)를 누를 때만 불러와 이 기기 안에서 만듦, 서버로 안 보냄).
    LeeshIpsi.render(box, call) — call(fn, args)는 서버 결과를 돌려주는 Promise. */
 (function () {
   var DIAG = [
@@ -13,7 +15,9 @@
   var SPECIAL = ["댄스", "연기", "무용"];
   var LEVELS = ["강점", "보통", "보완"];
   var KINDS = ["예고 입시", "예대 입시", "오디션 병행"];
-  var TARGET_CHECKS = [["p", "1 · 2차 실기"], ["s", "시창 · 청음"], ["t", "특기"]];
+  var TARGET_CHECKS = [["p1", "1차 실기"], ["p2", "2차 실기"], ["s", "시창 · 청음"], ["t", "특기"]];
+  var MAX_T = 12, MIN_T = 3; // 12지망까지, 처음엔 3줄만 보임
+  var H2C_SRC = "js/vendor/html2canvas/html2canvas.min.js";
   var CLASSES = [
     ["기본", null, ["1:1 보컬 레슨", "맞춤 입시전략집", "월 1회 담당 선생님 전화 진학상담", "분기 1회 원장 상담"]],
     ["필수", "must", ["입시 모의실기", "퍼포먼스 액팅"]],
@@ -46,10 +50,22 @@
     Object.keys(b).forEach(function (k) { if (d[k] == null) d[k] = b[k]; });
     d.info = Object.assign(b.info, d.info || {});
     if (!Array.isArray(d.info.kind)) d.info.kind = [];
-    while (d.targets.length < 3) d.targets.push({ school: "" });
+    if (!Array.isArray(d.targets)) d.targets = [];
+    d.targets = d.targets.slice(0, MAX_T).map(function (t) {
+      t = t && typeof t === "object" ? t : { school: "" };
+      // 예전 "1 · 2차 실기" 한 칸(p) → 1차 · 2차 둘 다
+      if (t.p != null) { if (t.p && t.p1 == null && t.p2 == null) { t.p1 = true; t.p2 = true; } delete t.p; }
+      return t;
+    });
+    while (d.targets.length < MAX_T) d.targets.push({ school: "" });
     ["special", "classes"].forEach(function (k) { if (!Array.isArray(d[k])) d[k] = []; });
     return d;
   }
+
+  function usedT(t) { return !!(t && (String(t.school || "").trim() || t.p1 || t.p2 || t.s || t.t)); }
+  function lastUsed(ts) { var n = 0; ts.forEach(function (t, i) { if (usedT(t)) n = i + 1; }); return n; }
+  // 저장할 때는 뒤쪽 빈 지망 줄을 뺌 (3줄은 남김)
+  function packed(D) { return Object.assign({}, D, { targets: D.targets.slice(0, Math.max(MIN_T, lastUsed(D.targets))) }); }
 
   var activeFlush = null;
   window.addEventListener("pagehide", function () { if (activeFlush) activeFlush(); });
@@ -162,6 +178,23 @@
     prt.type = "button";
     prt.addEventListener("click", function () { flush().then(function () { document.body.classList.add("ip-printing"); window.print(); setTimeout(function () { document.body.classList.remove("ip-printing"); }, 500); }); });
     bar.appendChild(prt);
+    var docB = el("button", "sys-btn ip__docbtn", "📄 문서로 저장");
+    docB.type = "button";
+    docB.title = "가정통신문 모양으로 정리한 PDF 파일을 내려받아요";
+    docB.addEventListener("click", function () {
+      if (docB.disabled) return;
+      if (!cur.name.trim()) { status.textContent = "학생 이름을 먼저 적어주세요."; return; }
+      docB.disabled = true;
+      var was = docB.textContent;
+      docB.textContent = "문서 만드는 중…";
+      flush().then(function () { return saveDoc(cur); }).then(function (name) {
+        status.textContent = "📄 " + name + " 파일로 저장했어요 (내려받기 폴더).";
+      }, function (e) {
+        status.textContent = "⚠️ 문서를 만들지 못했어요. 🖨 인쇄 → PDF로 저장을 써 주세요.";
+        if (window.console) console.error(e);
+      }).then(function () { docB.disabled = false; docB.textContent = was; });
+    });
+    bar.appendChild(docB);
     box.appendChild(bar);
 
     function changed() {
@@ -178,7 +211,7 @@
       if (busy) { again = true; return Promise.resolve(); }
       busy = true; dirty = false;
       status.textContent = "저장 중…";
-      return call("ipsi_report_save", { p_id: cur.id, p_member: cur.member, p_name: cur.name.trim(), p_day: cur.day, p_data: D }).then(function (r) {
+      return call("ipsi_report_save", { p_id: cur.id, p_member: cur.member, p_name: cur.name.trim(), p_day: cur.day, p_data: packed(D) }).then(function (r) {
         busy = false;
         if (!r || !r.ok) { dirty = true; status.textContent = "⚠️ " + ((r && r.error) || "저장하지 못했어요. 잠시 뒤 다시 저장돼요."); timer = setTimeout(flush, 8000); return; }
         cur.id = r.id;
@@ -340,10 +373,14 @@
     ["구분", "학교 · 학과"].concat(TARGET_CHECKS.map(function (c) { return c[1]; })).forEach(function (t) { thr.appendChild(el("th", null, t)); });
     var thd = el("thead"); thd.appendChild(thr); tb.appendChild(thd);
     var tbd = el("tbody");
-    D.targets.slice(0, 3).forEach(function (t, i) {
+    var trs = [], openT = false, more = null;
+    D.targets.forEach(function (t, i) {
       var tr = el("tr");
       tr.appendChild(el("th", null, (i + 1) + "지망"));
-      var td = el("td"); td.appendChild(input(t.school, function (v) { t.school = v; }, "학교 · 학과")); tr.appendChild(td);
+      var td = el("td");
+      var sc = input(t.school, function (v) { t.school = v; }, "학교 · 학과");
+      sc.addEventListener("input", foldT);
+      td.appendChild(sc); tr.appendChild(td);
       TARGET_CHECKS.forEach(function (c) {
         var cd = el("td", "ip__c");
         var b = check(!!t[c[0]], function (on) { t[c[0]] = on; });
@@ -351,9 +388,24 @@
         cd.appendChild(b);
         tr.appendChild(cd);
       });
+      trs.push(tr);
       tbd.appendChild(tr);
     });
+    // 12지망까지: 적은 학교(없으면 3줄)만 보이고, 아래 줄을 눌러 펼치고 접음
+    function foldT() {
+      var used = lastUsed(D.targets), n = openT ? MAX_T : Math.max(write ? MIN_T : 1, used);
+      trs.forEach(function (tr, i) { tr.hidden = i >= n; });
+      if (!more) return;
+      more.hidden = !write || (!openT && n >= MAX_T);
+      more.textContent = openT ? "▴ 접기 (적은 학교만 보기)" : "▾ " + (n + 1) + " ~ " + MAX_T + "지망 펼치기";
+      more.setAttribute("aria-expanded", openT ? "true" : "false");
+    }
     tb.appendChild(tbd); tw.appendChild(tb); s1.appendChild(tw);
+    more = el("button", "ip__more");
+    more.type = "button";
+    more.addEventListener("click", function () { openT = !openT; foldT(); });
+    s1.appendChild(more);
+    foldT();
     sheet.appendChild(s1);
 
     // 02 보컬 · 퍼포먼스 진단
@@ -444,6 +496,223 @@
     foot.appendChild(el("b", null, "이송희보컬레슨학원"));
     foot.appendChild(el("span", null, "상담 · 카카오톡채널 [이송희보컬레슨학원]"));
     sheet.appendChild(foot);
+  }
+
+  /* ── 📄 문서로 저장: 가정통신문 모양 A4 문서를 이 기기 안에서 PDF로 (원장님 2026-12-09) ── */
+  function longDay(d) { var p = String(d || "").split("-"); return p.length === 3 ? p[0] + "년 " + Number(p[1]) + "월 " + Number(p[2]) + "일" : ""; }
+  function docNode(cur) {
+    var D = cur.data, root = el("div", "ipd");
+    function blk(cls) { var b = el("div", "ipd__b" + (cls ? " " + cls : "")); root.appendChild(b); return b; }
+    function title(no, t) { var h = blk("ipd__h"); h.appendChild(el("b", null, no)); h.appendChild(document.createTextNode(" " + t)); }
+    function lv(v) { return el("span", "ipd__lv" + (v ? " ipd__lv--" + LEVELS.indexOf(v) : ""), v || "–"); }
+
+    var h = blk("ipd__head");
+    h.appendChild(el("p", "ipd__brand", "LEE SONG HEE VOCAL LESSON ACADEMY"));
+    h.appendChild(el("h1", "ipd__title", "입시 컨설팅 리포트"));
+    h.appendChild(el("p", "ipd__date", "진단일 " + longDay(cur.day)));
+    var g = blk("ipd__greet");
+    g.appendChild(el("p", null, "안녕하세요. 이송희보컬레슨입니다."));
+    g.appendChild(el("p", null, cur.name.trim() + " 학생의 입시 컨설팅 내용을 아래와 같이 안내드립니다."));
+
+    title("00", "학생 정보");
+    var it = el("table", "ipd__info");
+    var term = (D.info.year ? D.info.year + "년 " : "") + (D.info.month ? D.info.month + "월" : "");
+    [[["이름", cur.name.trim()], ["학교 · 학년", D.info.school]], [["입시 시기", term], ["담당 강사", D.info.teacher]]].forEach(function (row) {
+      var tr = el("tr");
+      row.forEach(function (c) { tr.appendChild(el("th", null, c[0])); tr.appendChild(el("td", null, c[1] || "–")); });
+      it.appendChild(tr);
+    });
+    var kr = el("tr");
+    kr.appendChild(el("th", null, "지원 구분"));
+    var kd = el("td", null, (D.info.kind || []).join(" · ") || "–");
+    kd.colSpan = 3;
+    kr.appendChild(kd);
+    it.appendChild(kr);
+    blk().appendChild(it);
+
+    title("01", "목표 학교");
+    var used = D.targets.filter(usedT);
+    if (!used.length) blk("ipd__none").textContent = "아직 정한 학교가 없습니다.";
+    else {
+      var th = el("table", "ipd__tbl");
+      var hr = el("tr");
+      ["구분", "학교 · 학과"].concat(TARGET_CHECKS.map(function (c) { return c[1]; })).forEach(function (t) { hr.appendChild(el("th", null, t)); });
+      th.appendChild(hr);
+      blk("ipd__tblwrap").appendChild(th);
+      D.targets.forEach(function (t, i) {
+        if (!usedT(t)) return;
+        // 줄마다 따로 (쪽이 넘어갈 때 줄 사이에서 끊기게)
+        var tb = el("table", "ipd__tbl ipd__tbl--row"), tr = el("tr");
+        tr.appendChild(el("th", null, (i + 1) + "지망"));
+        tr.appendChild(el("td", null, t.school || "–"));
+        TARGET_CHECKS.forEach(function (c) { tr.appendChild(el("td", "ipd__c", t[c[0]] ? "○" : "")); });
+        tb.appendChild(tr);
+        blk("ipd__tblwrap").appendChild(tb);
+      });
+    }
+
+    title("02", "보컬 · 퍼포먼스 진단");
+    for (var n = 0; n < DIAG.length; n += 2) {
+      var pair = blk("ipd__grid");
+      DIAG.slice(n, n + 2).forEach(function (grp) {
+        var c = el("div", "ipd__card");
+        c.appendChild(el("p", "ipd__ch", grp[0]));
+        grp[2].forEach(function (k) {
+          var r = el("div", "ipd__row");
+          r.appendChild(el("span", null, k));
+          r.appendChild(lv(D.diag[k]));
+          c.appendChild(r);
+        });
+        pair.appendChild(c);
+      });
+    }
+    [["지금의 강점", D.strong], ["함께 키워갈 부분", D.grow]].forEach(function (x) {
+      if (!String(x[1] || "").trim()) return;
+      var m = blk("ipd__memo");
+      m.appendChild(el("p", "ipd__ml", x[0]));
+      m.appendChild(el("p", "ipd__text", x[1].trim()));
+    });
+
+    title("03", "기초 · 전공 역량");
+    var b3 = blk("ipd__grid");
+    var c3 = el("div", "ipd__card");
+    BASE.forEach(function (k) {
+      var r = el("div", "ipd__row");
+      r.appendChild(el("span", null, k));
+      r.appendChild(lv(D.base[k]));
+      c3.appendChild(r);
+    });
+    b3.appendChild(c3);
+    var c3b = el("div", "ipd__card");
+    c3b.appendChild(el("p", "ipd__ch", "특기"));
+    var sp = (D.special || []).slice();
+    if (String(D.specialEtc || "").trim()) sp.push(D.specialEtc.trim());
+    c3b.appendChild(el("p", "ipd__text", sp.join(" · ") || "–"));
+    b3.appendChild(c3b);
+
+    title("04", "추천 클래스");
+    var ct = el("table", "ipd__info");
+    CLASSES.forEach(function (c) {
+      var on = c[1] ? c[2].filter(function (k) { return D.classes.indexOf(c[1] + ":" + k) >= 0; }) : c[2];
+      if (!on.length) return;
+      var tr = el("tr");
+      tr.appendChild(el("th", null, c[0]));
+      tr.appendChild(el("td", null, on.join(" · ")));
+      ct.appendChild(tr);
+    });
+    blk().appendChild(ct);
+
+    title("05", "관리 로드맵");
+    var rd = blk("ipd__road");
+    ROAD.forEach(function (r) {
+      var s = el("div", "ipd__step" + (D.road === r[0] ? " is-on" : ""));
+      s.appendChild(el("b", null, (D.road === r[0] ? "▶ " : "") + r[0]));
+      s.appendChild(el("span", null, r[1]));
+      if (D.road === r[0]) s.appendChild(el("i", null, "지금 단계"));
+      rd.appendChild(s);
+    });
+
+    if (String(D.memo || "").trim()) {
+      title("06", "원장 메모");
+      D.memo.trim().split("\n").forEach(function (line) { blk("ipd__line").textContent = line || "\u00a0"; });
+    }
+
+    var end = blk("ipd__end");
+    end.appendChild(el("p", "ipd__note", "첫 레슨 기준 진단이며, 레슨을 진행하며 함께 업데이트됩니다. 궁금한 점은 언제든 학원으로 문의해 주시기 바랍니다."));
+    end.appendChild(el("p", "ipd__issued", longDay(today())));
+    end.appendChild(el("p", "ipd__sign", "이송희보컬레슨학원"));
+    end.appendChild(el("p", "ipd__who", "원장 이송희"));
+    end.appendChild(el("p", "ipd__contact", "상담 · 카카오톡채널 [이송희보컬레슨학원]"));
+    return root;
+  }
+  function loadH2C() {
+    if (window.html2canvas) return Promise.resolve();
+    return new Promise(function (ok, no) {
+      var sc = document.createElement("script");
+      sc.src = H2C_SRC;
+      sc.onload = function () { window.html2canvas ? ok() : no(new Error("html2canvas")); };
+      sc.onerror = function () { no(new Error("html2canvas load")); };
+      document.head.appendChild(sc);
+    });
+  }
+  // 쪽마다 JPEG 한 장인 아주 단순한 PDF (A4)
+  function pdfOf(jpegs) {
+    var enc = new TextEncoder(), parts = [], offs = [], len = 0, n = jpegs.length;
+    function put(x) { var u = typeof x === "string" ? enc.encode(x) : x; parts.push(u); len += u.length; }
+    function obj(id, body) { offs[id] = len; put(id + " 0 obj\n" + body + "\nendobj\n"); }
+    put("%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n");
+    obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
+    var kids = [];
+    for (var i = 0; i < n; i++) kids.push((3 + i * 3) + " 0 R");
+    obj(2, "<< /Type /Pages /Kids [" + kids.join(" ") + "] /Count " + n + " >>");
+    jpegs.forEach(function (j, i) {
+      var p = 3 + i * 3, c = p + 1, im = p + 2;
+      obj(p, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 " + im + " 0 R >> >> /Contents " + c + " 0 R >>");
+      var st = "q 595.28 0 0 841.89 0 0 cm /Im0 Do Q";
+      obj(c, "<< /Length " + st.length + " >>\nstream\n" + st + "\nendstream");
+      offs[im] = len;
+      put(im + " 0 obj\n<< /Type /XObject /Subtype /Image /Width " + j.w + " /Height " + j.h + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + j.bytes.length + " >>\nstream\n");
+      put(j.bytes);
+      put("\nendstream\nendobj\n");
+    });
+    var total = 3 + n * 3, xref = len, x = "xref\n0 " + total + "\n0000000000 65535 f \n";
+    for (var k = 1; k < total; k++) x += String(offs[k]).padStart(10, "0") + " 00000 n \n";
+    put(x + "trailer\n<< /Size " + total + " /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF\n");
+    return new Blob(parts, { type: "application/pdf" });
+  }
+  function jpegOf(canvas) {
+    var b = atob(canvas.toDataURL("image/jpeg", 0.92).split(",")[1]), u = new Uint8Array(b.length);
+    for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+    return { bytes: u, w: canvas.width, h: canvas.height };
+  }
+  function saveDoc(cur) {
+    var PW = 794, PH = 1123, MX = 52, MT = 50, MB = 60, SC = 2; // A4 = 794 × 1123 (96dpi)
+    var W = PW - MX * 2, H = PH - MT - MB;
+    var node = docNode(cur);
+    node.style.width = W + "px";
+    document.body.appendChild(node);
+    function done() { if (node.parentNode) node.parentNode.removeChild(node); }
+    var fonts = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+    return Promise.all([loadH2C(), fonts]).then(function () {
+      // 쪽을 나눌 수 있는 자리 = 덩어리(.ipd__b)마다의 위쪽
+      var top0 = node.getBoundingClientRect().top, full = node.scrollHeight;
+      var cuts = Array.prototype.map.call(node.querySelectorAll(".ipd__b"), function (b) { return Math.round(b.getBoundingClientRect().top - top0); })
+        .filter(function (v, i, a) { return v > 0 && a.indexOf(v) === i; }).sort(function (a, b) { return a - b; });
+      // 제목(.ipd__h) 바로 뒤에서는 안 끊음 (제목만 쪽 끝에 남지 않게)
+      var heads = Array.prototype.map.call(node.querySelectorAll(".ipd__h"), function (b) { return Math.round(b.getBoundingClientRect().bottom - top0); });
+      cuts = cuts.filter(function (v) { return !heads.some(function (hb) { return Math.abs(hb - v) <= 14; }); });
+      var pages = [], start = 0;
+      while (full - start > H) {
+        var best = 0;
+        cuts.forEach(function (v) { if (v > start && v <= start + H) best = v; });
+        if (!best) best = start + H;
+        pages.push([start, best]);
+        start = best;
+      }
+      pages.push([start, full]);
+      return window.html2canvas(node, { scale: SC, backgroundColor: "#ffffff", useCORS: true, logging: false, width: W, height: full, windowWidth: Math.max(document.documentElement.clientWidth, PW) }).then(function (src) {
+        var k = src.width / W; // 실제 배율
+        var jpegs = pages.map(function (pg, i) {
+          var c = document.createElement("canvas");
+          c.width = PW * SC; c.height = PH * SC;
+          var x = c.getContext("2d");
+          x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+          var sh = Math.min((pg[1] - pg[0]) * k, src.height - pg[0] * k);
+          if (sh > 0) x.drawImage(src, 0, pg[0] * k, src.width, sh, MX * SC, MT * SC, W * SC, sh / k * SC);
+          x.fillStyle = "#8A7A70"; x.textAlign = "center";
+          x.font = (11 * SC) + "px " + (getComputedStyle(document.body).fontFamily || "sans-serif");
+          x.fillText("이송희보컬레슨학원 · 입시 컨설팅 리포트" + (pages.length > 1 ? "  " + (i + 1) + " / " + pages.length : ""), c.width / 2, (PH - 26) * SC);
+          return jpegOf(c);
+        });
+        var name = "입시컨설팅_" + cur.name.trim().replace(/[\\/:*?"<>|\s]+/g, "_") + "_" + cur.day + ".pdf";
+        var url = URL.createObjectURL(pdfOf(jpegs)), a = document.createElement("a");
+        a.href = url; a.download = name;
+        document.body.appendChild(a); a.click();
+        setTimeout(function () { URL.revokeObjectURL(url); if (a.parentNode) a.parentNode.removeChild(a); }, 4000);
+        done();
+        return name;
+      });
+    }).catch(function (e) { done(); throw e; });
   }
 
   window.LeeshIpsi = { render: render };

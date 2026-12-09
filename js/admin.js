@@ -940,7 +940,7 @@
   /* ---------------- 카카오톡으로 보낼 주소 ---------------- */
 
   // Links straight into a screen (js/scene.js reads the #hash). Saved sign-ins open them without a login.
-  var LINKS = [["레슨 노트", "#notes"], ["내 예약", "#bookings"], ["일정", "#plans"], ["공지", "#notices"], ["월말평가", "#evals"], ["노래 추천", "#recs"], ["영상 추천", "#videos"], ["연습 일지", "#logs"], ["제휴 업체", "#partners"], ["연습실 예약", "booking.html"], ["홈페이지 사용법", "guide.html"], ["상담 신청", "consult.html"]]
+  var LINKS = [["레슨 노트", "#notes"], ["내 예약", "#bookings"], ["오디션/월말평가 신청", "#plans"], ["공지", "#notices"], ["월말평가", "#evals"], ["노래 추천", "#recs"], ["영상 추천", "#videos"], ["연습 일지", "#logs"], ["제휴 업체", "#partners"], ["연습실 예약", "booking.html"], ["홈페이지 사용법", "guide.html"], ["상담 신청", "consult.html"]]
     .filter(function (l) { return cfg.lessonNotes !== false || l[1] !== "#notes"; });
   function siteLink(to) { return new URL(to.charAt(0) === "#" ? "./" + to : to, location.href).href; }
   function openHref(to) { return to.charAt(0) === "#" ? "index.html" + to : to; }
@@ -1753,7 +1753,7 @@
       .then(function (res) {
         if (!res.ok) { msg($("#noticeMsg"), friendly(res), "error"); return; }
         var wasNew = !noticeEdit;
-        msg($("#noticeMsg"), wasNew ? "올렸어요. 학생 내 폴더 → 일정(날짜가 있으면) · 공지에 바로 보여요." : "고쳤어요.", "ok");
+        msg($("#noticeMsg"), wasNew ? "올렸어요. 학생 내 폴더 → 오디션/월말평가 신청(날짜가 있으면) · 공지에 바로 보여요." : "고쳤어요.", "ok");
         noticeForm(null); // (reset first: the share box sits inside the form)
         if (wasNew) showShare($("#noticeShare"), "#notices", "새 공지가 올라왔어요: " + body.title);
         loadNotices();

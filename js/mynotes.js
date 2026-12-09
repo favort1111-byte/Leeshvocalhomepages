@@ -693,7 +693,7 @@
     box.appendChild(sum);
     // 학원 내방 오디션 신청서 (apply.html)
     var form = "apply.html";
-    var apply = el("a", "sys-btn fold__go fold__apply", "내방 오디션 신청하기");
+    var apply = el("a", "sys-btn fold__go fold__apply", "내방 오디션 · 월말평가 신청하기");
     apply.href = form;
     sum.appendChild(apply);
     // new schedules go up on the audition account's Instagram first (audition.html shows it)

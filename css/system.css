@@ -932,6 +932,59 @@ textarea.ip__in{resize:vertical;line-height:1.6}
   body.ip-printing .ip__sheet{position:absolute;left:0;top:0;width:100%;padding:0;background:#fff}
   body.ip-printing .ip__sec{break-inside:avoid}
 }
+/* 01 목표 학교: 12지망까지 · 접었다 펴기 (원장님 2026-12-09) */
+.ip__tbl{min-width:560px}
+.ip__tbl thead th:nth-child(n+3){width:78px;white-space:nowrap}
+.ip__tbl tbody th{width:58px;white-space:nowrap}
+.ip__more{display:block;width:100%;margin:8px 0 0;padding:9px 10px;border:1px dashed #D9BFB2;border-radius:10px;background:#FBF4F0;font:inherit;font-size:13px;font-weight:700;color:#9A3A28;cursor:pointer;min-height:40px}
+.ip__more:hover{background:#F6E6DE}
+.ip__docbtn{white-space:nowrap}
+@media print{.ip__more{display:none}}
+/* 📄 문서로 저장: 가정통신문 모양 (화면 밖에서 그려 PDF로) */
+.ipd{position:fixed;left:-10000px;top:0;box-sizing:border-box;background:#fff;color:#222;font-size:13px;line-height:1.6;text-align:left;z-index:-1}
+.ipd *{box-sizing:border-box}
+.ipd p,.ipd h1{margin:0}
+.ipd__head{text-align:center;padding:0 0 14px;border-bottom:3px double #B0412F}
+.ipd__brand{color:#B0412F;font-weight:700;font-size:10px;letter-spacing:.2em}
+.ipd__title{font-size:26px;font-weight:700;padding:6px 0 4px}
+.ipd__date{font-size:12px;color:#6A5A50}
+.ipd__greet{padding:16px 2px 4px;font-size:13.5px;line-height:1.8}
+.ipd__h{padding:16px 0 7px;font-size:15px;font-weight:700}
+.ipd__h b{color:#B0412F;margin-right:2px}
+.ipd table{width:100%;border-collapse:collapse;table-layout:fixed}
+.ipd th,.ipd td{border:1px solid #D9C8BE;padding:7px 9px;font-size:12.5px;text-align:left;vertical-align:middle;word-break:keep-all;overflow-wrap:anywhere}
+.ipd th{background:#F6EAE4;font-weight:700}
+.ipd__info th{width:88px}
+.ipd__tbl th:first-child{width:60px}
+.ipd__tbl th:nth-child(n+3),.ipd__tbl td:nth-child(n+3){width:76px;text-align:center;white-space:nowrap;padding-left:4px;padding-right:4px}
+.ipd__tbl--row th,.ipd__tbl--row td{border-top:none}
+.ipd__c{font-size:14px;font-weight:700;color:#B0412F}
+.ipd__none{color:#8A7A70}
+.ipd__grid{display:flex;gap:10px;padding:0 0 8px}
+.ipd__card{flex:1 1 0;border:1px solid #D9C8BE;border-radius:8px;padding:7px 11px}
+.ipd__ch{color:#B0412F;font-weight:700;font-size:13px;padding:0 0 2px}
+.ipd__row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid #EFE4DD;font-size:12.5px}
+.ipd__row:last-child{border-bottom:none}
+.ipd__lv{display:inline-block;min-width:46px;text-align:center;font-size:11.5px;font-weight:700;padding:1px 8px;border-radius:999px;color:#B5A79E}
+.ipd__lv--0{background:#2E6B45;color:#fff}
+.ipd__lv--1{background:#E8B44A;color:#2B2522}
+.ipd__lv--2{background:#B0412F;color:#fff}
+.ipd__memo{background:#F8ECE6;border-radius:8px;padding:9px 12px;margin:0 0 8px}
+.ipd__ml{color:#B0412F;font-weight:700;font-size:12.5px;padding:0 0 2px}
+.ipd__text{white-space:pre-wrap;font-size:12.5px;line-height:1.7}
+.ipd__road{display:flex;gap:6px}
+.ipd__step{flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;border:2px solid #F6E6DE;border-radius:8px;background:#F6E6DE;text-align:center}
+.ipd__step b{color:#B0412F;font-size:12.5px}
+.ipd__step span{font-size:11px;white-space:pre-line;line-height:1.45;color:#5A4A42}
+.ipd__step i{font-style:normal;font-size:10.5px;font-weight:700;color:#fff;background:#B0412F;border-radius:999px;padding:0 8px}
+.ipd__step.is-on{border-color:#B0412F;background:#fff}
+.ipd__line{font-size:12.5px;line-height:1.75;padding:0 12px;border-left:3px solid #E9CFC3;white-space:pre-wrap}
+.ipd__end{padding:22px 0 0;text-align:center}
+.ipd__note{font-size:11.5px;color:#6A5A50;text-align:left;padding:10px 0 20px;border-top:1px solid #D9C8BE}
+.ipd__issued{font-size:13px}
+.ipd__sign{font-size:20px;font-weight:700;padding:8px 0 2px;letter-spacing:.04em}
+.ipd__who{font-size:13px}
+.ipd__contact{font-size:11px;color:#8A7A70;padding:10px 0 0}
 #ipBox,.ip__sheet,.ip__sec,.ip__twrap{min-width:0;max-width:100%;box-sizing:border-box}
 .ip__twrap{width:100%}
 
