@@ -1819,7 +1819,7 @@
     var box = $("#visitBox"), id = $("#visitPick").value;
     box.textContent = "";
     if (!id) return;
-    api("visit_applications?select=*&news_id=eq." + id + "&order=created_at").then(function (res) {
+    api("visit_applications?select=*&news_id=eq." + id + "&order=sort_order.asc.nullslast,created_at,id").then(function (res) {
       if (!res.ok) { box.appendChild(el("p", "sys-msg sys-msg--error", friendly(res, "불러오지 못했습니다."))); return; }
       visitRows = res.data;
       var news = visitNews[id], slot = visitSlot = slotOf(news);
@@ -1939,16 +1939,49 @@
     return (n.company ? "[" + n.company + "] " : "") + (d ? d[1] + "년 " + Number(d[2]) + "월 " : "") + "학원 내방 오디션";
   }
   function visitSheet(news, rows, slot) {
-    var ev = rows.some(function (a) { return a.class || a.teacher; }) || (news && news.form === "eval");
-    var cols = [["no", "순번"]].concat(slot ? [["time", "예상 시간"]] : [], [["name", "이름"]], ev ? [["teacher", "담임선생님"], ["class", "클래스"]] : [],
+    var ev = news ? news.form === "eval" : rows.some(function (a) { return a.class || a.teacher; }); // 월말평가 = 담임선생님 · 클래스
+    var cols = [["no", "순번"]].concat(slot ? [["time", "예상 시간"]] : [], [["name", "이름"]], ev ? [["teacher", "담임선생님"], ["class", "클래스"]] : [], // 클래스는 월말평가만 (내방 오디션 표엔 없음, 원장님 2026-12-09)
       [["gender", "성별"], ["birth", "출생년도/나이"], ["size", "키/몸무게"], ["field", "지원분야"], ["note", "비고"]]);
     var wrap = el("div", "adm__vsheet");
     var tools = el("div", "adm__vsheettools");
     var pr = el("button", "sys-link", "🖨 인쇄 · PDF로 저장");
     pr.type = "button";
     tools.appendChild(pr);
-    tools.appendChild(el("span", "sys-note", " 순번은 신청한 순서예요. 댄스 음원 듣기 · 신청 지우기는 \"카드로 보기\"에서."));
+    var custom = rows.some(function (a) { return a.sort_order != null; });
+    tools.appendChild(el("span", "sys-note", custom ? " 순번은 관리자가 정한 순서예요 (새로 들어온 신청은 맨 아래)." : " 순번은 신청한 순서예요."));
+    tools.appendChild(el("span", "sys-note", " ▲▼ 또는 순번 숫자를 눌러 순서를 바꿔요. 댄스 음원 · 신청 지우기는 \"카드로 보기\"에서."));
+    if (custom) {
+      var reset = el("button", "sys-link", "↺ 신청한 순서로 되돌리기");
+      reset.type = "button";
+      reset.addEventListener("click", function () {
+        if (reset.getAttribute("data-armed") !== "1") { reset.setAttribute("data-armed", "1"); reset.textContent = "한 번 더 누르면 신청한 순서로 돌아가요"; return; }
+        reset.disabled = true;
+        api("visit_applications?news_id=eq." + news.id, { method: "PATCH", body: { sort_order: null } }).then(function (r) {
+          msg($("#visitMsg"), r.ok ? "신청한 순서로 되돌렸어요." : friendly(r, "되돌리지 못했습니다."), r.ok ? "ok" : "error");
+          loadVisitList();
+        });
+      });
+      tools.appendChild(document.createTextNode(" "));
+      tools.appendChild(reset);
+    }
     wrap.appendChild(tools);
+    // 순번 바꾸기 (원장님 2026-12-09 "관리자가 학생들 순번을 마음대로"): 바뀐 줄만 sort_order 저장
+    var busy = false;
+    function moveTo(from, to) {
+      if (busy || to < 0 || to >= rows.length || to === from) return;
+      busy = true;
+      var list = rows.slice(), it = list.splice(from, 1)[0];
+      list.splice(to, 0, it);
+      var jobs = [];
+      list.forEach(function (a, i) {
+        if (a.sort_order !== i) jobs.push(api("visit_applications?id=eq." + a.id, { method: "PATCH", body: { sort_order: i } }));
+      });
+      Promise.all(jobs).then(function (rs) {
+        var bad = rs.filter(function (r) { return !r.ok; })[0];
+        msg($("#visitMsg"), bad ? friendly(bad, "순서를 저장하지 못했습니다.") : (it.name || "") + " → " + (to + 1) + "번으로 옮겼어요.", bad ? "error" : "ok");
+        loadVisitList();
+      });
+    }
     var scroll = el("div", "adm__vscroll");
     var t = el("table", "vsheet");
     var cap = el("tr", "vsheet__title"), ct = el("th", null, visitTitle(news));
@@ -1967,7 +2000,33 @@
       var note = String(a.note || "").replace(/\s*\[음원은 [^\]]*카톡으로 보냄\]\s*/g, " ").trim();
       var v = { no: String(i + 1), time: slot ? slotTime(slot, i) : "", name: a.name || "", teacher: a.teacher || "", "class": a.class || "",
         gender: a.gender || "", birth: a.birth || "", size: a.body_size || "", field: a.field || "", note: note };
-      cols.forEach(function (c) { tr.appendChild(el("td", "vsheet__" + c[0], v[c[0]])); });
+      cols.forEach(function (c) {
+        var td = el("td", "vsheet__" + c[0], c[0] === "no" ? null : v[c[0]]);
+        if (c[0] === "no") {
+          var nb = el("button", "vsheet__num", String(i + 1));
+          nb.type = "button";
+          nb.title = "눌러서 몇 번으로 옮길지 적기";
+          nb.addEventListener("click", function () {
+            var to = window.prompt((a.name || "") + " 학생을 몇 번으로 옮길까요? (1 ~ " + rows.length + ")", String(i + 1));
+            if (to == null) return;
+            to = parseInt(to, 10);
+            if (!(to >= 1 && to <= rows.length)) { msg($("#visitMsg"), "1 ~ " + rows.length + " 사이 숫자를 적어 주세요.", "error"); return; }
+            moveTo(i, to - 1);
+          });
+          td.appendChild(nb);
+          var mv = el("span", "vsheet__mv");
+          [["▲", -1, "위로"], ["▼", 1, "아래로"]].forEach(function (x) {
+            var b = el("button", null, x[0]);
+            b.type = "button";
+            b.setAttribute("aria-label", (a.name || "") + " " + x[2]);
+            b.disabled = i + x[1] < 0 || i + x[1] >= rows.length;
+            b.addEventListener("click", function () { moveTo(i, i + x[1]); });
+            mv.appendChild(b);
+          });
+          td.appendChild(mv);
+        }
+        tr.appendChild(td);
+      });
       tb.appendChild(tr);
     });
     t.appendChild(tb);
@@ -1985,7 +2044,10 @@
       w.document.write("<!doctype html><html lang=\"ko\"><head><meta charset=\"utf-8\"><title></title><style>" + css + "</style></head><body></body></html>");
       w.document.close();
       w.document.title = visitTitle(news);
-      w.document.body.appendChild(w.document.importNode(t, true));
+      var copy = w.document.importNode(t, true);
+      Array.prototype.forEach.call(copy.querySelectorAll(".vsheet__mv"), function (x) { x.remove(); });
+      Array.prototype.forEach.call(copy.querySelectorAll(".vsheet__num"), function (x) { x.replaceWith(w.document.createTextNode(x.textContent)); });
+      w.document.body.appendChild(copy);
       setTimeout(function () { w.focus(); w.print(); }, 300);
     });
     return wrap;

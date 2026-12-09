@@ -250,7 +250,13 @@
           created_at: new Date(Date.now() - 7200000).toISOString(), updated_at: new Date(Date.now() - 7200000).toISOString() },
         { id: 91, news_id: 41, audition: "체험 엔터테인먼트 다음 달 학원 내방 오디션", member_id: "S002", name: "이하늘", gender: "여", birth: "09년/18살",
           body_size: "163/47", field: "보컬", music: null, note: "학교가 늦게 끝나서 뒷순서로 부탁드려요 (체험 모드 예시)",
-          created_at: new Date(Date.now() - 3600000).toISOString(), updated_at: new Date(Date.now() - 3600000).toISOString() }
+          created_at: new Date(Date.now() - 3600000).toISOString(), updated_at: new Date(Date.now() - 3600000).toISOString() },
+        { id: 95, news_id: 41, audition: "체험 엔터테인먼트 다음 달 학원 내방 오디션", member_id: "S004", name: "정다온", gender: "여", birth: "10년/17살",
+          body_size: "160/45", field: "보컬 + 댄스", music: null, note: "자기소개 천천히 (체험 모드 예시)",
+          created_at: new Date(Date.now() - 3000000).toISOString(), updated_at: new Date(Date.now() - 3000000).toISOString() },
+        { id: 96, news_id: 41, audition: "체험 엔터테인먼트 다음 달 학원 내방 오디션", member_id: "S001", name: "김시우", gender: "남", birth: "08년/19살",
+          body_size: "178/63", field: "랩 + 댄스", music: null, note: null,
+          created_at: new Date(Date.now() - 2400000).toISOString(), updated_at: new Date(Date.now() - 2400000).toISOString() }
       ],
       // 제휴 업체 (블로그 [제휴업체 안내] 2023 그대로, 실제 서버와 같게). 2026-11-18부터 홈페이지 신청 없음 → 업체 홈페이지 + 실장님 카톡
       partners: [["헤어 메이크업", "알루 본점", "헤어 · 메이크업 75% 할인", "https://aluu.co.kr/"], ["헤어 메이크업", "위위아뜰리에", null, "https://www.instagram.com/ouioui_kr/"], ["붙임머리"], ["스타일링 컨설팅", "이미지 케렌시아", "모든 컨설팅 이벤트가 할인 + 제휴 10% 추가 할인"],
@@ -2535,6 +2541,7 @@
       rows = rows.slice().sort(function (x, y) {
         for (var i = 0; i < keys.length; i++) {
           var p = keys[i].split("."), f = p[0], desc = p[1] === "desc";
+          if (p.indexOf("nullslast") > 0 && (x[f] == null) !== (y[f] == null)) return x[f] == null ? 1 : -1;
           if (x[f] < y[f]) return desc ? 1 : -1;
           if (x[f] > y[f]) return desc ? -1 : 1;
         }

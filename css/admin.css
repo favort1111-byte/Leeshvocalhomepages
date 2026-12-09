@@ -133,7 +133,14 @@ video.adm__player{height:auto;max-height:240px;}
 .vsheet th,.vsheet td{border:1px solid #D0D0D0;padding:9px 8px;text-align:center;vertical-align:middle;}
 .vsheet__title th{font-size:22px;font-weight:700;padding:22px 10px;letter-spacing:-.01em;}
 .vsheet__head th{font-size:15px;font-weight:700;background:#F3F3F3;white-space:nowrap;}
-.vsheet td.vsheet__no{width:48px;font-weight:700;}
+.vsheet td.vsheet__no{width:78px;font-weight:700;white-space:nowrap;}
+.vsheet__num{min-width:30px;min-height:30px;border:1px solid transparent;border-radius:6px;background:none;font:inherit;font-weight:700;color:#111;cursor:pointer;}
+.vsheet__num:hover,.vsheet__num:focus-visible{border-color:#9AA;background:#F3F7F6;}
+.vsheet__mv{display:inline-flex;flex-direction:column;vertical-align:middle;margin-left:2px;}
+.vsheet__mv button{width:24px;height:17px;padding:0;border:1px solid #C9D2CF;background:#fff;font-size:10px;line-height:1;color:#24312F;cursor:pointer;}
+.vsheet__mv button:first-child{border-radius:5px 5px 0 0;}
+.vsheet__mv button:last-child{border-radius:0 0 5px 5px;border-top:0;}
+.vsheet__mv button:disabled{opacity:.3;cursor:default;}
 .vsheet td.vsheet__name{font-weight:700;white-space:nowrap;}
 .vsheet td.vsheet__time,.vsheet td.vsheet__gender,.vsheet td.vsheet__birth,.vsheet td.vsheet__size,.vsheet td.vsheet__field{white-space:nowrap;}
 .vsheet td.vsheet__note{text-align:left;font-size:13px;min-width:260px;white-space:pre-wrap;word-break:keep-all;}
