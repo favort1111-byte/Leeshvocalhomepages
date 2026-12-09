@@ -1853,6 +1853,19 @@
       var count = {};
       res.data.forEach(function (a) { count[a.field] = (count[a.field] || 0) + 1; });
       box.appendChild(el("p", "sys-note", "신청 " + res.data.length + "명 · " + Object.keys(count).map(function (k) { return k + " " + count[k]; }).join(" · ")));
+      // 보기 방식 (원장님 2026-12-09 "시트처럼 정리해서"): 표(처음) / 카드(음원 듣기 · 지우기)
+      var mode = "table";
+      try { mode = localStorage.getItem("leesh-admin-visit-view") || "table"; } catch (e) { /* private mode */ }
+      var vw = el("div", "adm__vtoggle");
+      [["table", "📋 표로 보기"], ["cards", "🗂 카드로 보기 (음원 · 지우기)"]].forEach(function (x) {
+        var b = el("button", "sys-chip" + (mode === x[0] ? " is-on" : ""), x[1]);
+        b.type = "button";
+        b.setAttribute("aria-pressed", mode === x[0] ? "true" : "false");
+        b.addEventListener("click", function () { try { localStorage.setItem("leesh-admin-visit-view", x[0]); } catch (e) { /* private mode */ } loadVisitList(); });
+        vw.appendChild(b);
+      });
+      box.appendChild(vw);
+      if (mode === "table") { box.appendChild(visitSheet(news, res.data, slot)); return; }
       var ul = el("ul", "adm__cards");
       res.data.forEach(function (a, i) {
         // 원장님이 정한 순서 (2026-10-28): 이름 · 성별 · 출생년도/나이 · 키/몸무게 · 지원분야 · 특이사항 · 댄스음원 · 신청 시간
@@ -1915,6 +1928,67 @@
       });
       box.appendChild(ul);
     });
+  }
+  /** 신청을 구글시트 모양 표 한 장으로 (원장님 2026-12-09, 학원이 쓰던 "[회사] 2026년 12월 학원 내방 오디션" 시트 그대로):
+   *  맨 위 큰 제목 줄 → 순번 · 이름 · 성별 · 출생년도/나이 · 키/몸무게 · 지원분야 · 비고(학생이 적은 특이사항).
+   *  월말평가는 담임선생님 · 클래스, 1명당 시간이 있으면 예상 시간 칸이 더 들어가요. */
+  function visitTitle(n) {
+    if (!n) return "학원 내방 오디션";
+    if (n.form === "eval") return (n.title || "월말평가");
+    var d = /^(\d{4})-(\d{2})/.exec(n.event_date || "");
+    return (n.company ? "[" + n.company + "] " : "") + (d ? d[1] + "년 " + Number(d[2]) + "월 " : "") + "학원 내방 오디션";
+  }
+  function visitSheet(news, rows, slot) {
+    var ev = rows.some(function (a) { return a.class || a.teacher; }) || (news && news.form === "eval");
+    var cols = [["no", "순번"]].concat(slot ? [["time", "예상 시간"]] : [], [["name", "이름"]], ev ? [["teacher", "담임선생님"], ["class", "클래스"]] : [],
+      [["gender", "성별"], ["birth", "출생년도/나이"], ["size", "키/몸무게"], ["field", "지원분야"], ["note", "비고"]]);
+    var wrap = el("div", "adm__vsheet");
+    var tools = el("div", "adm__vsheettools");
+    var pr = el("button", "sys-link", "🖨 인쇄 · PDF로 저장");
+    pr.type = "button";
+    tools.appendChild(pr);
+    tools.appendChild(el("span", "sys-note", " 순번은 신청한 순서예요. 댄스 음원 듣기 · 신청 지우기는 \"카드로 보기\"에서."));
+    wrap.appendChild(tools);
+    var scroll = el("div", "adm__vscroll");
+    var t = el("table", "vsheet");
+    var cap = el("tr", "vsheet__title"), ct = el("th", null, visitTitle(news));
+    ct.colSpan = cols.length;
+    ct.scope = "colgroup";
+    cap.appendChild(ct);
+    var head = el("tr", "vsheet__head");
+    cols.forEach(function (c) { var th = el("th", "vsheet__" + c[0], c[1]); th.scope = "col"; head.appendChild(th); });
+    var thead = el("thead");
+    thead.appendChild(cap);
+    thead.appendChild(head);
+    t.appendChild(thead);
+    var tb = el("tbody");
+    rows.forEach(function (a, i) {
+      var tr = el("tr");
+      var note = String(a.note || "").replace(/\s*\[음원은 [^\]]*카톡으로 보냄\]\s*/g, " ").trim();
+      var v = { no: String(i + 1), time: slot ? slotTime(slot, i) : "", name: a.name || "", teacher: a.teacher || "", "class": a.class || "",
+        gender: a.gender || "", birth: a.birth || "", size: a.body_size || "", field: a.field || "", note: note };
+      cols.forEach(function (c) { tr.appendChild(el("td", "vsheet__" + c[0], v[c[0]])); });
+      tb.appendChild(tr);
+    });
+    t.appendChild(tb);
+    scroll.appendChild(t);
+    wrap.appendChild(scroll);
+    pr.addEventListener("click", function () {
+      var w = window.open("", "_blank");
+      if (!w) { msg($("#visitMsg"), "팝업이 막혀 있어요. 이 사이트의 팝업을 허용해 주세요.", "error"); return; }
+      var css = "body{margin:16px;font-family:'Gmarket Sans','Malgun Gothic',sans-serif;color:#111}" +
+        "table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid #888;padding:7px 6px;text-align:center;vertical-align:middle}" +
+        ".vsheet__title th{font-size:20px;font-weight:700;padding:16px 8px;background:#fff}.vsheet__head th{font-weight:700;background:#f1f1f1;font-size:13px}" +
+        "td.vsheet__name{font-weight:700}td.vsheet__note{text-align:left;font-size:11px;min-width:240px;white-space:pre-wrap}" +
+        "@page{size:A4 landscape;margin:10mm}tr{page-break-inside:avoid}thead{display:table-header-group}";
+      w.document.open();
+      w.document.write("<!doctype html><html lang=\"ko\"><head><meta charset=\"utf-8\"><title></title><style>" + css + "</style></head><body></body></html>");
+      w.document.close();
+      w.document.title = visitTitle(news);
+      w.document.body.appendChild(w.document.importNode(t, true));
+      setTimeout(function () { w.focus(); w.print(); }, 300);
+    });
+    return wrap;
   }
   $("#visitPick").addEventListener("change", loadVisitList);
   $("#visitCopy").addEventListener("click", function () {

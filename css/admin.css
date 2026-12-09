@@ -125,6 +125,19 @@ video.adm__player{height:auto;max-height:240px;}
 .adm__visit dt{color:#7A6656;}
 .adm__visit dd{margin:0;white-space:pre-wrap;word-break:break-word;}
 .adm__visit .adm__player{display:block;margin-top:4px;max-width:100%;}
+/* 내방 신청 표 (시트 모양, 원장님 2026-12-09) */
+.adm__vtoggle{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;}
+.adm__vsheettools{margin:4px 0 8px;font-size:14px;}
+.adm__vscroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid #C9C9C9;border-radius:6px;background:#fff;}
+.vsheet{border-collapse:collapse;width:100%;min-width:760px;font-size:14px;color:#111;background:#fff;}
+.vsheet th,.vsheet td{border:1px solid #D0D0D0;padding:9px 8px;text-align:center;vertical-align:middle;}
+.vsheet__title th{font-size:22px;font-weight:700;padding:22px 10px;letter-spacing:-.01em;}
+.vsheet__head th{font-size:15px;font-weight:700;background:#F3F3F3;white-space:nowrap;}
+.vsheet td.vsheet__no{width:48px;font-weight:700;}
+.vsheet td.vsheet__name{font-weight:700;white-space:nowrap;}
+.vsheet td.vsheet__time,.vsheet td.vsheet__gender,.vsheet td.vsheet__birth,.vsheet td.vsheet__size,.vsheet td.vsheet__field{white-space:nowrap;}
+.vsheet td.vsheet__note{text-align:left;font-size:13px;min-width:260px;white-space:pre-wrap;word-break:keep-all;}
+.vsheet tbody tr:nth-child(even) td{background:#FAFAFA;}
 
 /* 월말평가: 학생에게 보이는 모양 보기 */
 .adm__evalview{margin-top:8px;max-width:460px;} /* 휴대폰 화면 너비쯤, 카드는 js/evalcard.js */
