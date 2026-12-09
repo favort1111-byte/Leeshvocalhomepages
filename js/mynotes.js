@@ -505,6 +505,8 @@
       var card = el("article", "lnote");
       if (n.id) cards[n.id] = card;
       var head = el("p", "lnote__date", dayLabel(n.date));
+      // 선생님이 붙인 탭 이름 (원장님 2026-12-09: 같은 날짜 노트가 여러 장이면 어느 것인지 헷갈려서)
+      if (n.title) head.appendChild(el("span", "lnote__name", n.title));
       if (n.teacher) head.appendChild(el("span", "lnote__teacher", n.teacher + " 선생님"));
       card.appendChild(head);
       // 표로 쓴 일지 (js/grid.js, 2026-10-30~)
@@ -517,7 +519,7 @@
         fold.type = "button";
         var opened = openIds.indexOf(n) >= 0;
         if (filled.indexOf(n) < 0) head.appendChild(el("span", "lnote__blank", "아직 내용 없음"));
-        var full = fullBtn(dayLabel(n.date) + (n.teacher ? " · " + n.teacher + " 선생님" : ""), function (fb) {
+        var full = fullBtn(dayLabel(n.date) + (n.title ? " · " + n.title : "") + (n.teacher ? " · " + n.teacher + " 선생님" : ""), function (fb) {
           fb.appendChild(notesMode() === "sum" ? LeeshGrid.summary(n, (window.LEESH || {}).lessonFields) : LeeshGrid.view(n.sheet, { zoom: true }));
         });
         var draw = function () {

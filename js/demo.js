@@ -772,7 +772,7 @@
         notes: db.lesson_notes.filter(function (n) { return n.member_id === who.id; })
           .sort(function (x, y) { return x.lesson_date < y.lesson_date ? 1 : x.lesson_date > y.lesson_date ? -1 : y.id - x.id; })
           .slice(0, 30)
-          .map(function (n) { return { id: n.id, date: n.lesson_date, teacher: n.teacher, did: n.did, practice: n.practice, songs: n.songs, audition: n.audition, recommend: n.recommend, rich: !!n.rich, sheet: n.sheet || null }; }),
+          .map(function (n) { return { id: n.id, date: n.lesson_date, teacher: n.teacher, title: n.title || n.src_title || null, did: n.did, practice: n.practice, songs: n.songs, audition: n.audition, recommend: n.recommend, rich: !!n.rich, sheet: n.sheet || null }; }),
         bookings: live().filter(function (b) { return b.member_id === who.id && b.day >= nowKst().today; })
           .sort(function (x, y) { return x.day === y.day ? x.start_min - y.start_min : (x.day < y.day ? -1 : 1); })
           .map(function (b) { return { room: room(b.room_id).name, date: b.day, start: hhmm(b.start_min), end: hhmm(b.end_min) }; }),
