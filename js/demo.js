@@ -1743,6 +1743,19 @@
       if (uid) return fail("관리자만 볼 수 있어요.");
       return { ok: true, new_cycle: [{ id: "S907", name: "윤서아", teacher: "이윤지" }] };
     },
+    payment_action_request: function (a, uid) {
+      if (uid) return fail("관리자만 할 수 있어요.");
+      db.payActs = db.payActs || [];
+      var ids = a.p_deposits || [], rows = (payActsLast || []).filter(function (x) { return ids.indexOf(x.id) >= 0 && x.state === "미등록"; });
+      if (!ids.length || rows.length !== ids.length) return fail("이미 등록됐거나 없는 입금 줄이 있어요. 새로 고침해 주세요.");
+      var tot = rows.reduce(function (n, x) { return n + x.amount; }, 0);
+      if (tot !== a.p_amount) return fail("금액이 바뀌었어요. 새로 고침한 뒤 다시 눌러 주세요.");
+      if (["현금영수증 발급", "현장결제"].indexOf(a.p_method) < 0) return fail("결제수단을 골라 주세요.");
+      if (db.payActs.some(function (x) { return x.state === "대기" && x.deposit_ids.some(function (i) { return ids.indexOf(i) >= 0; }); })) return fail("이미 등록 요청 중인 입금이에요. 조금만 기다려 주세요.");
+      var act = { id: "act-" + (++db.next), deposit_ids: ids, member_id: a.p_member, amount: tot, method: a.p_method, state: "대기", message: null, history_row: null, created_at: new Date().toISOString(), acked_at: null };
+      db.payActs.push(act); save();
+      return { ok: true, id: act.id };
+    },
     payment_board: function (a, uid) {
       if (uid) return fail("관리자만 볼 수 있어요.");
       var t = todayStr(), d = function (n) { return addDays(t, -n); }, at = function (min) { return new Date(Date.now() - min * 60000).toISOString(); };
@@ -1773,7 +1786,8 @@
         D("D1", 35, "박하늘", 400000, "미등록", "S900", "단일"),
         D("D2", 190, "최유나엄마", 400000, "미등록", "S903", "참고"),
         D("D3", 260, "이하늘", 400000, "선납 대기", "S901", "단일"),
-        D("D4", 1500, "㈜새벽상사", 150000, "미등록", null, "없음")
+        D("D4", 1500, "㈜새벽상사", 150000, "미등록", null, "없음"),
+        D("D5", 4400, "㈜새벽상사", 250000, "미등록", null, "없음")
       ];
       var P = function (id, mid, method, amt, state, n, cash) {
         var m = by[mid] || {};
@@ -1789,7 +1803,22 @@
       ];
       var m0 = t.slice(0, 7), done = payments.filter(function (x) { return x.state === "결제 완료" && (x.paid_on || "").slice(0, 7) === m0; }), mm = {};
       done.forEach(function (x) { var k = mm[x.method] = mm[x.method] || { method: x.method, total: 0, count: 0 }; k.total += x.amount; k.count++; });
+      // 입금 등록 요청 (체험): 12초 뒤 등록됨처럼, 금액이 기본 금액과 다르면 확인 필요로
+      students.forEach(function (x) { var h = payments.filter(function (y) { return y.member_id === x.id && y.state === "결제 완료"; })[0]; x.last_method = h ? h.method : null; });
+      db.payActs = db.payActs || [];
+      db.payActs.forEach(function (a2) {
+        if (a2.state !== "대기" || Date.now() - Date.parse(a2.created_at) < 12000) return;
+        var su = by[a2.member_id] || {};
+        if (su.default_amount != null && su.default_amount !== a2.amount) { a2.state = "확인 필요"; a2.message = "금액이 기본 금액과 달라요 · 시트에서 확인해 주세요 (체험 화면 예시)"; }
+        else { a2.state = "등록됨"; a2.history_row = 450 + db.payActs.indexOf(a2); a2.message = "결제 이력 등록 · 새 회차 시작" + (a2.method === "현금영수증 발급" ? " · 현금영수증은 아직 발급 전" : ""); }
+        a2.acked_at = new Date().toISOString(); save();
+      });
+      var doneIds = {}; db.payActs.forEach(function (a2) { if (a2.state === "등록됨") a2.deposit_ids.forEach(function (i) { doneIds[i] = 1; }); });
+      deposits = deposits.filter(function (x) { return !doneIds[x.id]; });
+      payActsLast = deposits;
       return { ok: true, today: t, generated_at: at(4), received_at: at(4), students: students, deposits: deposits, payments: payments,
+        register: { on: true, only: null, extra: [] },
+        actions: db.payActs.slice().sort(function (x, y) { return x.created_at < y.created_at ? 1 : -1; }).map(function (a2) { return Object.assign({ name: (by[a2.member_id] || {}).name || null }, a2); }),
         month: { label: m0, total: done.reduce(function (n, x) { return n + x.amount; }, 0), count: done.length,
           by: Object.keys(mm).map(function (k) { return mm[k]; }).sort(function (x, y) { return y.total - x.total; }) } };
     },
@@ -1798,7 +1827,8 @@
       return { ok: true, on: true, url_set: true, pull_set: true, pending: l.filter(function (x) { return x.rev > x.sync_rev; }).length, check: 0,
         profile_pending: profDb().edits.filter(function (x) { return x.state === "대기"; }).length, profile_check: 0,
         last_synced: l.length ? new Date(Math.max.apply(null, l.map(function (x) { return x.at; }))).toISOString() : null,
-        payment_students: 9, payment_generated: new Date(Date.now() - 4 * 60000).toISOString() };
+        payment_students: 9, payment_generated: new Date(Date.now() - 4 * 60000).toISOString(),
+        payment_action_pending: (db.payActs || []).filter(function (x) { return x.state === "대기"; }).length, payment_action_check: (db.payActs || []).filter(function (x) { return x.state === "확인 필요"; }).length };
     },
     student_profile_view: function (a, uid) {
       var who = lrActor(uid); if (who.err) return fail("선생님 계정으로 로그인해 주세요.");
@@ -2466,6 +2496,7 @@
     ] };
     save();
   }
+  var payActsLast = null; // 체험: 마지막으로 보여 준 입금 줄 (입금 등록 요청 검사용)
   function ipsiSeed() {
     if (db.ipsi) return;
     db.ipsi = [{ id: ++db.next, member: "S002", name: "이하늘", day: addDays(todayStr(), -3), updated: new Date().toISOString(), data: {

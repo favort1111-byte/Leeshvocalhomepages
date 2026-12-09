@@ -37,7 +37,8 @@
         var t = (s.on ? '🟢 연결 켜짐' : '⚪ 연결 꺼짐 (선생님 화면은 "시트에 직접 적어 주세요")') +
           ' · 대기 ' + s.pending + '건 · 확인 필요 ' + s.check + '건 · 마지막 반영 ' + (s.last_synced ? when(s.last_synced) : '아직 없음') +
           (s.profile_pending != null ? ' / 학생 정보(내 학생) 대기 ' + s.profile_pending + '건 · 확인 필요 ' + s.profile_check + '건' : '') +
-          (s.payment_students != null ? ' / 결제 자료 받은 시각 ' + (s.payment_generated ? when(s.payment_generated) : '아직 없음') : '');
+          (s.payment_students != null ? ' / 결제 자료 받은 시각 ' + (s.payment_generated ? when(s.payment_generated) : '아직 없음') : '') +
+          (s.payment_action_pending != null ? ' / 입금 등록 대기 ' + s.payment_action_pending + '건 · 확인 필요 ' + s.payment_action_check + '건' : '');
         holder.appendChild(el('span', null, t));
         var again = btn('다시 보내기', 'sys-link att__again');
         again.addEventListener('click', function () {

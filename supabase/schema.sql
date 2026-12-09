@@ -13886,3 +13886,298 @@ alter table public.audition_news add column if not exists slot_start time;
 update public.audition_news set slot_min = 7, slot_start = '18:00',
   body = replace(body, E'\n장소 : 이송희보컬레슨\n', E'\n장소 : 이송희보컬레슨\n진행 시간 : 1명당 7분\n')
 where form = 'eval' and id in (13834, 13835) and body not like '%1명당 7분%';
+
+
+-- ===== leesh_payment_action (2026-12-09, 원장님 "결제 페이지도 출석처럼 · 입금 등록부터 · 반드시 한 번 더 확인") =====
+-- 결제 현황 2단계 ① 입금 등록: 관리자가 누르면 대기 줄 → 출석과 같은 알림 → 시트 창구가 가져가서 등록 → 결과.
+-- 홈페이지는 시트를 만지지 않음. 관리자만. 전화번호 · 메모 · 문자 원문은 안 담음.
+create table public.payment_action (
+  id uuid primary key default gen_random_uuid(),
+  kind text not null default 'deposit_register' check (kind = 'deposit_register'),
+  member_id text not null,
+  deposit_ids text[] not null check (cardinality(deposit_ids) between 1 and 6),
+  amount bigint not null check (amount > 0),
+  method text not null check (method in ('현금영수증 발급', '현장결제')),
+  sync_state text not null default '대기' check (sync_state in ('대기', '등록됨', '이미 등록됨', '확인 필요')),
+  history_row integer,
+  message text,
+  pressed_by text,
+  created_at timestamptz not null default now(),
+  acked_at timestamptz,
+  repings integer not null default 0,
+  repinged_at timestamptz,
+  alerted boolean not null default false
+);
+create index payment_action_wait on public.payment_action (created_at) where sync_state = '대기';
+create index payment_action_deposits on public.payment_action using gin (deposit_ids);
+alter table public.payment_action enable row level security;
+revoke all on table public.payment_action from anon, authenticated;
+create trigger zz_admin_log after insert or update or delete on public.payment_action for each row execute function private.log_change();
+
+-- 스위치: action_on(홈페이지 쪽 켜기) · action_only(시험 학생만, null이면 전체) · 하루 50건 알림 날짜
+alter table private.payment_sync add column if not exists action_on boolean not null default false,
+  add column if not exists action_only text[], add column if not exists action_cap_day date;
+update private.payment_sync set action_on = true, action_only = array['E129', 'E137'] where id = 1;
+
+-- 30분 넘은 대기는 닫음 (오래된 요청이 나중에 갑자기 등록되지 않게) + 텔레그램 한 번
+create or replace function private.payment_action_expire() returns integer
+ language plpgsql security definer set search_path to '' as $function$
+declare n int; lines text;
+begin
+  with x as (
+    update public.payment_action a set sync_state = '확인 필요', message = '시간이 지나 취소했어요 · 다시 눌러 주세요', acked_at = now(), alerted = true
+    where a.sync_state = '대기' and a.created_at < now() - interval '30 minutes'
+    returning a.member_id, a.amount)
+  select count(*), string_agg('· ' || coalesce(m.name, x.member_id) || ' (' || x.member_id || ') ' || to_char(x.amount, 'FM999,999,999,999') || '원', chr(10))
+    into n, lines from x left join public.members m on m.id = x.member_id;
+  if coalesce(n, 0) > 0 then
+    perform private.notify_send('⏳ 입금 등록 요청이 30분 넘게 처리되지 않아 취소했어요 · ' || n || '건' || chr(10) || lines ||
+      chr(10) || '관리자 → 결제 현황에서 다시 눌러 주세요.');
+  end if;
+  return coalesce(n, 0);
+end $function$;
+
+-- 관리자: 입금 등록 요청 만들기 (화면의 확인 창에서 [등록하기]를 누른 뒤에만 부름)
+create or replace function public.payment_action_request(p_deposits text[], p_member text, p_method text, p_amount bigint)
+ returns jsonb language plpgsql security definer set search_path to '' as $function$
+declare
+  y private.payment_sync; l private.lesson_attendance_link; ids text[]; n int; cnt int; tot bigint; deps int; span interval; bad int; other text;
+  s public.payment_student; m public.members; today date := (now() at time zone 'Asia/Seoul')::date; new_id uuid; trial boolean;
+begin
+  if not public.is_admin() then return private.fail('관리자만 할 수 있어요.'); end if;
+  perform private.payment_action_expire();
+  select * into y from private.payment_sync where id = 1;
+  select * into l from private.lesson_attendance_link where id = 1;
+  if not coalesce(y.action_on, false) then return private.fail('입금 등록은 아직 준비 중이에요. 지금은 시트에서 등록해 주세요.'); end if;
+  if not coalesce(l.enabled, false) or coalesce(l.url, '') = '' then return private.fail('시트 연결이 꺼져 있어요. 지금은 시트에서 등록해 주세요.'); end if;
+  if p_method is null or p_method not in ('현금영수증 발급', '현장결제') then return private.fail('결제수단을 골라 주세요.'); end if;
+  select array_agg(distinct x) into ids from unnest(coalesce(p_deposits, '{}')) x where coalesce(x, '') <> '';
+  n := coalesce(cardinality(ids), 0);
+  if n < 1 or n > 6 then return private.fail('입금 줄을 1~6개 골라 주세요.'); end if;
+  perform pg_advisory_xact_lock(hashtext('payment_action'));
+  select count(*), sum(d.amount), count(distinct regexp_replace(coalesce(d.depositor, ''), '\s', '', 'g')), max(d.deposited_at) - min(d.deposited_at),
+         count(*) filter (where d.state <> '미등록' or d.amount is null or d.amount <= 0),
+         max(d.member_id) filter (where d.member_match = '단일' and d.member_id is distinct from p_member)
+    into cnt, tot, deps, span, bad, other
+  from public.payment_deposit d where d.id = any (ids);
+  if cnt <> n or bad > 0 then return private.fail('이미 등록됐거나 없는 입금 줄이 있어요. 새로 고침해 주세요.'); end if;
+  if deps > 1 then return private.fail('입금자가 같은 줄만 같이 묶을 수 있어요.'); end if;
+  if span > interval '45 days' then return private.fail('45일 안에 들어온 줄만 같이 묶을 수 있어요.'); end if;
+  if p_amount is null or tot is distinct from p_amount then return private.fail('금액이 바뀌었어요. 새로 고침한 뒤 다시 눌러 주세요.'); end if;
+  if other is not null then return private.fail('이 입금은 다른 학생(' || other || ')으로 잡혀 있어요. 시트에서 확인해 주세요.'); end if;
+  select * into m from public.members where id = p_member;
+  if m.id is null or m.id = 'DEMO' then return private.fail('학생을 골라 주세요.'); end if;
+  trial := y.action_only is not null;
+  if trial and not (m.id = any (y.action_only)) then return private.fail('지금은 시험 중이라 시험 학생만 등록할 수 있어요.'); end if;
+  select * into s from public.payment_student where member_id = m.id;
+  if s.member_id is null and not trial then return private.fail('결제 현황에 없는 학생이에요. 시트에서 확인해 주세요.'); end if;
+  if s.member_id is not null then
+    if s.pay_state = '대상 아님' then return private.fail('휴원 · 종료 학생이라 등록할 수 없어요.'); end if;
+    if s.status is distinct from '신규 등록' and s.cycle_now is not null and s.cycle_total is not null and s.cycle_now < s.cycle_total then
+      return private.fail('아직 ' || s.cycle_now || '/' || s.cycle_total || '회입니다 · 미리 낸 돈은 ' || s.cycle_total || '회를 채운 뒤 등록돼요.');
+    end if;
+  end if;
+  if exists (select 1 from public.payment_action a where a.sync_state = '대기' and a.deposit_ids && ids) then
+    return private.fail('이미 등록 요청 중인 입금이에요. 조금만 기다려 주세요.');
+  end if;
+  if exists (select 1 from public.payment_action a where a.sync_state in ('등록됨', '이미 등록됨') and a.deposit_ids && ids) then
+    return private.fail('이미 등록된 입금이에요. 새로 고침해 주세요.');
+  end if;
+  if (select count(*) from public.payment_action a where (a.created_at at time zone 'Asia/Seoul')::date = today) >= 50 then
+    if y.action_cap_day is distinct from today then
+      update private.payment_sync set action_cap_day = today where id = 1;
+      perform private.notify_send('⛔ 오늘 입금 등록 요청이 50건을 넘어서 막았어요. 실수나 오작동이 아닌지 확인해 주세요.');
+    end if;
+    return private.fail('오늘 등록 요청이 50건을 넘어서 막았어요. 원장님께 알려 주세요.');
+  end if;
+  insert into public.payment_action (member_id, deposit_ids, amount, method, pressed_by)
+  values (m.id, (select array_agg(d.id order by d.deposited_at, d.id) from public.payment_deposit d where d.id = any (ids)), tot, p_method, '관리자')
+  returning id into new_id;
+  perform private.attendance_ping();
+  return jsonb_build_object('ok', true, 'id', new_id);
+end $function$;
+
+-- 창구 → 홈페이지: 가져가기 (출석과 같은 가져가기 열쇠)
+create or replace function public.payment_action_pull(p_key text, p_limit integer default 5)
+ returns jsonb language plpgsql security definer set search_path to '' as $function$
+declare l private.lesson_attendance_link; items jsonb;
+begin
+  select * into l from private.lesson_attendance_link where id = 1;
+  if coalesce(l.pull_key_hash, '') = '' or l.pull_key_hash <> encode(extensions.digest(coalesce(p_key, ''), 'sha256'), 'hex') then
+    return private.fail('연결 열쇠가 맞지 않아요.');
+  end if;
+  perform private.payment_action_expire();
+  if not coalesce((select action_on from private.payment_sync where id = 1), false) then return jsonb_build_object('ok', true, 'items', '[]'::jsonb); end if;
+  select coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'kind', a.kind, 'member_id', a.member_id, 'deposit_ids', to_jsonb(a.deposit_ids),
+      'amount', a.amount, 'method', a.method, 'pressed_by', coalesce(a.pressed_by, '')) order by a.created_at, a.id), '[]')
+    into items
+  from (select * from public.payment_action where sync_state = '대기' order by created_at, id
+        limit greatest(1, least(coalesce(p_limit, 5), 5))) a;
+  update private.lesson_attendance_link set last_pull_at = now() where id = 1;
+  return jsonb_build_object('ok', true, 'items', items);
+end $function$;
+
+-- 창구 → 홈페이지: 결과 돌려주기
+create or replace function public.payment_action_ack(p_key text, p_results jsonb)
+ returns jsonb language plpgsql security definer set search_path to '' as $function$
+declare l private.lesson_attendance_link; r jsonb; n int := 0; v_id text; v_state text; v_row text; dids text[]; mem text;
+begin
+  select * into l from private.lesson_attendance_link where id = 1;
+  if coalesce(l.pull_key_hash, '') = '' or l.pull_key_hash <> encode(extensions.digest(coalesce(p_key, ''), 'sha256'), 'hex') then
+    return private.fail('연결 열쇠가 맞지 않아요.');
+  end if;
+  if jsonb_typeof(p_results) <> 'array' or jsonb_array_length(p_results) > 200 then return private.fail('결과 모양이 맞지 않아요.'); end if;
+  for r in select * from jsonb_array_elements(p_results) loop
+    v_id := coalesce(r ->> 'id', ''); v_state := coalesce(r ->> 'state', ''); v_row := coalesce(r ->> 'history_row', '');
+    if v_id !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' or v_state not in ('등록됨', '이미 등록됨', '확인 필요') then continue; end if;
+    -- 이미 끝난(등록됨 · 이미 등록됨) 줄은 그대로. 시간 초과로 닫은 줄에 늦게 온 결과는 받음 (실제 시트 상태가 먼저).
+    update public.payment_action set sync_state = v_state,
+      history_row = case when v_row ~ '^\d{1,9}$' then v_row::int end,
+      message = nullif(left(private.mask_phone_text(coalesce(r ->> 'message', '')), 300), ''),
+      acked_at = now()
+    where id = v_id::uuid and sync_state not in ('등록됨', '이미 등록됨')
+    returning deposit_ids, member_id into dids, mem;
+    if found then
+      n := n + 1;
+      if v_state in ('등록됨', '이미 등록됨') then
+        update public.payment_deposit set state = '등록됨', member_id = coalesce(member_id, mem) where id = any (dids);
+      end if;
+    end if;
+  end loop;
+  update private.lesson_attendance_link set last_ack_at = now() where id = 1;
+  return jsonb_build_object('ok', true, 'updated', n);
+end $function$;
+
+revoke all on function public.payment_action_request(text[], text, text, bigint) from public, anon, authenticated;
+revoke all on function public.payment_action_pull(text, integer) from public, anon, authenticated;
+revoke all on function public.payment_action_ack(text, jsonb) from public, anon, authenticated;
+revoke all on function private.payment_action_expire() from public, anon, authenticated;
+grant execute on function public.payment_action_request(text[], text, text, bigint) to authenticated;
+grant execute on function public.payment_action_pull(text, integer) to anon, authenticated;
+grant execute on function public.payment_action_ack(text, jsonb) to anon, authenticated;
+
+-- 다시 알림: 입금 등록 대기가 2분 넘으면 한 번 더 (5번까지 · 2분 간격) + 30분 넘은 대기 닫기
+create or replace function private.sync_reping() returns integer
+ language plpgsql security definer set search_path to '' as $function$
+declare n int := 0; k int;
+begin
+  perform private.payment_action_expire();
+  if not coalesce((select enabled from private.lesson_attendance_link where id = 1), false) then return 0; end if;
+  if not exists (select 1 from public.student_profile_edit e where e.sync_state = '대기' and e.created_at < now() - interval '150 seconds'
+                   and e.repings < 4 and (e.repinged_at is null or e.repinged_at < now() - interval '2 minutes'))
+     and not exists (select 1 from public.lesson_attendance a where a.rev > a.sync_rev and a.updated_at < now() - interval '150 seconds'
+                   and a.repings < 4 and (a.repinged_at is null or a.repinged_at < now() - interval '2 minutes'))
+     and not exists (select 1 from public.payment_action p where p.sync_state = '대기' and p.created_at < now() - interval '2 minutes'
+                   and p.repings < 5 and (p.repinged_at is null or p.repinged_at < now() - interval '2 minutes')) then
+    return 0;
+  end if;
+  if not private.attendance_ping() then return 0; end if;
+  update public.student_profile_edit e set repings = e.repings + 1, repinged_at = now()
+  where e.sync_state = '대기' and e.created_at < now() - interval '150 seconds' and e.repings < 4
+    and (e.repinged_at is null or e.repinged_at < now() - interval '2 minutes');
+  get diagnostics k = row_count; n := n + k;
+  update public.lesson_attendance a set repings = a.repings + 1, repinged_at = now()
+  where a.rev > a.sync_rev and a.updated_at < now() - interval '150 seconds' and a.repings < 4
+    and (a.repinged_at is null or a.repinged_at < now() - interval '2 minutes');
+  get diagnostics k = row_count; n := n + k;
+  update public.payment_action p set repings = p.repings + 1, repinged_at = now()
+  where p.sync_state = '대기' and p.created_at < now() - interval '2 minutes' and p.repings < 5
+    and (p.repinged_at is null or p.repinged_at < now() - interval '2 minutes');
+  get diagnostics k = row_count; n := n + k;
+  return n;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.payment_board(p_log boolean DEFAULT true)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare y private.payment_sync; who text; today date := (now() at time zone 'Asia/Seoul')::date; m0 date;
+begin
+  if not public.is_admin() then return private.fail('관리자만 볼 수 있어요.'); end if;
+  perform private.payment_action_expire();
+  select * into y from private.payment_sync where id = 1;
+  m0 := date_trunc('month', today)::date;
+  if coalesce(p_log, true) then
+    who := lower(coalesce(auth.jwt() ->> 'email', ''));
+    update private.admin_log set at = now(), n = n + 1
+     where id = (select id from private.admin_log where actor = who and tbl = 'payment_board' and action = 'view' and at > now() - interval '10 minutes' order by at desc limit 1);
+    if not found then
+      insert into private.admin_log (actor, tbl, action, row_id, label, labels, changes)
+      values (who, 'payment_board', 'view', null, '결제 현황 열어 봄', array['결제 현황 열어 봄'], '{}');
+    end if;
+  end if;
+  return jsonb_build_object('ok', true, 'today', today,
+    'generated_at', y.generated_at, 'received_at', y.received_at,
+    'students', coalesce((select jsonb_agg(jsonb_build_object('id', p.member_id, 'name', m.name, 'known', m.id is not null,
+        'teacher', p.teacher, 'status', p.status, 'class_label', p.class_label, 'cycle_now', p.cycle_now, 'cycle_total', p.cycle_total,
+        'pay_state', p.pay_state, 'due_since', p.due_since, 'default_method', p.default_method, 'default_amount', p.default_amount,
+        'bill_state', p.bill_state, 'bill_sent_on', p.bill_sent_on, 'notice_code', p.notice_code, 'notice_on', p.notice_on,
+        'last_paid_on', p.last_paid_on, 'flags', to_jsonb(p.flags),
+        'last_method', (select h.method from public.payment_history h where h.member_id = p.member_id and h.state = '결제 완료'
+                        order by coalesce(h.paid_on, (h.recorded_at at time zone 'Asia/Seoul')::date) desc nulls last, h.recorded_at desc nulls last limit 1)) order by p.teacher, m.name, p.member_id)
+      from public.payment_student p left join public.members m on m.id = p.member_id), '[]'::jsonb),
+    'deposits', coalesce((select jsonb_agg(jsonb_build_object('id', d.id, 'deposited_at', d.deposited_at, 'depositor', d.depositor, 'amount', d.amount,
+        'state', d.state, 'member_id', d.member_id, 'member_match', d.member_match, 'note', d.note, 'name', m.name, 'known', m.id is not null,
+        'teacher', coalesce(p.teacher, nullif(substring(m.memo from '담당 ([^ ·,]+)'), '')), 'cycle_now', p.cycle_now, 'cycle_total', p.cycle_total,
+        'default_amount', p.default_amount) order by d.deposited_at desc nulls last)
+      from public.payment_deposit d left join public.members m on m.id = d.member_id left join public.payment_student p on p.member_id = d.member_id
+      where d.state in ('미등록', '선납 대기')
+        and not exists (select 1 from public.payment_action a where a.sync_state in ('등록됨', '이미 등록됨') and d.id = any (a.deposit_ids))), '[]'::jsonb),
+    -- 입금 등록 (2단계 ①, 2026-12-09): 켜짐 여부 · 시험 학생 · 최근 3일 요청
+    'register', jsonb_build_object('on', coalesce(y.action_on, false) and coalesce((select enabled from private.lesson_attendance_link where id = 1), false),
+      'only', to_jsonb(y.action_only),
+      'extra', coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'name', m.name, 'teacher', nullif(substring(m.memo from '담당 ([^ ·,]+)'), '')) order by m.id)
+                from public.members m where m.id = any (coalesce(y.action_only, '{}')) and not exists (select 1 from public.payment_student p where p.member_id = m.id)), '[]'::jsonb)),
+    'actions', coalesce((select jsonb_agg(jsonb_build_object('id', a.id, 'deposit_ids', to_jsonb(a.deposit_ids), 'member_id', a.member_id, 'name', m.name,
+        'amount', a.amount, 'method', a.method, 'state', a.sync_state, 'message', a.message, 'history_row', a.history_row,
+        'created_at', a.created_at, 'acked_at', a.acked_at) order by a.created_at desc)
+      from public.payment_action a left join public.members m on m.id = a.member_id where a.created_at > now() - interval '3 days'), '[]'::jsonb),
+    'payments', coalesce((select jsonb_agg(jsonb_build_object('id', h.id, 'member_id', h.member_id, 'name', m.name, 'known', m.id is not null,
+        'teacher', h.teacher, 'method', h.method, 'amount', h.amount, 'state', h.state, 'paid_on', h.paid_on, 'recorded_at', h.recorded_at,
+        'cash_receipt', h.cash_receipt) order by coalesce(h.paid_on, (h.recorded_at at time zone 'Asia/Seoul')::date) desc nulls last, h.recorded_at desc nulls last)
+      from public.payment_history h left join public.members m on m.id = h.member_id
+      where coalesce(h.paid_on, (h.recorded_at at time zone 'Asia/Seoul')::date, today) >= today - 90), '[]'::jsonb),
+    -- 이번 달 합계: 결제 완료만 · 테스트 계정(E129 · E137) 빼고
+    'month', jsonb_build_object('label', to_char(today, 'YYYY-MM'),
+      'total', (select coalesce(sum(amount), 0) from public.payment_history where state = '결제 완료' and paid_on >= m0 and paid_on < (m0 + interval '1 month')::date and coalesce(member_id, '') not in ('E129', 'E137')),
+      'count', (select count(*) from public.payment_history where state = '결제 완료' and paid_on >= m0 and paid_on < (m0 + interval '1 month')::date and coalesce(member_id, '') not in ('E129', 'E137')),
+      'by', coalesce((select jsonb_agg(jsonb_build_object('method', x.method, 'total', x.total, 'count', x.n) order by x.total desc)
+              from (select method, sum(amount) total, count(*) n from public.payment_history
+                    where state = '결제 완료' and paid_on >= m0 and paid_on < (m0 + interval '1 month')::date and coalesce(member_id, '') not in ('E129', 'E137')
+                    group by method) x), '[]'::jsonb)));
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.admin_attendance_status()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare l private.lesson_attendance_link;
+begin
+  if not public.is_admin() then return private.fail('관리자만 볼 수 있어요.'); end if;
+  select * into l from private.lesson_attendance_link where id = 1;
+  return jsonb_build_object('ok', true, 'on', coalesce(l.enabled, false), 'url_set', coalesce(l.url, '') <> '', 'pull_set', coalesce(l.pull_key_hash, '') <> '',
+    'notify_key_hash', case when l.notify_key is not null then encode(extensions.digest(l.notify_key, 'sha256'), 'hex') end,
+    'pending', (select count(*) from public.lesson_attendance where rev > sync_rev),
+    'check', (select count(*) from public.lesson_attendance where sync_state = '확인 필요' and rev = sync_rev),
+    'oldest_pending', (select min(updated_at) from public.lesson_attendance where rev > sync_rev),
+    'last_synced', (select max(synced_at) from public.lesson_attendance),
+    'profile_pending', (select count(*) from public.student_profile_edit where sync_state = '대기'),
+    'profile_check', (select count(*) from public.student_profile_edit e where e.sync_state = '확인 필요'
+        and not exists (select 1 from public.student_profile_edit n where n.member_id = e.member_id and n.created_at > e.created_at)),
+    'profile_rows', (select count(*) from public.student_profile),
+    'profile_synced', (select max(sheet_synced_at) from public.student_profile),
+    'payment_generated', (select generated_at from private.payment_sync where id = 1),
+    'payment_received', (select received_at from private.payment_sync where id = 1),
+    'payment_students', (select count(*) from public.payment_student),
+    'payment_action_pending', (select count(*) from public.payment_action where sync_state = '대기'),
+    'payment_action_check', (select count(*) from public.payment_action a where a.sync_state = '확인 필요' and a.created_at > now() - interval '1 day'
+        and not exists (select 1 from public.payment_action n where n.deposit_ids && a.deposit_ids and n.created_at > a.created_at)),
+    'last_ping', l.last_ping_at, 'last_pull', l.last_pull_at,
+    'starts', (select coalesce(jsonb_agg(jsonb_build_object('teacher', t.name, 'start_day', x.start_day, 'active', x.active,
+                 'trial', x.only_members is not null, 'profile_on', x.profile_on, 'profile_trial', x.profile_only is not null) order by t.id), '[]')
+               from private.lesson_attendance_start x join public.teachers t on t.id = x.teacher_id));
+end $function$;

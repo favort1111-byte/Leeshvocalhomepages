@@ -3133,7 +3133,7 @@
     lesson_sources: "레슨 시트 가져오기", eval_reports: "월말평가", monthly_evals: "월말평가 (예전)", song_requests: "노래 추천 신청",
     song_recs: "노래 추천", member_contacts: "전화번호", partners: "제휴 업체", partner_requests: "제휴 신청", consults: "상담 신청",
     practice_logs: "연습 일지", repertoire: "레퍼토리", audition_reviews: "오디션 후기", cctv_consents: "CCTV 동의",
-    payment_board: "결제 현황", payment_student: "결제 현황 (학생)", payment_deposit: "결제 현황 (입금)", payment_history: "결제 현황 (결제)"
+    payment_board: "결제 현황", payment_student: "결제 현황 (학생)", payment_deposit: "결제 현황 (입금)", payment_history: "결제 현황 (결제)", payment_action: "입금 등록 요청"
   };
   var LOG_COL = {
     name: "이름", status: "상태", memo: "메모", phone: "전화번호", kakao_user: "카카오 연결", title: "제목", body: "내용",

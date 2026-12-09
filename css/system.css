@@ -1263,3 +1263,44 @@ textarea.ip__in{resize:vertical;line-height:1.6}
 /* 학생 레슨 노트: 칸 이름만 있는 빈 노트 표시 (2026-12-09) */
 .lnote__blank{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;background:#EFE9E1;color:#8A7A70;font-size:12px;vertical-align:middle}
 .lnote__name{display:inline-block;padding:1px 9px;border-radius:999px;background:#F3E7D3;color:#5A4030;font-size:13px;font-weight:500;max-width:100%;overflow-wrap:anywhere}
+
+/* 결제 현황 2단계 ① 입금 등록 (2026-12-09): [등록] 버튼 · 확인 창 · 최근 요청 */
+.pay__regbtn{min-height:36px;padding:0 16px;white-space:nowrap}
+.pay__wait{display:inline-block;padding:4px 10px;border-radius:999px;background:#FFF3CF;color:#7A5A00;font-size:13px;font-weight:700;white-space:nowrap}
+.pay__actmsg{margin:6px 0 0;font-size:12.5px;color:#6A5A50}
+.pay__actmsg--bad{color:#B3261E;font-weight:700}
+.pay__card.is-check{border-color:#E7B0A8;background:#FFF8F6}
+.pay__modal{position:fixed;inset:0;z-index:9500;background:rgba(30,22,18,.55);display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;overflow-y:auto}
+.pay__mbox{width:100%;max-width:520px;background:#fff;border-radius:16px;padding:20px 20px 16px;box-shadow:0 12px 40px rgba(0,0,0,.3);color:#2B2522;font-size:14px;box-sizing:border-box}
+.pay__mt{margin:0 0 6px;font-size:19px;font-weight:700}
+.pay__mnote{margin:6px 0 10px;font-size:13px;color:#6A5A50;line-height:1.6}
+.pay__mrow{display:flex;gap:12px;padding:10px 0;border-top:1px solid #EFE4DD}
+.pay__ml{flex:0 0 64px;font-weight:700;font-size:13px;padding-top:3px}
+.pay__mv{flex:1;min-width:0}
+.pay__mdeps{display:flex;flex-direction:column;gap:6px}
+.pay__mdep{display:flex;align-items:center;gap:8px;font-size:14px}
+.pay__mdep input,.pay__mmeth input{width:18px;height:18px;flex:0 0 auto}
+.pay__mhint{display:block;margin-top:4px;font-size:12px;color:#8A7A70}
+.pay__mhint--warn{color:#B3261E;font-weight:700}
+.pay__msel{width:100%;max-width:100%;min-height:40px;padding:6px 8px;border:1px solid #D9C8BE;border-radius:8px;font:inherit;background:#fff;box-sizing:border-box}
+.pay__mamt{font-size:20px}
+.pay__mdiff{margin:4px 0 0;color:#B3261E;font-weight:700;font-size:13px}
+.pay__mmeth{display:flex;flex-wrap:wrap;gap:6px 16px}
+.pay__mmeth label{display:inline-flex;align-items:center;gap:6px;font-size:14px;min-height:32px}
+.pay__mmeth .pay__mhint{flex-basis:100%}
+.pay__mblock{margin:10px 0 0;padding:9px 12px;border-radius:10px;background:#FDECEA;color:#B3261E;font-weight:700;font-size:13.5px}
+.pay__mbar{display:flex;justify-content:flex-end;align-items:center;gap:14px;margin-top:14px}
+.pay__mbar .sys-btn{min-height:42px;padding:0 20px}
+.pay__mfinal{margin:10px 0;padding:14px;border:2px solid #1D4948;border-radius:12px;background:#F3F8F7;text-align:center}
+.pay__mfinal p{margin:2px 0}
+.pay__mwho{font-size:17px;font-weight:700}
+.pay__mbig{font-size:22px;font-weight:700;color:#1D4948}
+.pay__mask{margin:10px 0 0;text-align:center;font-weight:700}
+.pay__mgo{background:#1D4948;border-color:#1D4948;color:#fff}
+.pay__acts{margin-top:14px;border:1px solid var(--sys-line);border-radius:12px;background:#fff;padding:10px 14px}
+.pay__acts summary{cursor:pointer;font-weight:700;font-size:14px}
+.pay__actrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:8px 0;border-top:1px solid #EFE4DD;font-size:13px;margin-top:8px}
+@media (max-width:600px){.pay__mrow{flex-direction:column;gap:4px}.pay__ml{flex-basis:auto}.pay__mbox{padding:16px 14px 14px}}
+.pay__regbtn:not(:disabled),.pay__mbar .sys-btn:not(:disabled){background:#5A3A2A;border-color:#5A3A2A;color:#fff}
+.pay__mbar .pay__mgo:not(:disabled){background:#1D4948;border-color:#1D4948}
+.pay__mbar .sys-btn:disabled{opacity:.45;cursor:not-allowed}
