@@ -1304,3 +1304,15 @@ textarea.ip__in{resize:vertical;line-height:1.6}
 .pay__regbtn:not(:disabled),.pay__mbar .sys-btn:not(:disabled){background:#5A3A2A;border-color:#5A3A2A;color:#fff}
 .pay__mbar .pay__mgo:not(:disabled){background:#1D4948;border-color:#1D4948}
 .pay__mbar .sys-btn:disabled{opacity:.45;cursor:not-allowed}
+/* 결제 현황 2단계 ②③④ (2026-12-09 밤): 작은 버튼 줄 · 경고 줄 · 버튼 켜고 끄기 */
+.pay__more{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font-size:13px}
+.pay__actmsg--ok{color:#1D6B45}
+.pay__regbtn--soft:not(:disabled){background:#fff;color:#8A2A1E;border-color:#D9A9A0}
+.pay__mwarn{margin:8px 0 0;padding:8px 12px;border-radius:10px;background:#FFF3CF;color:#6A4A00;font-weight:700;font-size:13.5px;line-height:1.5}
+.pay__mnum{max-width:200px}
+.pay__set{margin-top:12px;border:1px dashed var(--sys-line);border-radius:12px;padding:10px 14px;font-size:13px}
+.pay__set summary{cursor:pointer;font-weight:700}
+.pay__setlist{display:flex;flex-wrap:wrap;gap:6px 18px;margin:6px 0}
+.pay__setlist label{display:inline-flex;align-items:center;gap:6px;min-height:30px}
+.pay__setlist input{width:18px;height:18px}
+.pay__setbar{display:flex;justify-content:flex-end;align-items:center;gap:12px;margin-top:6px}
