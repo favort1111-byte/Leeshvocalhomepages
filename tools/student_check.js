@@ -108,7 +108,11 @@ async function passConsent(page, wait) {
     const errs = []; page.on('pageerror', (e) => errs.push(e.message));
     const wait = (ms) => page.waitForTimeout(ms);
     const cdp = await ctx.newCDPSession(page);
-    await patchDemo(page, ';(function(){var notes=' + JSON.stringify(heavyNotes()) +
+    // 맨 앞에 칸 이름만 있는 빈 일지 2장 (2026-12-09: 빈 노트만 펼쳐지고 진짜 수업 내용이 접혀 "레슨 노트가 안 보여요")
+    const today = new Date().toISOString().slice(0, 10);
+    const blankNote = (id) => ({ id: id, date: today, rich: true, teacher: '안유정', sheet: { v: 1, n: 100, c: { '0,0': { t: '오늘 수업', s: { b: 1 } }, '4,0': { t: '준비곡 · 곡별 피드백' }, '9,0': { t: '연습 포인트' }, '14,0': { t: '오디션 일정' }, '19,0': { t: '노래 추천' } }, h: {}, w: { 0: 150 } },
+      songs: null, audition: null, practice: null, recommend: null, did: null });
+    await patchDemo(page, ';(function(){var notes=' + JSON.stringify([blankNote(9998), blankNote(9997)].concat(heavyNotes())) +
       ';var orig=LeeshAPI.rpc;LeeshAPI.rpc=function(fn,a,o,x){return orig.call(LeeshAPI,fn,a,o,x).then(function(r){if(fn==="member_notebook"&&r&&r.ok){r.notes=notes;r.cctv_required=false;}return r;});};})();' + LONG);
     await page.goto(base + 'index.html', { waitUntil: 'networkidle' });
     await page.evaluate(() => { try { localStorage.clear(); } catch (e) {} });
@@ -124,6 +128,8 @@ async function passConsent(page, wait) {
     check('화면 요소 ' + LIMIT.nodes + '개 아래', open.nodes < LIMIT.nodes, open.nodes + '개');
     const tabs = await page.$$eval('[data-book-tab]', (a) => a.filter((x) => !x.hidden).map((x) => x.getAttribute('data-book-tab')));
     check('내 폴더 탭이 보임', tabs.length >= 8, tabs.length + '개');
+    const cards = await page.$$eval('#myNotes .lnote', (c) => c.slice(0, 4).map((x) => ({ folded: x.classList.contains('is-folded'), blank: !!x.querySelector('.lnote__blank'), len: ((x.querySelector('.lnote__sheet') || {}).innerText || '').trim().length })));
+    check('빈 노트는 접히고 내용 있는 노트 2장이 펼쳐짐', cards.length === 4 && cards[0].folded && cards[0].blank && cards[1].folded && cards[1].blank && !cards[2].folded && cards[2].len > 50 && !cards[3].folded && cards[3].len > 50, JSON.stringify(cards));
     const slow = [], wide = [];
     for (const t of tabs) {
       await page.locator('[data-book-tab="' + t + '"]').click({ timeout: 8000 }).catch(() => errs.push('탭 누르기 실패 ' + t));

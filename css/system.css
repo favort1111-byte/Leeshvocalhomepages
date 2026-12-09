@@ -1259,3 +1259,6 @@ textarea.ip__in{resize:vertical;line-height:1.6}
   .pay__card{align-items:flex-start;}
   .pay__right{flex-direction:column;align-items:flex-end;}
 }
+
+/* 학생 레슨 노트: 칸 이름만 있는 빈 노트 표시 (2026-12-09) */
+.lnote__blank{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;background:#EFE9E1;color:#8A7A70;font-size:12px;vertical-align:middle}

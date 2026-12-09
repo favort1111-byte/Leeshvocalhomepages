@@ -486,6 +486,21 @@
     if (window.LeeshGrid && who) renderSheets(box);
     if (!notes.length) { box.appendChild(el("p", "book__empty", "아직 적힌 레슨 노트가 없어요. 수업이 끝나면 선생님이 적어줘요.")); return; }
     if (notes.length > NOTES_OPEN) box.appendChild(el("p", "sys-note lnote__more", "최근 " + NOTES_OPEN + "개만 펼쳐 두었어요. 지난 노트는 \"펼쳐 보기\"를 누르면 보여요."));
+    // 내용이 있는 노트부터 펼침 (원장님 2026-12-09: 같은 날짜에 칸 이름만 있는 빈 일지가 두 장 더 있어서 빈 노트만 펼쳐지고
+    // 진짜 수업 내용은 접혀 있었음 → 학생이 "레슨 노트가 안 보여요"). 빈 노트는 접어 두고 "아직 내용 없음" 표시.
+    var labels = {};
+    ((window.LEESH || {}).lessonFields || []).forEach(function (fd) { labels[String(fd[1]).replace(/\s/g, "")] = 1; });
+    function hasBody(n) {
+      if (!n.sheet || !window.LeeshGrid) return true;
+      var c = n.sheet.c;
+      if (!c || typeof c !== "object") return true;
+      return Object.keys(c).some(function (k) {
+        var t = LeeshGrid.text({ c: { x: c[k] } });
+        return t && !labels[t.replace(/\s/g, "")];
+      });
+    }
+    var openIds = [], filled = notes.filter(hasBody);
+    filled.slice(0, NOTES_OPEN).forEach(function (n) { openIds.push(n); });
     notes.forEach(function (n, idx) {
       var card = el("article", "lnote");
       if (n.id) cards[n.id] = card;
@@ -500,7 +515,8 @@
         tg.type = "button";
         var fold = el("button", "sys-link lnote__fold");
         fold.type = "button";
-        var opened = idx < NOTES_OPEN;
+        var opened = openIds.indexOf(n) >= 0;
+        if (filled.indexOf(n) < 0) head.appendChild(el("span", "lnote__blank", "아직 내용 없음"));
         var full = fullBtn(dayLabel(n.date) + (n.teacher ? " · " + n.teacher + " 선생님" : ""), function (fb) {
           fb.appendChild(notesMode() === "sum" ? LeeshGrid.summary(n, (window.LEESH || {}).lessonFields) : LeeshGrid.view(n.sheet, { zoom: true }));
         });
