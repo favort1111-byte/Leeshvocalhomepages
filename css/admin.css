@@ -261,3 +261,12 @@ video.adm__player{height:auto;max-height:240px;}
 .adm__slotedit input{width:auto;min-height:34px;padding:2px 8px;}
 .adm__slotedit input[type=number]{width:64px;}
 .adm__slottime{margin-left:10px;padding:2px 10px;border-radius:999px;background:#FFF3C4;border:1px solid #E0C36A;font-size:13px;color:#5A3A00;}
+
+/* 결제 "새 회차 확인 필요" 알림 (2026-12-09) */
+.adm__alert{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0 0 10px;padding:10px 14px;border-radius:10px;background:#FDECEA;border:1px solid #E8A39B;color:#8E1F17;font-size:14px;}
+.adm__alert b{font-size:15px;}
+.adm__alertwhy{flex-basis:100%;font-size:13px;color:#6E2A23;}
+.pay__alert{margin:10px 0;padding:12px 14px;border-radius:10px;background:#FDECEA;border:2px solid #D9534F;color:#7A1C15;}
+.pay__alert b{font-size:16px;}
+.pay__alert p{margin:4px 0 6px;font-size:14px;}
+.pay__alert ul{margin:0;padding-left:18px;font-size:14px;font-weight:700;}

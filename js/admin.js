@@ -243,6 +243,26 @@
   function countConsults() {
     api("consults?select=id&status=eq." + encodeURIComponent("접수")).then(function (res) { if (res.ok) setBadge("#consultBadge", res.data.length); });
   }
+  /* 결제 "새 회차 확인 필요" (원장님 2026-12-09): 신규 학생 첫 결제가 다음 회차 몫으로 잡힌 경우.
+     시트가 flags에 이 표시를 보내는 동안 결제 현황 탭에 빨간 숫자 + 관리자 화면 맨 위 빨간 띠, 시트에서 막으면 저절로 사라짐 */
+  function countPayAlert() {
+    api("rpc/payment_alerts", { method: "POST", body: {} }).then(function (res) {
+      var d = res.data || {}, box = $("#payAlert");
+      if (!res.ok || !d.ok) return;
+      var list = d.new_cycle || [];
+      setBadge("#payBadge", list.length);
+      box.textContent = "";
+      box.hidden = !list.length;
+      if (!list.length) return;
+      box.appendChild(el("b", null, "🧾 새 회차 확인 필요 · 신규 학생 " + list.length + "명"));
+      box.appendChild(el("span", null, " " + list.map(function (x) { return (x.name || "(명단에 없음)") + " (" + x.id + ")" + (x.teacher ? " · " + x.teacher + "T" : ""); }).join(", ")));
+      box.appendChild(el("span", "adm__alertwhy", "첫 결제가 다음 회차 몫으로 잡혀 있어요. 4회를 채우기 전에 원장님(또는 학생관리 담당)께 '막아 달라'고 알려 주세요."));
+      var go = el("button", "sys-link", "결제 현황 보기");
+      go.type = "button";
+      go.addEventListener("click", function () { showTab("payments"); });
+      box.appendChild(go);
+    });
+  }
   function countAll() {
     if ($("#app").hidden) return;
     countLinks();
@@ -254,6 +274,7 @@
     countInbox();
     countSuggest();
     countCctv();
+    countPayAlert();
     countNew();
   }
   setInterval(countAll, 120000);

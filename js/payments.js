@@ -247,6 +247,17 @@
       wrap.innerHTML = '';
       wrap.appendChild(head(d));
       var dep = d.deposits || [], stu = d.students || [];
+      // 새 회차 확인 필요 (원장님 2026-12-09): 신규 학생 첫 결제가 다음 회차 몫으로 잡힘 → 4회 채우기 전에 막아야 함
+      var nc = stu.filter(function (x) { return (x.flags || []).indexOf('새 회차 확인 필요') >= 0; });
+      if (nc.length) {
+        var al = el('div', 'pay__alert');
+        al.appendChild(el('b', null, '🧾 신규 학생 ' + nc.length + '명 · 첫 결제가 다음 회차 몫으로 잡혀 있어요'));
+        al.appendChild(el('p', null, '4회를 채우기 전에 원장님(또는 학생관리 담당)께 \'막아 달라\'고 알려 주세요. 시트에서 막으면 이 표시는 저절로 사라져요.'));
+        var ul = el('ul');
+        nc.forEach(function (x) { ul.appendChild(el('li', null, (x.name || '(명단에 없음)') + ' (' + x.id + ')' + (x.teacher ? ' · ' + x.teacher + 'T' : '') + ' · ' + (x.cycle_now != null ? x.cycle_now + '/' + (x.cycle_total || 4) + '회차' : ''))); });
+        al.appendChild(ul);
+        wrap.appendChild(al);
+      }
       var nTodo = dep.filter(function (x) { return x.state === '미등록' || x.state === '선납 대기'; }).length +
         stu.filter(function (x) { return x.pay_state === '결제 요청 필요' || x.pay_state === '다음 수업 후 결제 안내'; }).length;
       var nav = el('div', 'sys-chips pay__nav');

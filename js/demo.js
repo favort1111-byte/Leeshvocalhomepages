@@ -1739,6 +1739,10 @@
       attDb().push(x); save(); return { ok: true, "new": true, att: attJson(x) };
     },
     /* 결제 현황 (체험 · 관리자만) — 가짜 학생 · 가짜 금액. 실제 화면은 학생관리 시트가 보낸 값을 그대로 보여 줌 */
+    payment_alerts: function (a, uid) {
+      if (uid) return fail("관리자만 볼 수 있어요.");
+      return { ok: true, new_cycle: [{ id: "S907", name: "윤서아", teacher: "이윤지" }] };
+    },
     payment_board: function (a, uid) {
       if (uid) return fail("관리자만 볼 수 있어요.");
       var t = todayStr(), d = function (n) { return addDays(t, -n); }, at = function (min) { return new Date(Date.now() - min * 60000).toISOString(); };
@@ -1756,7 +1760,7 @@
         S("S902", "정다온", "최홍주", 3, "다음 수업 후 결제 안내", null, "", null, { cls: "취미반", paid: d(22), flags: ["자동 안내 없음(수단·금액 빈칸)"] }),
         S("S904", "한서윤", "안유정", 2, "진행 중", null, "계좌이체", 320000, { cls: "입시반", paid: d(12) }),
         S("S906", "강도윤", "이하섬", 1, "진행 중", null, "카드결제", 440000, { bill: "결제 완료", paid: d(5) }),
-        S("S907", "윤서아", "이윤지", 1, "진행 중", null, "계좌이체", 400000, { status: "신규 등록", paid: d(3) }),
+        S("S907", "윤서아", "이윤지", 1, "진행 중", null, "카드결제", 400000, { status: "신규 등록", paid: d(3), flags: ["새 회차 확인 필요"] }),
         S("S999", null, "이윤지", 2, "진행 중", null, "계좌이체", 400000, { paid: d(9) })
       ];
       var by = {}; students.forEach(function (x) { by[x.id] = x; });

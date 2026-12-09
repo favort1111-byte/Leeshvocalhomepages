@@ -239,6 +239,8 @@
         if (ch.status) {
           said = rbox.said.value.trim(); guess = rbox.guess.value.trim();
           if (!said) { msg.textContent = '학생(학부모)이 말한 이유를 적어 주세요.'; rbox.said.focus(); return; }
+          // 마지막 수업 출석을 먼저 (원장님 2026-12-09): 종료 · 휴원으로 바뀐 뒤엔 그 학생 출석이 시트에 안 들어가요
+          if (!window.confirm('⚠️ 오늘(또는 마지막) 수업 출석을 먼저 눌렀나요?\n종료 · 휴원으로 바꾼 뒤에는 그 학생 출석이 시트에 들어가지 않아요.\n\n출석을 이미 눌렀으면 [확인], 아직이면 [취소]를 누르고 "✅ 오늘 수업 · 출석"에서 먼저 눌러 주세요.')) return;
           if (!window.confirm((it.name || it.member) + ' 학생을 ' + ch.status + '(으)로 바꿉니다. 맞나요?')) return;
         }
         if (ch.class_kind && it.class_kind) {

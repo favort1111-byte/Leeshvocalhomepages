@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/system.css?v=bc5286a0">
-<link rel="stylesheet" href="css/admin.css?v=2bdd22e0">
+<link rel="stylesheet" href="css/admin.css?v=bb4e300a">
 </head>
 <body class="sys adm">
 
@@ -46,12 +46,13 @@
   </form>
 
   <div id="app" hidden>
+    <div class="adm__alert" id="payAlert" role="alert" hidden></div>
     <nav class="adm__tabs" role="tablist">
       <button type="button" role="tab" data-tab="bookings" aria-selected="true">예약 현황 <span class="adm__badge" id="bookBadge" hidden></span></button>
       <button type="button" role="tab" data-tab="lroom" aria-selected="false">레슨실 예약</button>
       <button type="button" role="tab" data-tab="attend" aria-selected="false">출석 기록</button>
       <button type="button" role="tab" data-tab="mystud" aria-selected="false">내 학생</button>
-      <button type="button" role="tab" data-tab="payments" aria-selected="false">결제 현황</button>
+      <button type="button" role="tab" data-tab="payments" aria-selected="false">결제 현황 <span class="adm__badge" id="payBadge" hidden></span></button>
       <button type="button" role="tab" data-tab="members" aria-selected="false">수강 ID <span class="adm__badge" id="linkBadge" hidden></span></button>
       <button type="button" role="tab" data-tab="records" aria-selected="false">수업 기록</button>
       <button type="button" role="tab" data-tab="news" aria-selected="false">오디션 소식 <span class="adm__badge" id="newsBadge" hidden></span></button>
@@ -816,11 +817,11 @@
 <script src="js/dropouts.js?v=4b9bac5a"></script>
 <script src="js/consultlist.js?v=80beb2e7"></script>
 <script src="js/ipsireport.js?v=ce615678"></script>
-<script src="js/attendance.js?v=4a13ff37"></script>
-<script src="js/payments.js?v=238cd045"></script>
-<script src="js/mystudents.js?v=9c7e8b5d"></script>
+<script src="js/attendance.js?v=a075609b"></script>
+<script src="js/payments.js?v=2160051d"></script>
+<script src="js/mystudents.js?v=a9a5f411"></script>
 <script src="js/consultnote.js?v=31a53b1b"></script>
 <script src="js/practicetools.js?v=6a487eaf"></script>
-<script src="js/admin.js?v=36a153d8"></script>
+<script src="js/admin.js?v=fc548819"></script>
 </body>
 </html>
