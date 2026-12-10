@@ -5,10 +5,11 @@
    홈페이지는 요청만 쌓고 시트 창구가 가져가서 등록 → 결과(등록됨 / 확인 필요 + 사유).
    2단계 ②③④ (같은 날 밤): 수강료 아님 · 이 학생 입금자로 등록 · 카드 청구서 보내기/파기 · 현금영수증 발급 — 모두 ask2() 두 번 확인 → payment_action_make(kind, args).
    켜 둔 기능(register.kinds)의 버튼만 보임 · 맨 아래 "⚙️ 버튼 켜고 끄기".
+   ⑤ 현장결제 등록 (2026-12-10): 학원에서 직접 받은 결제(카드 단말기 · 현금) — 결제 받을 학생 · 첫 결제 전 신규 학생 줄의 [현장결제 등록] → ask2() 두 번 확인 → payment_action_make('onsite_register', {member_id, amount, paid_date}).
    LeeshPayments.render(box, call) — call(fn, args) → Promise<{ ok, … }> */
 (function () {
   var NOTICE = { '01': '계좌이체 안내', '02': '계좌이체 다시 안내', '07': '카드 안내', '08': '카드 다시 안내' };
-  var KIND = { deposit_register: '입금 등록', deposit_dismiss: '수강료 아님', payer_register: '입금자 등록', bill_send: '청구서 보내기', bill_destroy: '청구서 파기', receipt_issue: '현금영수증 발급' };
+  var KIND = { deposit_register: '입금 등록', deposit_dismiss: '수강료 아님', payer_register: '입금자 등록', bill_send: '청구서 보내기', bill_destroy: '청구서 파기', receipt_issue: '현금영수증 발급', onsite_register: '현장결제 등록' };
   var STALE_MIN = 40; // 시트가 5분마다 보고 30분마다는 꼭 보내서 최대 35분쯤 → 40분 넘으면 주황 (2026-12-08 학생관리 쪽 안내)
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function btn(text, cls) { var b = el('button', cls || 'sys-chip', text); b.type = 'button'; return b; }
@@ -167,6 +168,93 @@
         var s1 = btn('청구서 보내기', 'sys-btn pay__regbtn'); s1.addEventListener('click', function () { billSendBox(x); }); c._act.appendChild(s1);
       }
     }
+    // ⑤ 현장결제 등록: 결제가 필요한 학생(회차를 다 채움) · 첫 결제 전 신규 학생 · (시험 때) 시험 학생
+    function isNewUnpaid(x) { return x.status === '신규 등록' && !Number(x.cycle_now) && !x.last_paid_on; }
+    function onsiteOk(x) {
+      if (x.pay_state === '대상 아님') return false;
+      if (x.cycle_now != null && x.cycle_total != null && Number(x.cycle_now) >= Number(x.cycle_total)) return true;
+      return x.pay_state === '결제 요청 필요' || isNewUnpaid(x);
+    }
+    // 처리 중이면 true (그 줄의 다른 버튼은 그리지 않음)
+    function onsiteArea(c, x, force) {
+      var a = lastBy(function (y) { return y.kind === 'onsite_register' && y.member_id === x.id; });
+      if (a && a.state === '대기') { statusLine(c, a); return true; }
+      if (a && a.state === '확인 필요') statusLine(c, a);
+      if (!has('onsite_register') || !(force || onsiteOk(x))) return false;
+      // 같은 학생의 입금 등록이 처리 중이면 기다림 (서버도 막음)
+      if (lastBy(function (y) { return y.kind === 'deposit_register' && y.member_id === x.id && y.state === '대기'; })) return false;
+      var b = btn(a && a.state === '확인 필요' ? '현장결제 다시 시도' : '현장결제 등록', 'sys-btn pay__regbtn pay__regbtn--site');
+      b.addEventListener('click', function () { onsiteBox(x); });
+      c._act.appendChild(b);
+      return false;
+    }
+    function onsiteBox(x) {
+      var today = String(st.data.today).slice(0, 10);
+      var minDay = new Date(Date.parse(today + 'T00:00:00Z') - 45 * 864e5).toISOString().slice(0, 10);
+      var amt = x.default_amount != null ? String(x.default_amount) : '', day = today;
+      function num() { return Number(String(amt).replace(/[^0-9]/g, '')); }
+      function dayText(d) { var w = ['일', '월', '화', '수', '목', '금', '토'][new Date(d + 'T00:00:00Z').getUTCDay()]; return Number(d.slice(5, 7)) + '월 ' + Number(d.slice(8, 10)) + '일 (' + w + ')' + (d === today ? ' · 오늘' : ''); }
+      function dayBad() { return !/^\d{4}-\d{2}-\d{2}$/.test(day) ? '결제일을 골라 주세요.' : day > today ? '결제일은 오늘까지만 고를 수 있어요 (내일 이후는 안 돼요).' : day < minDay ? '결제일이 45일보다 오래됐어요. 시트에서 등록해 주세요.' : ''; }
+      // 동명이인이 있어서 선생님 이름을 이름 바로 옆에 크게
+      function stuNode() {
+        var w = el('div', 'pay__mstu');
+        w.appendChild(el('b', 'pay__mstuname', (x.name || '(명단에 없음)') + ' (' + x.id + ')'));
+        w.appendChild(el('b', 'pay__mstut', x.teacher ? x.teacher + ' 선생님' : '담당 없음'));
+        var bits = []; if (x.class_label) bits.push(x.class_label); if (cyc(x)) bits.push(cyc(x) + '회차');
+        if (bits.length) w.appendChild(el('small', 'pay__mhint', bits.join(' · ')));
+        return w;
+      }
+      var hasDep = (x.flags || []).indexOf('입금 들어옴') >= 0;
+      ask2({ title: '🏫 현장결제 등록',
+        top: hasDep ? ['💰 이 학생 이름으로 들어온 입금이 있어요 → 통장 입금이면 이 창을 닫고 "입금 등록"으로 해 주세요.'] : [],
+        draw: function (row, redraw) {
+          row('학생', stuNode());
+          var w = el('div'), i = el('input', 'pay__msel pay__mnum'); i.type = 'text'; i.inputMode = 'numeric'; i.value = amt ? Number(amt).toLocaleString('ko-KR') : ''; i.placeholder = '금액 (숫자만)';
+          var hint = el('small', 'pay__mhint', '');
+          function show() { var n = num(); hint.textContent = n ? won(n) + (x.default_amount != null && n !== Number(x.default_amount) ? ' · 기본 금액 ' + won(x.default_amount) + '과 달라요' : '') : '10,000원 ~ 3,000,000원'; hint.className = 'pay__mhint' + (n && x.default_amount != null && n !== Number(x.default_amount) ? ' pay__mhint--warn' : ''); }
+          i.addEventListener('input', function () { amt = i.value.replace(/[^0-9]/g, ''); show(); });
+          i.addEventListener('change', redraw);
+          w.appendChild(i); w.appendChild(hint); show();
+          row('금액', w);
+          var w2 = el('div'), dI = el('input', 'pay__msel'); dI.type = 'date'; dI.min = minDay; dI.max = today; dI.value = day;
+          var h2 = el('small', 'pay__mhint', /^\d{4}-\d{2}-\d{2}$/.test(day) ? dayText(day) + ' · 돈을 받은 날' : '돈을 받은 날');
+          dI.addEventListener('change', function () { day = dI.value; redraw(); });
+          w2.appendChild(dI); w2.appendChild(h2);
+          row('결제일', w2);
+        },
+        notes: ['통장으로 들어온 돈이면 이 버튼이 아니라 "입금 등록"을 써 주세요. 이 버튼은 학원에서 직접 받은 결제(카드 단말기 · 현금)용이에요.',
+                '등록하면 결제 이력에 한 줄(현장결제)이 생기고 새 회차가 시작됩니다. 되돌리려면 원장님께 알려 주세요.']
+          .concat(x.bill_state === '미결제' ? ['!⚠️ 미결제 카드 청구서가 남아 있어요 · 등록 뒤 청구서를 파기해야 학부모가 또 결제하지 않아요.'] : []),
+        block: function () {
+          var n = num();
+          if (!n || n < 10000 || n > 3000000) return '금액은 10,000원 ~ 3,000,000원 사이로 적어 주세요.';
+          return dayBad();
+        },
+        final: function () {
+          return { who: (x.name || '(명단에 없음)') + ' (' + x.id + ') · ' + (x.teacher ? x.teacher + ' 선생님' : '담당 없음'), big: won(num()) + ' · 현장결제',
+            lines: ['결제일 ' + dayText(day)], warns: x.bill_state === '미결제' ? ['⚠️ 미결제 카드 청구서가 남아 있어요 · 등록 뒤 꼭 파기해 주세요.'] : [],
+            ask: '이 내용으로 등록할까요? 누르면 결제 이력이 생기고 새 회차가 시작돼요.', go: '네, 등록합니다' };
+        },
+        sending: '시트에 적는 중…',
+        send: function () { return make('onsite_register', { member_id: x.id, amount: num(), paid_date: day }); } });
+    }
+    // 등록은 됐는데 미결제 청구서가 남은 학생 (시트가 ⚠ 를 붙여 돌려줌) → 청구서를 파기할 때까지 눈에 띄게
+    function onsiteWarn(d) {
+      var byId = {}; (d.students || []).forEach(function (s) { byId[s.id] = s; });
+      var seen = {}, list = (d.actions || []).filter(function (a) {
+        if (a.kind !== 'onsite_register' || !isDone(a.state) || String(a.message || '').indexOf('⚠') < 0 || seen[a.member_id]) return false;
+        seen[a.member_id] = 1;
+        var s = byId[a.member_id]; return !s || s.bill_state === '미결제';
+      });
+      if (!list.length) return null;
+      var al = el('div', 'pay__alert');
+      al.appendChild(el('b', null, '⚠️ 현장결제는 등록됐어요 · 미결제 카드 청구서가 남아 있어요'));
+      al.appendChild(el('p', null, '청구서를 파기하지 않으면 학부모가 또 결제할 수 있어요. 시트(또는 [청구서 파기])에서 파기해 주세요.'));
+      var ul = el('ul');
+      list.forEach(function (a) { var s = byId[a.member_id] || {}; ul.appendChild(el('li', null, (a.name || '(명단에 없음)') + ' (' + a.member_id + ')' + (s.teacher ? ' · ' + s.teacher + 'T' : '') + ' · ' + won(a.amount) + ' · ' + String(a.message || ''))); });
+      al.appendChild(ul);
+      return al;
+    }
     // ④ 현금영수증: 발급 필요 · 발급 오류 결제
     function receiptCard(x) {
       var c = card([who({ id: x.member_id, name: x.name, known: x.known }), el('b', 'pay__amt', won(x.amount))],
@@ -190,6 +278,7 @@
       function step1() {
         box.innerHTML = '';
         box.appendChild(el('h4', 'pay__mt', o.title));
+        (o.top || []).forEach(function (t) { box.appendChild(el('p', 'pay__mblock pay__mtop', t)); });
         box.appendChild(el('p', 'pay__mnote', '아래 내용을 확인해 주세요. 다음 화면에서 한 번 더 확인한 뒤에 진행돼요.'));
         o.draw(row, step1, box);
         (o.notes || []).forEach(function (t) { box.appendChild(el('p', t.charAt(0) === '!' ? 'pay__mwarn' : 'pay__mnote', t.replace(/^!/, ''))); });
@@ -217,7 +306,7 @@
         var go = btn(f.go, 'sys-btn pay__mgo');
         go.addEventListener('click', function () {
           if (go.disabled) return;
-          go.disabled = true; prev.disabled = true; go.textContent = '보내는 중…';
+          go.disabled = true; prev.disabled = true; go.textContent = o.sending || '보내는 중…';
           o.send().then(function (r) {
             if (!r || !r.ok) { msg.hidden = false; msg.textContent = (r && r.error) || '보내지 못했어요. 다시 눌러 주세요.'; go.disabled = false; prev.disabled = false; go.textContent = f.go; return; }
             close(); load(true);
@@ -498,11 +587,11 @@
         r.appendChild(el('span', 'pay__time', mdhm(a.created_at)));
         r.appendChild(el('span', 'pay__flag', KIND[a.kind] || a.kind || '요청'));
         if (a.member_id) r.appendChild(el('b', null, (a.name || '(명단에 없음)') + ' (' + a.member_id + ')'));
-        var bits = []; if (a.amount != null) bits.push(won(a.amount)); if (a.method) bits.push(a.method); if (a.note) bits.push('메모 · ' + a.note);
+        var bits = []; if (a.amount != null) bits.push(won(a.amount)); if (a.method) bits.push(a.method); if (a.paid_date) bits.push('결제일 ' + md(a.paid_date)); if (a.note) bits.push('메모 · ' + a.note);
         if (bits.length) r.appendChild(el('span', null, bits.join(' · ')));
         r.appendChild(el('span', 'pay__state pay__state--' + (a.state === '대기' ? 'soon' : a.state === '확인 필요' ? 'due' : 'ok'),
           a.state === '대기' ? '처리 중' : a.state + (a.history_row ? ' · 이력 ' + a.history_row + '행' : '')));
-        if (a.message) r.appendChild(el('span', 'pay__note', a.message));
+        if (a.message) r.appendChild(el('span', 'pay__note' + (String(a.message).indexOf('⚠') >= 0 ? ' pay__note--warn' : ''), a.message));
         g.appendChild(r);
       });
       return g;
@@ -522,6 +611,7 @@
       if ((x.flags || []).length) sub.push(tags(x.flags));
       if (x.bill_state) sub.push('청구서 ' + x.bill_state);
       var c = card(main, sub, right, cls);
+      if (onsiteArea(c, x, false)) return c;
       billArea(c, x);
       return c;
     }
@@ -536,13 +626,24 @@
       var f = stu.filter(function (x) { return x.pay_state === '다음 수업 후 결제 안내'; });
       var rc = (d.payments || []).filter(function (x) { return x.state === '결제 완료' && (x.cash_receipt === '발급 필요' || x.cash_receipt === '발급 오류'); });
       var al = actionList(d);
-      if (!(a.length + b.length + c.length + e.length + f.length + rc.length)) {
+      // ⑤ 현장결제 등록이 켜져 있을 때만: 첫 결제 전 신규 학생 · 시험 학생
+      var site = has('onsite_register');
+      var nw = site ? stu.filter(function (x) { return isNewUnpaid(x) && x.pay_state !== '결제 요청 필요' && x.pay_state !== '대상 아님'; }) : [];
+      var ts = site ? ((d.register || {}).test || []) : [];
+      function testCard(x) {
+        var c2 = card([who(x), x.teacher || ''], [cyc(x) ? cyc(x) + '회차' : '결제 현황에 없는 시험 계정', '시험용 · 회차 조건 없이 눌러 볼 수 있어요']);
+        onsiteArea(c2, x, true);
+        return c2;
+      }
+      if (!(a.length + b.length + c.length + e.length + f.length + rc.length + nw.length + ts.length)) {
         w.appendChild(el('p', 'pay__none', d.generated_at ? '✅ 처리할 것 없음' : '아직 시트에서 받은 자료가 없어요. 시트(학생관리)에서 보내기 시작하면 여기에 보여요.'));
         if (al) w.appendChild(al);
         return w;
       }
       if (a.length) w.appendChild(group('💰 들어온 돈 · 아직 등록 안 함', null, a.map(function (x) { return depCard(x, 'new'); })));
-      if (b.length) w.appendChild(group('🧾 결제 받을 학생', '오래된 순서 · 5일 넘으면 빨간색', b.map(function (x) { return stuCard(x, d.today, true); })));
+      if (b.length) w.appendChild(group('🧾 결제 받을 학생', '오래된 순서 · 5일 넘으면 빨간색' + (site ? ' · 학원에서 직접 받았으면 [현장결제 등록]' : ''), b.map(function (x) { return stuCard(x, d.today, true); })));
+      if (nw.length) w.appendChild(group('🆕 첫 결제 전 신규 학생', '학원에서 직접 받았으면 [현장결제 등록] · 통장 입금이면 위 "들어온 돈"에서 [등록]', nw.map(function (x) { return stuCard(x, d.today, false); })));
+      if (ts.length) w.appendChild(group('🧪 현장결제 등록 시험 학생', '시험이 끝나면 이 묶음은 사라져요', ts.map(testCard)));
       if (c.length) w.appendChild(group('⏩ 미리 낸 돈', null, c.map(function (x) { return depCard(x, 'pre'); })));
       if (e.length) w.appendChild(group('❓ 누구 입금인지 모름', null, e.map(function (x) { return depCard(x, 'unk'); })));
       if (f.length) w.appendChild(group('⏳ 곧 마감', '다음 수업 뒤에 결제 안내가 나가요', f.map(function (x) { return stuCard(x, d.today, false); })));
@@ -663,6 +764,7 @@
         al.appendChild(ul);
         wrap.appendChild(al);
       }
+      var ow = onsiteWarn(d); if (ow) wrap.appendChild(ow);
       var nTodo = dep.filter(function (x) { return x.state === '미등록' || x.state === '선납 대기'; }).length +
         stu.filter(function (x) { return x.pay_state === '결제 요청 필요' || x.pay_state === '다음 수업 후 결제 안내'; }).length +
         (d.payments || []).filter(function (x) { return x.state === '결제 완료' && (x.cash_receipt === '발급 필요' || x.cash_receipt === '발급 오류'); }).length;

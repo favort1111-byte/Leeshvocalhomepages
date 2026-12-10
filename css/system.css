@@ -1318,6 +1318,21 @@ textarea.ip__in{resize:vertical;line-height:1.6}
 .pay__more{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font-size:13px}
 .pay__actmsg--ok{color:#1D6B45}
 .pay__regbtn--soft:not(:disabled){background:#fff;color:#8A2A1E;border-color:#D9A9A0}
+/* ⑤ 현장결제 등록 (2026-12-10) */
+.pay__regbtn--site:not(:disabled){background:#fff;color:#1D4948;border:1.5px solid #1D4948}
+.pay__mstu{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px}
+.pay__mstuname{font-size:17px}
+.pay__mstut{font-size:17px;padding:2px 10px;border-radius:8px;background:#1D4948;color:#fff}
+.pay__mstu .pay__mhint{flex-basis:100%;margin-top:0}
+.pay__mtop{margin:0 0 8px}
+.pay__note--warn{opacity:1;color:#B3261E;font-weight:700}
+.pay__act{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+/* 좁은 화면: 버튼이 여러 개면 글씨가 찌그러져서 버튼 줄을 카드 아래로 내림 */
+@media (max-width:860px){
+  .pay__card{flex-wrap:wrap}
+  .pay__cardbody{flex:1 1 60%}
+  .pay__right{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-end;margin-left:auto;max-width:100%}
+}
 .pay__mwarn{margin:8px 0 0;padding:8px 12px;border-radius:10px;background:#FFF3CF;color:#6A4A00;font-weight:700;font-size:13.5px;line-height:1.5}
 .pay__mnum{max-width:200px}
 .pay__set{margin-top:12px;border:1px dashed var(--sys-line);border-radius:12px;padding:10px 14px;font-size:13px}

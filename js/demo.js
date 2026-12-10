@@ -1817,8 +1817,17 @@
       if ((k === "bill_send" || k === "bill_destroy") && db.payActs.some(function (x) { return x.state === "대기" && x.member_id === g.member_id && /^bill_/.test(x.kind || ""); })) return fail("이 학생의 청구서 요청이 처리 중이에요. 조금만 기다려 주세요.");
       var su = (payStuLast || []).filter(function (x) { return x.id === g.member_id; })[0] || {};
       if (k === "bill_send" && su.bill_state === "미결제") return fail("아직 결제 안 된 청구서가 있어요. 먼저 [청구서 파기]를 해 주세요.");
-      var amt = k === "bill_send" ? Number(g.amount) : k === "bill_destroy" ? su.unpaid_amount : null;
-      var act = { id: "act-" + (++db.next), kind: k, deposit_ids: ids, member_id: k === "deposit_dismiss" ? null : g.member_id, amount: amt, method: null, payment_id: g.payment_id || null, note: g.note || null,
+      if (k === "onsite_register") { // ⑤ 현장결제 등록 (체험): 12초 뒤 등록됨처럼
+        var tdy = todayStr();
+        if (!su.id) return fail("학생을 골라 주세요.");
+        if (su.cycle_now < su.cycle_total && !(su.status === "신규 등록" && !su.cycle_now && !su.last_paid_on)) return fail("아직 " + su.cycle_now + "/" + su.cycle_total + "회입니다 · 회차를 다 채운 뒤에 등록할 수 있어요 (미리 받은 돈은 선납으로 따로 관리).");
+        if (!(Number(g.amount) >= 10000 && Number(g.amount) <= 3000000)) return fail("금액은 10,000원 ~ 3,000,000원 사이로 적어 주세요.");
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(g.paid_date || "") || g.paid_date > tdy) return fail("결제일은 오늘까지만 고를 수 있어요.");
+        if (g.paid_date < addDays(tdy, -45)) return fail("결제일이 45일보다 오래됐어요. 시트에서 등록해 주세요.");
+        if (db.payActs.some(function (x) { return x.state === "대기" && x.member_id === g.member_id && (!x.kind || x.kind === "deposit_register" || x.kind === "onsite_register"); })) return fail("이 학생의 등록 요청이 처리 중이에요. 조금만 기다려 주세요.");
+      }
+      var amt = k === "bill_send" || k === "onsite_register" ? Number(g.amount) : k === "bill_destroy" ? su.unpaid_amount : null;
+      var act = { id: "act-" + (++db.next), kind: k, deposit_ids: ids, member_id: k === "deposit_dismiss" ? null : g.member_id, amount: amt, method: null, payment_id: g.payment_id || null, note: g.note || null, paid_date: k === "onsite_register" ? g.paid_date : null,
         state: "대기", message: null, history_row: null, created_at: new Date().toISOString(), acked_at: null };
       db.payActs.push(act); save();
       return { ok: true, id: act.id };
@@ -1841,6 +1850,7 @@
         S("S904", "한서윤", "안유정", 2, "진행 중", null, "계좌이체", 320000, { cls: "입시반", paid: d(12) }),
         S("S906", "강도윤", "이하섬", 1, "진행 중", null, "카드결제", 440000, { bill: "결제 완료", paid: d(5) }),
         S("S907", "윤서아", "이윤지", 1, "진행 중", null, "카드결제", 400000, { status: "신규 등록", paid: d(3), flags: ["새 회차 확인 필요"] }),
+        S("S908", "오지안", "최홍주", 0, "진행 중", null, "현장결제", 360000, { status: "신규 등록", cls: "취미반" }),
         S("S999", null, "이윤지", 2, "진행 중", null, "계좌이체", 400000, { paid: d(9) })
       ];
       var by = {}; students.forEach(function (x) { by[x.id] = x; });
@@ -1876,6 +1886,11 @@
       db.payActs.forEach(function (a2) {
         if (a2.state !== "대기" || Date.now() - Date.parse(a2.created_at) < 12000) return;
         var su = by[a2.member_id] || {};
+        if (a2.kind === "onsite_register") { // ⑤: 12초 뒤 등록됨 (미결제 청구서가 있으면 경고가 붙어 옴)
+          a2.state = "등록됨"; a2.history_row = 450 + db.payActs.indexOf(a2); a2.acked_at = new Date().toISOString();
+          a2.message = "현장결제 등록 · 새 회차 시작" + (su.bill_state === "미결제" ? " ⚠ 미결제 카드 청구서가 남아 있어요(파기해 주세요)" : "") + " (체험이라 실제로는 등록 안 돼요)";
+          save(); return;
+        }
         if (a2.kind && a2.kind !== "deposit_register") { // ②③④: 체험에서는 12초 뒤 모두 완료
           a2.state = "완료"; a2.acked_at = new Date().toISOString();
           a2.message = { deposit_dismiss: "해당 없음으로 표시", payer_register: "입금자명 등록", bill_send: "카드 청구서를 보냈습니다(" + a2.amount + "원) · 안내 알림톡 발송 (체험이라 실제로는 안 나가요)",
@@ -1895,17 +1910,21 @@
         if (a2.kind === "bill_send" && by[a2.member_id]) { by[a2.member_id].bill_state = "미결제"; by[a2.member_id].bill_sent_on = t; by[a2.member_id].unpaid_amount = a2.amount; }
         if (a2.kind === "bill_destroy" && by[a2.member_id]) { by[a2.member_id].bill_state = "청구서 파기"; }
         if (a2.kind === "receipt_issue") payments.forEach(function (x) { if (x.id === a2.payment_id) x.cash_receipt = "발급 완료"; });
+        if (a2.kind === "onsite_register" && by[a2.member_id]) {
+          var so = by[a2.member_id]; so.cycle_now = 0; so.pay_state = "진행 중"; so.due_since = null; so.last_paid_on = a2.paid_date;
+          payments.unshift({ id: "site:" + a2.id, member_id: a2.member_id, name: so.name, known: true, teacher: so.teacher, method: "현장결제", amount: a2.amount, state: "결제 완료", paid_on: a2.paid_date, recorded_at: a2.acked_at, cash_receipt: "해당 없음" });
+        }
       });
       students.forEach(function (x) {
         if (x.unpaid_amount == null) { var u = payments.filter(function (y) { return y.member_id === x.id && y.state === "미결제"; })[0]; x.unpaid_amount = u ? u.amount : null; }
         x.prepaid = deposits.some(function (y) { return y.member_id === x.id && y.state === "선납 대기"; });
       });
-      var ALLK = ["deposit_register", "deposit_dismiss", "payer_register", "bill_send", "bill_destroy", "receipt_issue"];
+      var ALLK = ["deposit_register", "deposit_dismiss", "payer_register", "bill_send", "bill_destroy", "receipt_issue", "onsite_register"];
       payStuLast = students; payHisLast = payments;
       deposits = deposits.filter(function (x) { return !doneIds[x.id]; });
       payActsLast = deposits;
       return { ok: true, today: t, generated_at: at(4), received_at: at(4), students: students, deposits: deposits, payments: payments,
-        register: { on: (db.payKinds || ALLK).indexOf("deposit_register") >= 0, only: null, extra: [], kinds: db.payKinds || ALLK, kinds_set: db.payKinds || ALLK, "switch": true },
+        register: { on: (db.payKinds || ALLK).indexOf("deposit_register") >= 0, only: null, extra: [], test: [], kinds: db.payKinds || ALLK, kinds_set: db.payKinds || ALLK, "switch": true },
         actions: db.payActs.slice().sort(function (x, y) { return x.created_at < y.created_at ? 1 : -1; }).map(function (a2) { return Object.assign({ name: (by[a2.member_id] || {}).name || null }, a2); }),
         month: { label: m0, total: done.reduce(function (n, x) { return n + x.amount; }, 0), count: done.length,
           by: Object.keys(mm).map(function (k) { return mm[k]; }).sort(function (x, y) { return y.total - x.total; }) } };
