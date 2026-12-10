@@ -1,7 +1,7 @@
 /* 입시 컨설팅 리포트 (원장님 2026-12-02 "원장님이 진행하는 입시반 컨설팅 미팅 메뉴, 작성은 원장님만 · 관리자 · 선생님들은 보기만 · 학생은 보이면 안 돼").
    원장님 종이 양식 "입시 컨설팅 리포트" 그대로: 00 학생 정보 · 01 목표 학교 · 02 보컬 · 퍼포먼스 진단 · 03 기초 · 전공 역량 · 04 추천 클래스 · 05 관리 로드맵 · 06 원장 메모.
    지금은 원장님(선생님 화면 "원장님") · 관리자만 보고 씀 (원장님 2026-12-02 "직접 해보고 넣게"). 선생님 보기(담당 학생만)는 서버 settings.ipsi_teachers를 켜야. 학생 · 학부모 못 봄.
-   원장님 2026-12-09: 01 목표 학교 = 1차 실기 · 2차 실기 따로 + 12지망까지(안 쓰는 줄은 접어 둠, 눌러서 펼침) · "📄 문서로 저장" = 가정통신문 모양 PDF 한 파일
+   원장님 2026-12-09: 01 목표 학교 = 1차 실기 · 2차 실기 따로 + 12지망까지(안 쓰는 줄은 접어 둠, 눌러서 펼침) · "📄 문서로 저장" = 가정통신문 모양 문서를 쪽마다 그림(JPG) 한 장씩 (2026-12-10, 예전엔 PDF 한 파일)
    (js/vendor/html2canvas (MIT)를 누를 때만 불러와 이 기기 안에서 만듦, 서버로 안 보냄).
    LeeshIpsi.render(box, call) — call(fn, args)는 서버 결과를 돌려주는 Promise. */
 (function () {
@@ -21,7 +21,7 @@
   var CLASSES = [
     ["기본", null, ["1:1 보컬 레슨", "맞춤 입시전략집", "월 1회 담당 선생님 전화 진학상담", "분기 1회 원장 상담"]],
     ["필수", "must", ["입시 모의실기", "퍼포먼스 액팅"]],
-    ["선택", "pick", ["그룹레슨(피드백)", "건반화성학", "미디", "댄스", "연기"]],
+    ["선택", "pick", ["그룹레슨(피드백)", "건반화성학", "미디", "댄스"], "*별도 수강료"], // 원장님 2026-12-10: 연기 뺌 · 선택 수업은 별도 수강료
     ["특강", "extra", ["스타일링", "헤어 · 메이크업", "스피치", "멘탈 관리"]]
   ];
   var ROAD = [["OT 진단", "레벨테스트\n입시 상담"], ["상시 레슨", "1:1 보컬\n입시곡 · 오디션곡"], ["월 · 분기 상담", "월 1회 전화 진학상담\n분기 1회 원장 상담"],
@@ -183,15 +183,16 @@
     bar.appendChild(prt);
     var docB = el("button", "sys-btn ip__docbtn", "📄 문서로 저장");
     docB.type = "button";
-    docB.title = "가정통신문 모양으로 정리한 PDF 파일을 내려받아요";
+    docB.title = "가정통신문 모양으로 정리한 문서를 쪽마다 그림(JPG) 한 장씩 내려받아요";
     docB.addEventListener("click", function () {
       if (docB.disabled) return;
       if (!cur.name.trim()) { status.textContent = "학생 이름을 먼저 적어주세요."; return; }
       docB.disabled = true;
       var was = docB.textContent;
       docB.textContent = "문서 만드는 중…";
-      flush().then(function () { return saveDoc(cur); }).then(function (name) {
-        status.textContent = "📄 " + name + " 파일로 저장했어요 (내려받기 폴더).";
+      flush().then(function () { return saveDoc(cur); }).then(function (r) {
+        status.textContent = r.shared ? "📄 문서 " + r.count + "장을 공유 창으로 넘겼어요 (이미지 저장 · 카톡으로 보낼 수 있어요)."
+          : "📄 문서 " + r.count + "장을 그림 파일로 저장했어요 (내려받기 폴더 · " + r.names.join(", ") + ")" + (r.count > 1 ? ". 여러 파일 내려받기를 물으면 \"허용\"을 눌러 주세요." : ".");
       }, function (e) {
         status.textContent = "⚠️ 문서를 만들지 못했어요. 🖨 인쇄 → PDF로 저장을 써 주세요.";
         if (window.console) console.error(e);
@@ -520,6 +521,7 @@
         if (!c[1]) w.appendChild(el("span", "ip__fixed", k));
         else w.appendChild(listCheck(D.classes, c[1] + ":" + k, k));
       });
+      if (c[3]) w.appendChild(el("small", "ip__cfee", c[3]));
       r.appendChild(w);
       // 비고 (원장님 2026-12-10 "그룹레슨 체크하고 비고란에 (입시 3개월 전부터 추천) 이런 식으로")
       if (c[1]) {
@@ -653,7 +655,7 @@
     CLASSES.forEach(function (c) {
       var on = c[1] ? c[2].filter(function (k) { return D.classes.indexOf(c[1] + ":" + k) >= 0; }) : c[2];
       var note = c[1] ? String(D.classNotes[c[1]] || "").trim() : "";
-      if (on.length || note) row(c[0], on.join(" · ") + (note ? (on.length ? "  ※ " : "※ ") + note : ""));
+      if (on.length || note) row(c[0] + (c[3] && on.length ? " " + c[3] : ""), on.join(" · ") + (note ? (on.length ? "  ※ " : "※ ") + note : ""));
     });
 
     head("05", "관리 로드맵");
@@ -762,7 +764,9 @@
       var note = c[1] ? String(D.classNotes[c[1]] || "").trim() : "";
       if (!on.length && !note) return;
       var tr = el("tr");
-      tr.appendChild(el("th", null, c[0]));
+      var th = el("th", null, c[0]);
+      if (c[3] && on.length) th.appendChild(el("div", "ipd__cfee", c[3]));
+      tr.appendChild(th);
       var td = el("td", null, on.join(" · "));
       if (note) td.appendChild(el("div", "ipd__cnote", "※ " + note));
       tr.appendChild(td);
@@ -803,35 +807,38 @@
       document.head.appendChild(sc);
     });
   }
-  // 쪽마다 JPEG 한 장인 아주 단순한 PDF (A4)
-  function pdfOf(jpegs) {
-    var enc = new TextEncoder(), parts = [], offs = [], len = 0, n = jpegs.length;
-    function put(x) { var u = typeof x === "string" ? enc.encode(x) : x; parts.push(u); len += u.length; }
-    function obj(id, body) { offs[id] = len; put(id + " 0 obj\n" + body + "\nendobj\n"); }
-    put("%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n");
-    obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
-    var kids = [];
-    for (var i = 0; i < n; i++) kids.push((3 + i * 3) + " 0 R");
-    obj(2, "<< /Type /Pages /Kids [" + kids.join(" ") + "] /Count " + n + " >>");
-    jpegs.forEach(function (j, i) {
-      var p = 3 + i * 3, c = p + 1, im = p + 2;
-      obj(p, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 " + im + " 0 R >> >> /Contents " + c + " 0 R >>");
-      var st = "q 595.28 0 0 841.89 0 0 cm /Im0 Do Q";
-      obj(c, "<< /Length " + st.length + " >>\nstream\n" + st + "\nendstream");
-      offs[im] = len;
-      put(im + " 0 obj\n<< /Type /XObject /Subtype /Image /Width " + j.w + " /Height " + j.h + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + j.bytes.length + " >>\nstream\n");
-      put(j.bytes);
-      put("\nendstream\nendobj\n");
+  // 쪽마다 그림 한 장 (원장님 2026-12-10 "문서로 저장할 때 pdf 말고 각 한 장씩")
+  function blobOf(canvas) {
+    return new Promise(function (ok) {
+      if (canvas.toBlob) return canvas.toBlob(function (b) { ok(b); }, "image/jpeg", 0.92);
+      var b = atob(canvas.toDataURL("image/jpeg", 0.92).split(",")[1]), u = new Uint8Array(b.length);
+      for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+      ok(new Blob([u], { type: "image/jpeg" }));
     });
-    var total = 3 + n * 3, xref = len, x = "xref\n0 " + total + "\n0000000000 65535 f \n";
-    for (var k = 1; k < total; k++) x += String(offs[k]).padStart(10, "0") + " 00000 n \n";
-    put(x + "trailer\n<< /Size " + total + " /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF\n");
-    return new Blob(parts, { type: "application/pdf" });
   }
-  function jpegOf(canvas) {
-    var b = atob(canvas.toDataURL("image/jpeg", 0.92).split(",")[1]), u = new Uint8Array(b.length);
-    for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
-    return { bytes: u, w: canvas.width, h: canvas.height };
+  function download(blob, name) {
+    var url = URL.createObjectURL(blob), a = document.createElement("a");
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); if (a.parentNode) a.parentNode.removeChild(a); }, 4000);
+  }
+  // 휴대폰은 공유 창(사진에 저장 · 카톡 보내기)으로 한 번에, 안 되면 한 장씩 내려받기
+  function hand(blobs, names) {
+    var touch = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+    var files = null;
+    try { files = blobs.map(function (b, i) { return new File([b], names[i], { type: "image/jpeg" }); }); } catch (e) { files = null; }
+    if (touch && files && navigator.canShare && navigator.share && navigator.canShare({ files: files })) {
+      return navigator.share({ files: files }).then(function () { return { shared: true }; }, function (e) {
+        if (e && e.name === "AbortError") return { shared: true, cancelled: true };
+        return each();
+      });
+    }
+    return each();
+    function each() {
+      return blobs.reduce(function (p, b, i) {
+        return p.then(function () { download(b, names[i]); return new Promise(function (ok) { setTimeout(ok, 700); }); });
+      }, Promise.resolve()).then(function () { return { shared: false }; });
+    }
   }
   function saveDoc(cur) {
     var PW = 794, PH = 1123, MX = 52, MT = 50, MB = 60, SC = 2; // A4 = 794 × 1123 (96dpi)
@@ -875,15 +882,14 @@
           x.fillStyle = "#8A7A70"; x.textAlign = "center";
           x.font = (11 * SC) + "px " + (getComputedStyle(document.body).fontFamily || "sans-serif");
           x.fillText("이송희보컬레슨학원 · 입시 컨설팅 리포트" + (pages.length > 1 ? "  " + (i + 1) + " / " + pages.length : ""), c.width / 2, (PH - 26) * SC);
-          return jpegOf(c);
+          return c;
         });
-        var name = "입시컨설팅_" + cur.name.trim().replace(/[\\/:*?"<>|\s]+/g, "_") + "_" + cur.day + ".pdf";
-        var url = URL.createObjectURL(pdfOf(jpegs)), a = document.createElement("a");
-        a.href = url; a.download = name;
-        document.body.appendChild(a); a.click();
-        setTimeout(function () { URL.revokeObjectURL(url); if (a.parentNode) a.parentNode.removeChild(a); }, 4000);
+        var base = "입시컨설팅_" + cur.name.trim().replace(/[\\/:*?"<>|\s]+/g, "_") + "_" + cur.day;
+        var names = jpegs.map(function (c, i) { return base + (jpegs.length > 1 ? "_" + (i + 1) : "") + ".jpg"; });
         done();
-        return name;
+        return Promise.all(jpegs.map(blobOf)).then(function (blobs) { return hand(blobs, names); }).then(function (r) {
+          return { shared: r.shared, count: names.length, names: names };
+        });
       });
     }).catch(function (e) { done(); throw e; });
   }

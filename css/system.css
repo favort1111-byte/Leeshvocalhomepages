@@ -916,6 +916,8 @@ textarea.ip__in{resize:vertical;line-height:1.6}
 @media (max-width:760px){.ip__crow{flex-wrap:wrap}.ip__sheet input.ip__in.ip__cnote{flex:1 1 100%}}
 .ipd__cnote{margin-top:3px;font-size:11.5px;color:#6A5A50}
 .ip__ck{flex:0 0 36px;color:#B0412F;font-weight:700;padding-top:7px}
+.ip__cfee{font-size:12px;color:#8A7A70;white-space:nowrap;padding:0 2px}
+.ipd__cfee{margin-top:2px;font-size:10px;font-weight:400;color:#8A7A70}
 .ip__fixed{display:inline-flex;align-items:center;min-height:32px;padding:4px 12px;border-radius:999px;background:#F3E1D8;font-size:13px}
 .ip__road{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
 .ip__step{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;border:2px solid transparent;border-radius:12px;background:#F6E6DE;font:inherit;cursor:pointer;color:#5A4A42}
