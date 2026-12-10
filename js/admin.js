@@ -1943,12 +1943,105 @@
             loadVisitList();
           });
         });
+        var edit = el("button", "sys-link", "✏️ 내용 고치기");
+        edit.type = "button";
+        edit.addEventListener("click", function () {
+          var old = li.querySelector(".adm__vedit");
+          if (old) { old.remove(); return; }
+          li.appendChild(visitEdit(a, news, function (saved) { if (saved) loadVisitList(); else { var x = li.querySelector(".adm__vedit"); if (x) x.remove(); } }));
+          var first = li.querySelector(".adm__vedit input");
+          if (first) first.focus();
+        });
+        row.appendChild(edit);
         row.appendChild(del);
         li.appendChild(row);
         ul.appendChild(li);
       });
       box.appendChild(ul);
     });
+  }
+  /** 신청 내용 고치기 (원장님 2026-12-10 "학생들이 신청한 거 관리자가 내용 수정할 수 있게"): 표 · 카드 둘 다에서 여는 같은 칸.
+   *  관리자는 표를 직접 고칠 수 있어요 (RLS admin_all). 지원분야는 오디션 규칙(택 1 등)과 상관없이 1~3개, 음원 파일은 그대로 둬요.
+   *  학생이 신청서를 다시 보내면 학생이 적은 내용으로 다시 바뀌어요. */
+  var VISIT_FIELDS = ["보컬", "랩", "댄스", "라이브퍼포먼스", "연기"], VISIT_CLASSES = ["오디션 심화반", "오디션반", "입시반", "전문반", "취미반"];
+  var VISIT_KAKAO = /\s*\[음원은 [^\]]*카톡으로 보냄\]\s*/g;
+  function visitEdit(a, news, close) {
+    var ev = news ? news.form === "eval" : !!(a.class || a.teacher);
+    var f = el("form", "adm__vedit");
+    f.noValidate = true;
+    f.appendChild(el("strong", "adm__vedithead", "✏️ " + (a.name || "") + " 신청 고치기"));
+    var grid = el("div", "adm__veditgrid");
+    function field(label, input, wide) {
+      var lab = el("label", "sys-field" + (wide ? " adm__veditwide" : ""));
+      lab.appendChild(el("span", null, label));
+      lab.appendChild(input);
+      grid.appendChild(lab);
+      return input;
+    }
+    function text(v, max) { var i = el("input"); i.type = "text"; i.maxLength = max; i.value = v || ""; return i; }
+    var nameI = field("이름", text(a.name, 30));
+    var teacherI = null, classI = null;
+    if (ev) {
+      teacherI = field("담임선생님", text(a.teacher, 30));
+      classI = el("select");
+      [""].concat(VISIT_CLASSES).forEach(function (c) { var o = el("option", null, c || "(안 고름)"); o.value = c; classI.appendChild(o); });
+      classI.value = a.class || "";
+      field("클래스", classI);
+    }
+    var genderI = el("select");
+    (a.gender ? [] : [""]).concat(["남", "여"]).forEach(function (g) { var o = el("option", null, g || "(안 고름)"); o.value = g; genderI.appendChild(o); });
+    genderI.value = a.gender || "";
+    field("성별", genderI);
+    var birthI = field("출생년도/나이", text(a.birth, 30));
+    var sizeI = field("키/몸무게", text(a.body_size, 30));
+    var picked = String(a.field || "").split(" + ").filter(Boolean);
+    var fs = el("fieldset", "adm__veditpick adm__veditwide");
+    fs.appendChild(el("legend", null, "지원분야 (1~3개)"));
+    var checks = VISIT_FIELDS.map(function (name) {
+      var lab = el("label"), c = el("input");
+      c.type = "checkbox"; c.value = name; c.checked = picked.indexOf(name) >= 0;
+      lab.appendChild(c); lab.appendChild(document.createTextNode(" " + name));
+      fs.appendChild(lab);
+      return c;
+    });
+    grid.appendChild(fs);
+    var kakao = (String(a.note || "").match(VISIT_KAKAO) || [])[0];   // "[음원은 카톡으로 보냄]" 표시는 그대로 남겨요
+    var noteI = el("textarea");
+    noteI.rows = 3; noteI.maxLength = 900;
+    noteI.value = String(a.note || "").replace(VISIT_KAKAO, " ").trim();
+    field(ev ? "비고" : "특이사항", noteI, true);
+    f.appendChild(grid);
+    f.appendChild(el("p", "sys-note", "학생이 신청서를 다시 보내면 학생이 적은 내용으로 다시 바뀌어요. 댄스 음원 파일은 여기서 바뀌지 않아요."));
+    var out = el("p", "sys-msg");
+    out.setAttribute("role", "status");
+    var bar = el("div", "adm__veditbar");
+    var save = el("button", "sys-btn", "저장");
+    save.type = "submit";
+    var no = el("button", "sys-btn sys-btn--ghost", "닫기");
+    no.type = "button";
+    no.addEventListener("click", function () { close(false); });
+    bar.appendChild(save); bar.appendChild(no);
+    f.appendChild(out);
+    f.appendChild(bar);
+    f.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var name = nameI.value.trim(), fields = checks.filter(function (c) { return c.checked; }).map(function (c) { return c.value; });
+      if (!name) { msg(out, "이름을 적어 주세요.", "error"); nameI.focus(); return; }
+      if (fields.length < 1 || fields.length > 3) { msg(out, "지원분야는 1~3개를 골라 주세요.", "error"); return; }
+      var note = noteI.value.trim();
+      if (kakao) note = (note ? note + " " : "") + kakao.trim();
+      var body = { name: name, gender: genderI.value || null, birth: birthI.value.trim() || null, body_size: sizeI.value.trim() || null,
+        field: fields.join(" + "), note: note || null, updated_at: new Date().toISOString() };
+      if (ev) { body.teacher = teacherI.value.trim() || null; body["class"] = classI.value || null; }
+      save.disabled = true;
+      api("visit_applications?id=eq." + a.id, { method: "PATCH", body: body }).then(function (r) {
+        save.disabled = false;
+        if (!r.ok) { msg(out, friendly(r, "저장하지 못했습니다."), "error"); return; }
+        msg($("#visitMsg"), name + " 신청을 고쳤어요.", "ok");
+        close(true);
+      });
+    });
+    return f;
   }
   /** 신청을 구글시트 모양 표 한 장으로 (원장님 2026-12-09, 학원이 쓰던 "[회사] 2026년 12월 학원 내방 오디션" 시트 그대로):
    *  맨 위 큰 제목 줄 → 순번 · 이름 · 성별 · 출생년도/나이 · 키/몸무게 · 지원분야 · 비고(학생이 적은 특이사항).
@@ -1970,7 +2063,7 @@
     tools.appendChild(pr);
     var custom = rows.some(function (a) { return a.sort_order != null; });
     tools.appendChild(el("span", "sys-note", custom ? " 순번은 관리자가 정한 순서예요 (새로 들어온 신청은 맨 아래)." : " 순번은 신청한 순서예요."));
-    tools.appendChild(el("span", "sys-note", " ▲▼ 또는 순번 숫자를 눌러 순서를 바꿔요. 댄스 음원 · 신청 지우기는 \"카드로 보기\"에서."));
+    tools.appendChild(el("span", "sys-note", " ▲▼ 또는 순번 숫자를 눌러 순서를 바꿔요. 이름 옆 ✏️ 를 누르면 신청 내용을 고쳐요. 댄스 음원 · 신청 지우기는 \"카드로 보기\"에서."));
     if (custom) {
       var reset = el("button", "sys-link", "↺ 신청한 순서로 되돌리기");
       reset.type = "button";
@@ -2046,6 +2139,27 @@
           });
           td.appendChild(mv);
         }
+        if (c[0] === "name") {
+          var eb = el("button", "vsheet__edit", "✏️");
+          eb.type = "button";
+          eb.title = "신청 내용 고치기";
+          eb.setAttribute("aria-label", (a.name || "") + " 신청 내용 고치기");
+          eb.addEventListener("click", function () {
+            var open = tr.nextSibling && tr.nextSibling.className === "vsheet__editrow" ? tr.nextSibling : null;
+            Array.prototype.forEach.call(tb.querySelectorAll(".vsheet__editrow"), function (x) { x.remove(); });
+            if (open) return;
+            var er = el("tr", "vsheet__editrow"), ed = el("td");
+            ed.colSpan = cols.length;
+            var form = visitEdit(a, news, function (saved) { if (saved) loadVisitList(); else er.remove(); });
+            form.style.width = Math.max(240, Math.min(760, scroll.clientWidth - 26)) + "px"; // 휴대폰: 옆으로 민 표 안에서도 화면 너비에 맞게 (왼쪽에 붙음)
+            ed.appendChild(form);
+            er.appendChild(ed);
+            tr.parentNode.insertBefore(er, tr.nextSibling);
+            var first = er.querySelector("input");
+            if (first) first.focus();
+          });
+          td.appendChild(eb);
+        }
         tr.appendChild(td);
       });
       tb.appendChild(tr);
@@ -2066,7 +2180,7 @@
       w.document.close();
       w.document.title = visitTitle(news);
       var copy = w.document.importNode(t, true);
-      Array.prototype.forEach.call(copy.querySelectorAll(".vsheet__mv"), function (x) { x.remove(); });
+      Array.prototype.forEach.call(copy.querySelectorAll(".vsheet__mv, .vsheet__edit, .vsheet__editrow"), function (x) { x.remove(); });
       Array.prototype.forEach.call(copy.querySelectorAll(".vsheet__num"), function (x) { x.replaceWith(w.document.createTextNode(x.textContent)); });
       w.document.body.appendChild(copy);
       setTimeout(function () { w.focus(); w.print(); }, 300);

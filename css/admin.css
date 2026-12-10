@@ -145,6 +145,23 @@ video.adm__player{height:auto;max-height:240px;}
 .vsheet td.vsheet__time,.vsheet td.vsheet__gender,.vsheet td.vsheet__birth,.vsheet td.vsheet__size,.vsheet td.vsheet__field{white-space:nowrap;}
 .vsheet td.vsheet__note{text-align:left;font-size:13px;min-width:260px;white-space:pre-wrap;word-break:keep-all;}
 .vsheet tbody tr:nth-child(even) td{background:#FAFAFA;}
+/* 신청 내용 고치기 (2026-12-10) */
+button.vsheet__edit{min-width:32px;min-height:32px;margin-left:6px;padding:0;border:1px solid #C9D2CF;border-radius:6px;background:#fff;font-size:14px;line-height:1;vertical-align:middle;cursor:pointer;}
+button.vsheet__edit:hover,button.vsheet__edit:focus-visible{background:#F3F7F6;border-color:#1D4948;}
+.vsheet tbody tr.vsheet__editrow td{background:#FFFBEA;text-align:left;padding:12px;}
+.adm__vedit{display:block;margin-top:10px;padding:12px;border:1px solid #E0C36A;border-radius:10px;background:#FFFBEA;text-align:left;}
+.vsheet__editrow .adm__vedit{position:sticky;left:12px;margin:0;padding:0;border:0;background:none;max-width:760px;box-sizing:border-box;}
+.adm__vedithead{display:block;margin-bottom:10px;font-size:15px;}
+.adm__veditgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 12px;}
+.adm__veditgrid .sys-field{margin-bottom:10px;min-width:0;}
+.adm__veditgrid input,.adm__veditgrid select,.adm__veditgrid textarea{width:100%;max-width:100%;box-sizing:border-box;}
+.adm__veditwide{grid-column:1 / -1;}
+.adm__veditpick{margin:0 0 10px;padding:8px 10px;border:1px solid #D9D2B4;border-radius:8px;background:#fff;display:flex;flex-wrap:wrap;gap:6px 16px;min-width:0;}
+.adm__veditpick legend{padding:0 4px;font-size:14px;color:#5B6664;}
+.adm__veditpick label{display:inline-flex;align-items:center;gap:4px;min-height:32px;font-size:14.5px;}
+.adm__veditpick input{width:auto;}
+.adm__veditbar{display:flex;gap:8px;flex-wrap:wrap;}
+@media print{.vsheet__edit,.vsheet__editrow{display:none;}}
 
 /* 월말평가: 학생에게 보이는 모양 보기 */
 .adm__evalview{margin-top:8px;max-width:460px;} /* 휴대폰 화면 너비쯤, 카드는 js/evalcard.js */
@@ -258,8 +275,8 @@ video.adm__player{height:auto;max-height:240px;}
 /* 내방 신청: 1명당 시간 (월말평가 7분, 2026-12-08) */
 .adm__slot{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0 0 12px;padding:10px 12px;border:1px solid #E0C36A;border-radius:10px;background:#FFF8DC;font-size:14.5px;}
 .adm__slotedit{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;margin-left:auto;font-size:13.5px;}
-.adm__slotedit input{width:auto;min-height:34px;padding:2px 8px;}
-.adm__slotedit input[type=number]{width:64px;}
+.sys .adm__slotedit input:not([type=radio]):not([type=checkbox]){width:auto;min-height:34px;padding:2px 8px;}
+.sys .adm__slotedit input[type=number]:not([type=radio]):not([type=checkbox]){width:64px;}
 .adm__slottime{margin-left:10px;padding:2px 10px;border-radius:999px;background:#FFF3C4;border:1px solid #E0C36A;font-size:13px;color:#5A3A00;}
 
 /* 결제 "새 회차 확인 필요" 알림 (2026-12-09) */
