@@ -1209,6 +1209,11 @@
         if (e && e.kind === "n" && e.obj.title) out.push(["이름을 날짜로 되돌리기", function () { tabsFor(book, cur).rename(i, ""); }]);
         if (e && !(e.kind === "s" && e.obj.staffOnly)) out.push(["복사본 만들기", function () { dupTab(book, e, it.label); }]);
         if (e && e.kind === "s" && !e.obj.src && !e.obj.staffOnly) out.push(null, ["이 시트 지우기", function () { delSheet(book, e.obj); }, true]);
+        // 원장님이 옮겨 준 컨설팅 시트: 원장님은 여기서 바로 지움, 다른 선생님은 안내만 (원장님 2026-12-10 "옮긴 입시컨설팅이 삭제가 안 돼요")
+        if (e && e.kind === "s" && e.obj.staffOnly) {
+          if (me === "원장님") out.push(null, ["이 시트 지우기 (레슨 시트에서 빼기)", function () { delSheet(book, e.obj); }, true]);
+          else out.push(null, ["🔒 원장님 · 관리자만 지울 수 있어요", function () { if (book.page) say(book.page.msg, "원장님이 옮겨 준 컨설팅 시트는 원장님 · 관리자만 뺄 수 있어요.", "error"); }]);
+        }
         if (e && e.kind === "n") out.push(null, ["이 일지 지우기", function () { delNote(book, e.obj); }, true]);
         return out;
       }
@@ -1263,7 +1268,7 @@
     LeeshAPI.rpc("teacher_tab_order", { p_member: book.s.id, p_order: ids }, undefined, { retry: 2 });
   }
   function delSheet(book, x) {
-    if (!window.confirm("\"" + x.title + "\" 시트를 지울까요? 되돌릴 수 없어요.")) return;
+    if (!window.confirm("\"" + x.title + "\" 시트를 지울까요? " + (x.staffOnly ? "원래 리포트 · 컨설팅 기록은 그대로 있고, 다시 옮길 수 있어요." : "되돌릴 수 없어요."))) return;
     LeeshAPI.rpc("teacher_sheet_delete", { p_id: x.id }).then(function (r) {
       if (!r.ok) { if (book.page) say(book.page.msg, r.error, "error"); return; }
       if (book.page && book.page.stop) book.page.stop();

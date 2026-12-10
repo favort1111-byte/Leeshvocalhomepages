@@ -805,7 +805,12 @@
     var node = docNode(cur);
     node.style.width = W + "px";
     document.body.appendChild(node);
-    function done() { if (node.parentNode) node.parentNode.removeChild(node); }
+    // html2canvas는 글자 줄 높이를 1px 그림(img)으로 재는데, 선생님 화면(style.css)의 img{display:block} 때문에
+    // 그 그림이 줄을 바꿔서 글자가 아래로 처져 그려졌음 (원장님 2026-12-10 PDF) → 재는 그림만 잠깐 inline으로
+    var fix = document.createElement("style");
+    fix.textContent = 'body>div>img[src^="data:image/gif"]{display:inline!important}';
+    document.head.appendChild(fix);
+    function done() { if (node.parentNode) node.parentNode.removeChild(node); if (fix.parentNode) fix.parentNode.removeChild(fix); }
     var fonts = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
     return Promise.all([loadH2C(), fonts]).then(function () {
       // 쪽을 나눌 수 있는 자리 = 덩어리(.ipd__b)마다의 위쪽
