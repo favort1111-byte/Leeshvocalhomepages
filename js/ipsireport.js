@@ -42,7 +42,7 @@
   }
   function blank() {
     return { info: { school: "", year: "", month: "", teacher: "", kind: [] },
-      targets: [{ school: "" }, { school: "" }, { school: "" }], diag: {}, strong: "", grow: "", base: {}, special: [], specialEtc: "", classes: [], road: "", memo: "" };
+      targets: [{ school: "" }, { school: "" }, { school: "" }], diag: {}, strong: "", grow: "", base: {}, special: [], specialEtc: "", classes: [], classNotes: {}, road: "", memo: "" };
   }
   function fix(d) {
     var b = blank();
@@ -59,6 +59,7 @@
     });
     while (d.targets.length < MAX_T) d.targets.push({ school: "" });
     ["special", "classes"].forEach(function (k) { if (!Array.isArray(d[k])) d[k] = []; });
+    if (!d.classNotes || typeof d.classNotes !== "object" || Array.isArray(d.classNotes)) d.classNotes = {};
     return d;
   }
 
@@ -520,6 +521,12 @@
         else w.appendChild(listCheck(D.classes, c[1] + ":" + k, k));
       });
       r.appendChild(w);
+      // 비고 (원장님 2026-12-10 "그룹레슨 체크하고 비고란에 (입시 3개월 전부터 추천) 이런 식으로")
+      if (c[1]) {
+        var nt = input(D.classNotes[c[1]], function (v) { D.classNotes[c[1]] = v; }, "비고 (예: 입시 3개월 전부터 추천)", "ip__cnote");
+        nt.setAttribute("aria-label", c[0] + " 비고");
+        if (write || String(D.classNotes[c[1]] || "").trim()) r.appendChild(nt);
+      }
       s4.appendChild(r);
     });
     sheet.appendChild(s4);
@@ -645,7 +652,8 @@
     head("04", "추천 클래스");
     CLASSES.forEach(function (c) {
       var on = c[1] ? c[2].filter(function (k) { return D.classes.indexOf(c[1] + ":" + k) >= 0; }) : c[2];
-      if (on.length) row(c[0], on.join(" · "));
+      var note = c[1] ? String(D.classNotes[c[1]] || "").trim() : "";
+      if (on.length || note) row(c[0], on.join(" · ") + (note ? (on.length ? "  ※ " : "※ ") + note : ""));
     });
 
     head("05", "관리 로드맵");
@@ -751,10 +759,13 @@
     var ct = el("table", "ipd__info");
     CLASSES.forEach(function (c) {
       var on = c[1] ? c[2].filter(function (k) { return D.classes.indexOf(c[1] + ":" + k) >= 0; }) : c[2];
-      if (!on.length) return;
+      var note = c[1] ? String(D.classNotes[c[1]] || "").trim() : "";
+      if (!on.length && !note) return;
       var tr = el("tr");
       tr.appendChild(el("th", null, c[0]));
-      tr.appendChild(el("td", null, on.join(" · ")));
+      var td = el("td", null, on.join(" · "));
+      if (note) td.appendChild(el("div", "ipd__cnote", "※ " + note));
+      tr.appendChild(td);
       ct.appendChild(tr);
     });
     blk().appendChild(ct);

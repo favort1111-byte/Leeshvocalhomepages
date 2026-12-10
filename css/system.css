@@ -911,6 +911,10 @@ textarea.ip__in{resize:vertical;line-height:1.6}
 .ip__ml{margin:0 0 6px;color:#B0412F;font-weight:700;font-size:13px}
 .ip__memo .ip__in{background:rgba(255,255,255,.7)}
 .ip__crow{display:flex;align-items:flex-start;gap:12px;padding:6px 0}
+.ip__crow .ip__checks{flex:0 1 auto;min-width:0}
+.ip__sheet input.ip__in.ip__cnote{width:auto;flex:0 1 260px;min-width:180px;font-size:13px;min-height:34px;padding:6px 10px}
+@media (max-width:760px){.ip__crow{flex-wrap:wrap}.ip__sheet input.ip__in.ip__cnote{flex:1 1 100%}}
+.ipd__cnote{margin-top:3px;font-size:11.5px;color:#6A5A50}
 .ip__ck{flex:0 0 36px;color:#B0412F;font-weight:700;padding-top:7px}
 .ip__fixed{display:inline-flex;align-items:center;min-height:32px;padding:4px 12px;border-radius:999px;background:#F3E1D8;font-size:13px}
 .ip__road{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
