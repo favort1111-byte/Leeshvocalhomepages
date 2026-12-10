@@ -848,6 +848,10 @@ details.lr__fsec>summary.lr__fsec-title{cursor:pointer;}
 .ip__itags i{font-style:normal;font-size:12px;padding:2px 8px;border-radius:999px;background:#F6E6DE;color:#9A3A28}
 .ip__tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 12px;position:sticky;top:0;z-index:5;background:#fff;padding:6px 0}
 .ip__status{font-size:13px;color:#6A5A50;flex:1 1 200px}
+.ip__low{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px 14px;margin:14px 0 4px;padding:12px 0 0;border-top:1px solid #EADBD2}
+.ip__low .ip__status{text-align:left}
+.ip__lowsave{min-width:120px;min-height:44px;font-size:15px}
+@media print{.ip__low{display:none}}
 .ip__del{color:#B3261E}
 .ip__sheet{background:#F5F0EC;border-radius:18px;padding:22px 18px;color:#2B2522;font-size:14px}
 .ip__head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:12px;margin:0 0 16px}

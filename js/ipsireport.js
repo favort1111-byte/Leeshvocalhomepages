@@ -554,6 +554,29 @@
     foot.appendChild(el("b", null, "이송희보컬레슨학원"));
     foot.appendChild(el("span", null, "상담 · 카카오톡채널 [이송희보컬레슨학원]"));
     sheet.appendChild(foot);
+
+    // 맨 아래에도 저장 버튼 (원장님 2026-12-10 "다 작성하고 나서 저장 버튼이 하단에 있으면 좋겠어요")
+    if (write) {
+      var low = el("div", "ip__low");
+      var lowSt = el("span", "ip__status", status.textContent);
+      var lowSv = el("button", "sys-btn ip__lowsave", "💾 저장");
+      lowSv.type = "button";
+      lowSv.addEventListener("click", function () {
+        if (!cur.member && !cur.name.trim()) { status.textContent = "학생을 고르거나 이름을 적으면 저장돼요"; return; }
+        dirty = true;
+        lowSv.disabled = true;
+        Promise.resolve(flush()).then(function () { lowSv.disabled = false; }, function () { lowSv.disabled = false; });
+      });
+      var lowTop = el("button", "sys-link", "↑ 맨 위로");
+      lowTop.type = "button";
+      lowTop.addEventListener("click", function () { bar.scrollIntoView({ behavior: "smooth", block: "start" }); });
+      low.appendChild(lowSt);
+      low.appendChild(lowTop);
+      low.appendChild(lowSv);
+      box.appendChild(low);
+      // 위쪽 상태 글이 바뀌면 아래에도 그대로
+      if (window.MutationObserver) new MutationObserver(function () { lowSt.textContent = status.textContent; }).observe(status, { childList: true, characterData: true, subtree: true });
+    }
   }
 
   /* ── 📄 문서로 저장: 가정통신문 모양 A4 문서를 이 기기 안에서 PDF로 (원장님 2026-12-09) ── */
