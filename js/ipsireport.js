@@ -140,6 +140,7 @@
     call("ipsi_report_get", { p_id: id }).then(function (r) {
       box.textContent = "";
       if (!r || !r.ok) { box.appendChild(el("p", "sys-msg sys-msg--err", (r && r.error) || "불러오지 못했어요.")); return; }
+      r.item.moved = r.moved || null;
       editor(box, call, listData, r.item, !!r.write);
     });
   }
@@ -147,6 +148,7 @@
   function editor(box, call, listData, item, write) {
     var cur = { id: item.id, member: item.member || null, name: item.name || "", day: item.day || today(), data: fix(item.data) };
     var D = cur.data, timer = null, busy = false, again = false, dirty = false;
+    var moved = item.moved || null, mvLabel = function () {}, mvNote = null;
 
     var bar = el("div", "ip__tools");
     var back = el("button", "sys-link", "← 리포트 목록");
@@ -195,7 +197,49 @@
       }).then(function () { docB.disabled = false; docB.textContent = was; });
     });
     bar.appendChild(docB);
+    if (write) {
+      var mvB = el("button", "sys-btn ip__mvbtn"), mvX = el("button", "sys-link ip__mvx", "레슨 시트에서 빼기");
+      mvB.type = "button"; mvX.type = "button";
+      mvB.title = "이 리포트를 정리해서 담당 선생님 레슨 시트(곡·자료)에 넣어요. 학생에게는 안 보여요.";
+      mvNote = el("p", "ip__moved");
+      mvLabel = function () {
+        mvB.textContent = moved ? "📋 레슨 시트에 다시 옮기기" : "📋 레슨 시트로 옮기기";
+        mvX.hidden = !moved;
+        mvNote.hidden = !moved;
+        if (moved) mvNote.textContent = "📋 담당 선생님 레슨 시트(곡·자료)에 옮겨져 있어요" + (moved.at ? " · " + stamp(moved.at) : "") + ". 담당 선생님 · 관리자만 보고, 학생에게는 안 보여요. 리포트를 고치면 저절로 따라 바뀌어요"
+          + (moved.edited ? " (선생님이 시트를 직접 고쳐서 지금은 그대로 두고 있어요 · \"다시 옮기기\"를 누르면 리포트 내용으로 덮어요)." : ".");
+      };
+      mvB.addEventListener("click", function () {
+        if (mvB.disabled) return;
+        if (!cur.member) { status.textContent = "명단에서 학생을 고른 리포트만 레슨 시트로 옮길 수 있어요."; return; }
+        mvB.disabled = true;
+        dirty = dirty || !cur.id;
+        Promise.resolve(flush()).then(function () {
+          if (!cur.id || dirty) { status.textContent = "리포트가 저장된 뒤에 다시 눌러 주세요."; return; }
+          return call("consult_to_sheet", { p_kind: "ipsi", p_ref: cur.id, p_sheet: sheetOf(cur) }).then(function (r) {
+            if (!r || !r.ok) { status.textContent = "⚠️ " + ((r && r.error) || "옮기지 못했어요."); return; }
+            moved = { id: r.id, at: r.at, edited: false };
+            mvLabel();
+            status.textContent = "📋 " + (r.teacher ? r.teacher + " 선생님 " : "담당 선생님 ") + "레슨 시트(곡·자료)에 옮겼어요. 학생에게는 안 보여요."
+              + (r.status && r.status !== "재원" && r.status !== "휴원" ? " (지금 " + r.status + " 학생이라 선생님 화면에는 안 나와요.)" : "");
+          });
+        }).then(function () { mvB.disabled = false; }, function () { mvB.disabled = false; status.textContent = "⚠️ 연결이 끊겼어요. 다시 눌러 주세요."; });
+      });
+      var mvArmed = false;
+      mvX.addEventListener("click", function () {
+        if (!mvArmed) { mvArmed = true; mvX.textContent = "한 번 더 누르면 빼요"; setTimeout(function () { mvArmed = false; mvX.textContent = "레슨 시트에서 빼기"; }, 4000); return; }
+        mvArmed = false; mvX.textContent = "레슨 시트에서 빼기";
+        call("consult_sheet_remove", { p_kind: "ipsi", p_ref: cur.id }).then(function (r) {
+          if (!r || !r.ok) { status.textContent = "⚠️ " + ((r && r.error) || "빼지 못했어요."); return; }
+          moved = null; mvLabel();
+          status.textContent = "레슨 시트에서 뺐어요. 리포트는 그대로 있어요.";
+        });
+      });
+      bar.appendChild(mvB);
+      bar.appendChild(mvX);
+    }
     box.appendChild(bar);
+    if (mvNote) { box.appendChild(mvNote); mvLabel(); }
 
     function changed() {
       if (!write) return;
@@ -217,7 +261,21 @@
         cur.id = r.id;
         status.textContent = "저장됨 " + stamp(new Date().toISOString());
         if (again) { again = false; return flush(); }
+        if (moved) follow();
       }, function () { busy = false; dirty = true; status.textContent = "⚠️ 연결이 끊겼어요. 잠시 뒤 다시 저장돼요."; timer = setTimeout(flush, 8000); });
+    }
+    // 옮겨 둔 레슨 시트도 리포트를 따라 바뀌게 (선생님이 직접 고친 시트는 서버가 그대로 둠)
+    function follow() {
+      if (!cur.id) return;
+      if (!cur.member) { moved = null; mvLabel(); return; } // 명단 밖 학생으로 바꾸면 서버가 옮긴 시트를 뺌
+      call("consult_to_sheet", { p_kind: "ipsi", p_ref: cur.id, p_sheet: sheetOf(cur), p_auto: true }).then(function (r) {
+        if (!r || !r.ok) return;
+        if (!r.moved) { moved = null; mvLabel(); return; }
+        var was = moved && moved.edited;
+        moved = { id: r.id, at: r.kept ? (moved && moved.at) : r.at, edited: !!r.kept };
+        if (was !== moved.edited || !r.kept) mvLabel();
+        if (!dirty && !busy) status.textContent += r.kept ? "" : " · 레슨 시트에도 반영";
+      }, function () {});
     }
     activeFlush = function () { if (dirty) flush(); };
 
@@ -500,6 +558,82 @@
 
   /* ── 📄 문서로 저장: 가정통신문 모양 A4 문서를 이 기기 안에서 PDF로 (원장님 2026-12-09) ── */
   function longDay(d) { var p = String(d || "").split("-"); return p.length === 3 ? p[0] + "년 " + Number(p[1]) + "월 " + Number(p[2]) + "일" : ""; }
+  /* 레슨 시트로 옮기기 (원장님 2026-12-10 "입시컨설팅도 담당선생님 레슨시트에 옮겨질 수 있고, 보일 수 있게"):
+     리포트를 표 한 장으로 정리해 그 학생의 곡·자료 시트로 보냄 (서버 consult_to_sheet). 담당 선생님 · 관리자만 보고 학생에게는 안 보임. */
+  function sheetOf(cur) {
+    var D = cur.data, d = { v: 1, n: 100, w: { 0: 150, 1: 250, 2: 80, 3: 80, 4: 100, 5: 70 }, h: {}, c: {} }, r = 0;
+    var HEAD = { b: 1, g: "#f3f3f3" }, LV = { "강점": "#1d7a46", "보완": "#b3261e" };
+    function esc(t) { return String(t == null ? "" : t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+    function put(col, text, st) {
+      text = String(text == null ? "" : text).trim();
+      if (!text) return;
+      var c = { t: esc(text) };
+      if (st) c.s = st;
+      d.c[r + "," + col] = c;
+    }
+    function row(label, text) { put(0, label, { b: 1 }); put(1, text || "–"); r++; }
+    function lines(label, text) {
+      var ls = String(text || "").replace(/\r/g, "").trim().split("\n");
+      put(0, label, { b: 1 });
+      ls.forEach(function (ln, i) { if (i) r++; put(1, ln); });
+      r++;
+    }
+    function head(no, t) { r++; for (var c = 0; c < 6; c++) d.c[r + "," + c] = { t: c ? "" : esc(no + " " + t), s: { b: 1, g: "#f3f3f3" } }; r++; }
+
+    put(0, "입시 컨설팅 리포트", { b: 1, z: 14 }); r++;
+    row("진단일", ymd(cur.day));
+    put(0, "🔒 학생에게는 안 보이는 시트예요 (담당 선생님 · 관리자만)", { i: 1, f: "#8a7a70" }); r++;
+
+    head("00", "학생 정보");
+    row("이름", cur.name.trim());
+    row("학교 · 학년", D.info.school);
+    row("입시 시기", (D.info.year ? D.info.year + "년 " : "") + (D.info.month ? D.info.month + "월" : ""));
+    row("담당 강사", D.info.teacher);
+    row("지원 구분", (D.info.kind || []).join(" · "));
+
+    head("01", "목표 학교");
+    if (!D.targets.some(usedT)) { put(0, "아직 정한 학교가 없어요"); r++; }
+    else {
+      ["구분", "학교 · 학과"].concat(TARGET_CHECKS.map(function (c) { return c[1]; })).forEach(function (t, i) { put(i, t, HEAD); });
+      r++;
+      D.targets.forEach(function (t, i) {
+        if (!usedT(t)) return;
+        put(0, (i + 1) + "지망", { b: 1 });
+        put(1, t.school || "–");
+        TARGET_CHECKS.forEach(function (c, k) { if (t[c[0]]) put(2 + k, "○", { a: "c" }); });
+        r++;
+      });
+    }
+
+    head("02", "보컬 · 퍼포먼스 진단");
+    DIAG.forEach(function (g) {
+      put(0, g[0], HEAD); put(1, g[1], { f: "#8a7a70", g: "#f3f3f3" }); r++;
+      g[2].forEach(function (k) { var v = D.diag[k]; put(0, k); put(1, v || "–", LV[v] ? { b: 1, f: LV[v] } : null); r++; });
+    });
+    if (String(D.strong || "").trim()) lines("지금의 강점", D.strong);
+    if (String(D.grow || "").trim()) lines("함께 키워갈 부분", D.grow);
+
+    head("03", "기초 · 전공 역량");
+    BASE.forEach(function (k) { var v = D.base[k]; put(0, k); put(1, v || "–", LV[v] ? { b: 1, f: LV[v] } : null); r++; });
+    var sp = (D.special || []).slice();
+    if (String(D.specialEtc || "").trim()) sp.push(D.specialEtc.trim());
+    row("특기", sp.join(" · "));
+
+    head("04", "추천 클래스");
+    CLASSES.forEach(function (c) {
+      var on = c[1] ? c[2].filter(function (k) { return D.classes.indexOf(c[1] + ":" + k) >= 0; }) : c[2];
+      if (on.length) row(c[0], on.join(" · "));
+    });
+
+    head("05", "관리 로드맵");
+    var now = ROAD.filter(function (x) { return x[0] === D.road; })[0];
+    row("지금 단계", now ? now[0] + " (" + now[1].replace(/\n/g, " · ") + ")" : "");
+
+    if (String(D.memo || "").trim()) { head("06", "원장 메모"); lines("메모", D.memo); }
+    d.n = Math.max(100, r + 20);
+    return d;
+  }
+
   function docNode(cur) {
     var D = cur.data, root = el("div", "ipd");
     function blk(cls) { var b = el("div", "ipd__b" + (cls ? " " + cls : "")); root.appendChild(b); return b; }

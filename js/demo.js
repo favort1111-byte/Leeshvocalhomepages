@@ -115,7 +115,12 @@
         { id: 703, member_id: "S001", teacher_id: 501, src_file: null, src_tab: null, title: "체험곡 가사지", pos: 1, synced_at: null,
           sheet: { v: 1, n: 100, w: { 0: 300, 1: 300 }, h: {}, c: { "0,0": { t: "가사", s: { b: 1 } }, "0,1": { t: "곡별 피드백", s: { b: 1 } },
             "1,0": { t: "(체험용 가사 첫 줄)" }, "1,1": { t: "<span style=\"color:#ff0000\">첫 음 너무 세게 내지 않기</span>" },
-            "2,0": { t: "(체험용 가사 둘째 줄)" }, "2,1": { t: "끝음 처리 · 호흡 유지", s: { g: "#fff2cc" } } } } }
+            "2,0": { t: "(체험용 가사 둘째 줄)" }, "2,1": { t: "끝음 처리 · 호흡 유지", s: { g: "#fff2cc" } } } } },
+        { id: 704, member_id: "S001", teacher_id: 504, src_file: null, src_tab: null, title: "📝 입시 컨설팅 · 12/1", pos: 0, tab_pos: -1, synced_at: null,
+          staff_only: true, src_kind: "ipsi", src_ref: -1, site_edited: false,
+          sheet: { v: 1, n: 100, w: { 0: 150, 1: 250 }, h: {}, c: { "0,0": { t: "입시 컨설팅 리포트", s: { b: 1, z: 14 } }, "1,0": { t: "진단일", s: { b: 1 } }, "1,1": { t: "2026. 12. 1." },
+            "2,0": { t: "🔒 학생에게는 안 보이는 시트예요 (담당 선생님 · 관리자만)", s: { i: 1, f: "#8a7a70" } },
+            "4,0": { t: "06 원장 메모", s: { b: 1, g: "#f3f3f3" } }, "5,0": { t: "메모", s: { b: 1 } }, "5,1": { t: "(체험용) 학생에게 보이면 안 되는 컨설팅 메모" } } } }
       ],
       lesson_sources: [
         { file: "demo-sheet-hanul", title: "이하늘 (입시반)", folder: "유정T 레슨시트", member: "S002", name: "이하늘", teacher: "안유정", status: "ok", why: null, by: "auto", notes: 1, sheets: 2, kept: 0, gone: 0, syncedAt: new Date().toISOString() },
@@ -745,7 +750,7 @@
     member_sheets: function (a, uid) {
       var who = checkReady(a.p_id, a.p_pin, uid);
       if (!who.ok) return who;
-      var ok = function (x) { return !/(^|[^A-Za-z])(OT|ot)([^A-Za-z]|$)|양식|상담|등록|개인정보/.test(x.title || ""); };
+      var ok = function (x) { return !x.staff_only && !/(^|[^A-Za-z])(OT|ot)([^A-Za-z]|$)|양식|상담|컨설팅|등록|개인정보/.test(x.title || ""); };
       return { ok: true, items: (db.lesson_sheets || []).filter(function (x) { return x.member_id === who.id && ok(x); })
         .map(function (x) { return { id: x.id, title: x.title, teacher: "안유정" }; }) };
     },
@@ -753,6 +758,7 @@
       var who = checkReady(a.p_id, a.p_pin, uid);
       if (!who.ok) return who;
       var x = (db.lesson_sheets || []).filter(function (y) { return y.id === a.p_sid && y.member_id === who.id; })[0];
+      if (x && (x.staff_only || /컨설팅/.test(x.title || ""))) x = null;
       return x ? { ok: true, id: x.id, title: x.title, sheet: x.sheet } : fail("볼 수 없는 시트예요.");
     },
     member_photos: function (a, uid) {
@@ -1244,7 +1250,7 @@
       return { ok: true, write: dir, name: mm ? mm.name : null, teacher: mm && /담당\s*(\S+)/.test(mm.memo || "") ? RegExp.$1 : null, pre: dir ? pres[a.p_member] || null : null,
         items: (db.cnotes || []).filter(function (n) { return n.member === a.p_member; }).map(function (n) {
         var b = db.fb.bookings.filter(function (y) { return y.id === n.booking; })[0], sl = b && db.fb.slots.filter(function (x) { return x.id === b.slot; })[0];
-        return { id: n.id, day: n.day, sheet: n.sheet, booking: n.booking, when: sl ? fbWhen(sl.at) : null, kind: b ? b.kind : null, updated: n.updated };
+        return { id: n.id, day: n.day, sheet: n.sheet, booking: n.booking, when: sl ? fbWhen(sl.at) : null, kind: b ? b.kind : null, updated: n.updated, moved: dir ? movedOf("note", n.id) : null };
       }).sort(function (x, y) { return x.day < y.day ? 1 : -1; }) };
     },
     consult_note_save: function (a, uid) {
@@ -1253,12 +1259,15 @@
       var n = a.p_id ? db.cnotes.filter(function (x) { return x.id === a.p_id; })[0] : a.p_booking ? db.cnotes.filter(function (x) { return x.booking === a.p_booking; })[0] : null;
       if (!n) { n = { id: ++db.next, member: a.p_member, booking: a.p_booking || null }; db.cnotes.push(n); }
       n.day = a.p_day; n.sheet = a.p_sheet; n.updated = new Date().toISOString();
+      var mvd = movedRow("note", n.id);
+      if (mvd && !mvd.site_edited) { mvd.sheet = JSON.parse(JSON.stringify(n.sheet)); mvd.title = movedTitle("note", n.day); mvd.updated_at = n.updated; }
       save();
       return { ok: true, id: n.id };
     },
     consult_note_delete: function (a, uid) {
       if (uid && (myTeacher(uid) || {}).name !== "원장님") return fail("원장님 · 관리자만 지울 수 있어요.");
       db.cnotes = (db.cnotes || []).filter(function (x) { return x.id !== a.p_id; });
+      movedDrop("note", a.p_id);
       save();
       return { ok: true };
     },
@@ -1350,7 +1359,8 @@
       var r = db.ipsi.filter(function (x) { return x.id === a.p_id; })[0];
       if (!r || !ipsiCan(r, uid)) return fail("이 리포트를 볼 수 없어요.");
       var t = myTeacher(uid);
-      return { ok: true, write: !uid || (t && t.name === "원장님"), item: Object.assign(ipsiJson(r), { data: r.data }) };
+      var w = !uid || (t && t.name === "원장님");
+      return { ok: true, write: w, item: Object.assign(ipsiJson(r), { data: r.data }), moved: w ? movedOf("ipsi", r.id) : null };
     },
     ipsi_report_save: function (a, uid) {
       if (uid && (myTeacher(uid) || {}).name !== "원장님") return fail("입시 컨설팅 리포트는 원장님 · 관리자만 쓸 수 있어요.");
@@ -1360,12 +1370,50 @@
       r.member = a.p_member || null; r.name = a.p_name || ((db.members.filter(function (m) { return m.id === a.p_member; })[0] || {}).name) || "";
       if (!r.name) return fail("학생 이름을 적어주세요.");
       r.day = a.p_day; r.data = a.p_data; r.updated = new Date().toISOString();
+      var mvd = movedRow("ipsi", r.id);
+      if (mvd) { if (!r.member) movedDrop("ipsi", r.id); else mvd.member_id = r.member; }
       save();
       return { ok: true, id: r.id };
+    },
+    // 레슨 시트로 옮기기 (체험): 원장님 · 관리자만. 옮긴 시트는 담당 선생님 · 관리자만 보고 학생에게는 안 보여요.
+    consult_to_sheet: function (a, uid) {
+      if (uid && (myTeacher(uid) || {}).name !== "원장님") return fail("원장님 · 관리자만 레슨 시트로 옮길 수 있어요.");
+      var mid, day, sheet;
+      if (a.p_kind === "ipsi") {
+        ipsiSeed();
+        var r = db.ipsi.filter(function (x) { return x.id === a.p_ref; })[0];
+        if (!r) return fail("그 리포트를 찾을 수 없어요. 새로 고침해 주세요.");
+        if (!r.member) return fail("명단에서 고른 학생의 리포트만 레슨 시트로 옮길 수 있어요.");
+        if (!a.p_sheet) return fail("옮길 내용을 확인해주세요 (너무 길거나 쓸 수 없는 서식).");
+        mid = r.member; day = r.day; sheet = a.p_sheet;
+      } else if (a.p_kind === "note") {
+        var n = (db.cnotes || []).filter(function (x) { return x.id === a.p_ref; })[0];
+        if (!n) return fail("그 컨설팅 기록을 찾을 수 없어요. 새로 고침해 주세요.");
+        mid = n.member; day = n.day; sheet = n.sheet;
+      } else return fail("옮길 수 없는 종류예요.");
+      var m = db.members.filter(function (x) { return x.id === mid; })[0];
+      if (!m) return fail("학생을 찾을 수 없어요.");
+      db.lesson_sheets = db.lesson_sheets || [];
+      var x = movedRow(a.p_kind, a.p_ref), now = new Date().toISOString(), isNew = !x;
+      if (!x) {
+        if (a.p_auto) return { ok: true, moved: false };
+        x = { id: ++db.next, member_id: mid, teacher_id: null, src_file: null, src_tab: null, pos: 0, tab_pos: -1, staff_only: true, src_kind: a.p_kind, src_ref: a.p_ref };
+        db.lesson_sheets.push(x);
+      } else if (a.p_auto && x.site_edited) return { ok: true, moved: true, id: x.id, kept: true };
+      x.member_id = mid; x.title = movedTitle(a.p_kind, day); x.sheet = JSON.parse(JSON.stringify(sheet)); x.site_edited = false; x.updated_at = now;
+      save();
+      return { ok: true, moved: true, id: x.id, "new": isNew, name: m.name, status: m.status, teacher: /담당\s*(\S+)/.test(m.memo || "") ? RegExp.$1 : null, at: now };
+    },
+    consult_sheet_remove: function (a, uid) {
+      if (uid && (myTeacher(uid) || {}).name !== "원장님") return fail("원장님 · 관리자만 뺄 수 있어요.");
+      var n = movedDrop(a.p_kind, a.p_ref);
+      save();
+      return { ok: true, removed: n };
     },
     ipsi_report_delete: function (a, uid) {
       if (uid && (myTeacher(uid) || {}).name !== "원장님") return fail("원장님 · 관리자만 지울 수 있어요.");
       db.ipsi = (db.ipsi || []).filter(function (x) { return x.id !== a.p_id; });
+      movedDrop("ipsi", a.p_id);
       save();
       return { ok: true };
     },
@@ -2267,7 +2315,7 @@
             audition: n.audition, recommend: n.recommend, memo: n.memo, rich: !!n.rich, sheet: n.sheet || null, mine: n.teacher_id === t.id,
             src: !!n.src_file, srcTitle: n.src_title || null, siteEdited: !!n.site_edited, title: n.title || null, tabPos: n.tab_pos == null ? null : n.tab_pos }; }),
         sheets: (db.lesson_sheets || []).filter(function (x) { return x.member_id === m.id; }).sort(function (x, y) { return x.pos - y.pos; })
-          .map(function (x) { return { id: x.id, title: x.title, teacher: t.name, pos: x.pos || 0, tabPos: x.tab_pos == null ? null : x.tab_pos, src: !!x.src_file, siteEdited: !!x.site_edited }; }),
+          .map(function (x) { return { id: x.id, title: x.title, teacher: t.name, pos: x.pos || 0, tabPos: x.tab_pos == null ? null : x.tab_pos, src: !!x.src_file, siteEdited: !!x.site_edited, staffOnly: !!x.staff_only }; }),
         logs: db.practice_logs.filter(function (l) { return l.member_id === m.id; }).map(function (l) { return { id: l.id, day: l.day, minutes: l.minutes, song: l.song, did: l.did }; }),
         repertoire: db.repertoire.filter(function (r) { return r.member_id === m.id; }).map(function (r) { return { title: r.title, artist: r.artist, status: r.status, purpose: r.purpose }; }) };
     },
@@ -2301,7 +2349,7 @@
     teacher_lesson_sheet: function (a, uid) {
       var t = myTeacher(uid), x = (db.lesson_sheets || []).filter(function (y) { return y.id === a.p_id; })[0];
       if (!t || !x || !teaches(t, x.member_id)) return fail("담당 학생 것만 볼 수 있어요.");
-      return { ok: true, id: x.id, title: x.title, sheet: x.sheet, syncedAt: x.synced_at, src: !!x.src_file, siteEdited: !!x.site_edited };
+      return { ok: true, id: x.id, title: x.title, sheet: x.sheet, syncedAt: x.synced_at, src: !!x.src_file, siteEdited: !!x.site_edited, staffOnly: !!x.staff_only };
     },
     // 시트 탭: 이름 · 순서 · 곡·자료 고치기 · 신입생 OT · 양식 (2026-11-04)
     teacher_note_title: function (a, uid) {
@@ -2327,7 +2375,7 @@
         if (title === "") return fail("탭 이름을 적어주세요.");
         if (title) x.title = title;
         if (a.p_sheet) x.sheet = a.p_sheet;
-        if (x.src_file) x.site_edited = true;
+        if (x.src_file || x.src_kind) x.site_edited = true;
       }
       save();
       return { ok: true, id: x.id };
@@ -2336,6 +2384,7 @@
       var x = (db.lesson_sheets || []).filter(function (y) { return y.id === a.p_id; })[0];
       if (!x) return fail("담당 학생 것만 지울 수 있어요.");
       if (x.src_file) return fail("구글시트에서 가져온 탭은 구글시트에서 지워주세요.");
+      if (x.src_kind && (myTeacher(uid) || {}).name !== "원장님") return fail("원장님이 옮겨 준 컨설팅 시트는 원장님 · 관리자만 뺄 수 있어요.");
       db.lesson_sheets = db.lesson_sheets.filter(function (y) { return y !== x; });
       save();
       return { ok: true };
@@ -2538,6 +2587,15 @@
   }
   var payStuLast = null, payHisLast = null;
   var payActsLast = null; // 체험: 마지막으로 보여 준 입금 줄 (입금 등록 요청 검사용)
+  // 레슨 시트로 옮긴 컨설팅 (곡·자료 시트 한 장, staff_only)
+  function movedRow(kind, ref) { return (db.lesson_sheets || []).filter(function (x) { return x.src_kind === kind && x.src_ref === ref; })[0] || null; }
+  function movedOf(kind, ref) { var x = movedRow(kind, ref); return x ? { id: x.id, at: x.updated_at || null, edited: !!x.site_edited } : null; }
+  function movedDrop(kind, ref) {
+    var n = (db.lesson_sheets || []).length;
+    db.lesson_sheets = (db.lesson_sheets || []).filter(function (x) { return !(x.src_kind === kind && x.src_ref === ref); });
+    return n - db.lesson_sheets.length;
+  }
+  function movedTitle(kind, day) { var p = String(day || "").split("-"); return (kind === "ipsi" ? "📝 입시 컨설팅 · " : "🎯 원장 컨설팅 · ") + (p.length === 3 ? Number(p[1]) + "/" + Number(p[2]) : ""); }
   function ipsiSeed() {
     if (db.ipsi) return;
     db.ipsi = [{ id: ++db.next, member: "S002", name: "이하늘", day: addDays(todayStr(), -3), updated: new Date().toISOString(), data: {

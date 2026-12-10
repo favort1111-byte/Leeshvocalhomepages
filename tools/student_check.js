@@ -299,6 +299,29 @@ async function passConsent(page, wait) {
     await ctx.close();
   }
 
+  // 13. 레슨 시트로 옮긴 컨설팅은 학생에게 안 보임 (원장님 2026-12-10 "입시컨설팅도 담당선생님 레슨시트에", 컨설팅 내용은 학생이 보면 안 됨)
+  console.log('\n13. 옮겨 온 컨설팅 시트: 학생은 못 봄');
+  {
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage();
+    const errs = []; page.on('pageerror', (e) => errs.push(e.message));
+    const wait = (ms) => page.waitForTimeout(ms);
+    await enter(page, base, wait); await passConsent(page, wait);
+    const r = await page.evaluate(async () => {
+      const who = JSON.parse(sessionStorage.getItem('leesh_member') || localStorage.getItem('leesh_member') || '{}');
+      const list = await LeeshAPI.rpc('member_sheets', { p_id: who.id || null, p_pin: who.key || null });
+      const one = await LeeshAPI.rpc('member_sheet', { p_id: who.id || null, p_pin: who.key || null, p_sid: 704 });
+      return { n: (list.items || []).length, titles: (list.items || []).map((x) => x.title).join(' | '), hit: (list.items || []).some((x) => x.id === 704 || /컨설팅/.test(x.title || '')), one: one };
+    });
+    check('곡·자료 목록은 그대로 보임', r.n >= 1, r.titles);
+    check('목록에 컨설팅 시트 없음', !r.hit, r.titles);
+    check('번호로 직접 열어도 막힘', r.one && r.one.ok === false, r.one && r.one.error);
+    const txt = await page.locator('.scene').first().innerText().catch(() => '');
+    check('내 폴더 화면에 컨설팅 메모 글자 없음', !/학생에게 보이면 안 되는 컨설팅 메모/.test(txt) && !/입시 컨설팅 ·/.test(txt));
+    check('자바스크립트 오류 없음', !errs.length, errs.slice(0, 3).join(' | '));
+    await ctx.close();
+  }
+
   // 12. 내 폴더가 열려 있을 때 뒤의 첫 화면이 같이 스크롤되지 않음 (학생 의견 2026-12-08 "레슨 노트를 내리면 홈페이지도 같이 내려가서 렉")
   console.log('\n12. 내 폴더: 뒤 화면 스크롤 잠금 · 눈 장식 쉼');
   {

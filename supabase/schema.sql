@@ -14539,3 +14539,306 @@ begin
                     where state = '결제 완료' and paid_on >= m0 and paid_on < (m0 + interval '1 month')::date and coalesce(member_id, '') not in ('E129', 'E137')
                     group by method) x), '[]'::jsonb)));
 end $function$;
+
+-- ===== leesh_consult_to_sheet (2026-12-10) =====
+-- 원장님 2026-12-10 "입시컨설팅도 담당선생님 레슨시트에 옮겨질 수 있고, 보일 수 있게" (+ 12/9 "컨설팅 작성한 거 정리해서 레슨시트에"):
+-- 원장님 · 관리자가 입시 컨설팅 리포트(ipsi) · 홈페이지 원장 컨설팅 결과(note)를 그 학생의 곡·자료 시트(public.lesson_sheets)로 옮김.
+-- 옮긴 시트는 staff_only = 담당 선생님 · 관리자만 (학생 · 학부모에게 절대 안 보임), 원본을 고치면 저절로 따라 바뀜(선생님이 고친 시트는 그대로 둠).
+alter table public.lesson_sheets add column if not exists staff_only boolean not null default false;
+alter table public.lesson_sheets add column if not exists src_kind text;
+alter table public.lesson_sheets add column if not exists src_ref bigint;
+alter table public.lesson_sheets drop constraint if exists lesson_sheets_src_kind;
+alter table public.lesson_sheets add constraint lesson_sheets_src_kind check ((src_kind is null and src_ref is null) or (src_kind in ('ipsi', 'note') and src_ref is not null and staff_only));
+create unique index if not exists lesson_sheets_src_ref on public.lesson_sheets (src_kind, src_ref) where src_kind is not null;
+
+-- 제목에 "컨설팅"이 든 시트도 학생에게 안 보냄 (옮긴 시트의 복사본 대비)
+create or replace function private.sheet_for_student(p_title text, p_sheet jsonb)
+returns boolean language sql stable set search_path = '' as $$
+  select coalesce(p_title, '') !~ '(^|[^A-Za-z])(OT|ot|Ot)([^A-Za-z]|$)'
+     and coalesce(p_title, '') !~ '오티|양식|상담|컨설팅|등록|신상|개인정보|연락처|결제|수강료|학부모|주소'
+     and not private.lesson_private(p_sheet)
+     and btrim(private.sheet_text(p_sheet)) <> '';
+$$;
+revoke all on function private.sheet_for_student(text, jsonb) from public, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.member_sheets(p_id text, p_pin text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare who jsonb := private.check_ready(p_id, p_pin); on_ boolean;
+begin
+  if not (who ->> 'ok')::boolean then return who; end if;
+  select coalesce(student_notes, false) into on_ from public.settings limit 1;
+  if not coalesce(on_, false) then return jsonb_build_object('ok', true, 'items', '[]'::jsonb); end if;
+  return jsonb_build_object('ok', true, 'items', coalesce((
+    select jsonb_agg(jsonb_build_object('id', s.id, 'title', s.title, 'teacher', t.name, 'updated', s.updated_at)
+           order by s.tab_pos nulls last, s.pos nulls last, s.id)
+    from public.lesson_sheets s left join public.teachers t on t.id = s.teacher_id
+    where s.member_id = who ->> 'id' and not s.staff_only and private.sheet_for_student(s.title, s.sheet)), '[]'::jsonb));
+end $function$
+;
+
+CREATE OR REPLACE FUNCTION public.member_sheet(p_id text, p_pin text, p_sid bigint)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare who jsonb := private.check_ready(p_id, p_pin); s public.lesson_sheets; on_ boolean;
+begin
+  if not (who ->> 'ok')::boolean then return who; end if;
+  select coalesce(student_notes, false) into on_ from public.settings limit 1;
+  if not coalesce(on_, false) then return private.fail('지금은 볼 수 없어요.'); end if;
+  select * into s from public.lesson_sheets where id = p_sid and member_id = who ->> 'id';
+  if s.id is null or s.staff_only or not private.sheet_for_student(s.title, s.sheet) then return private.fail('볼 수 없는 시트예요.'); end if;
+  return jsonb_build_object('ok', true, 'id', s.id, 'title', s.title, 'sheet', private.mask_phone(s.sheet));
+end $function$
+;
+
+CREATE OR REPLACE FUNCTION public.teacher_student(p_member text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  t public.teachers := private.my_teacher();
+  m public.members;
+begin
+  if t.id is null then return private.fail('선생님으로 연결된 계정만 볼 수 있어요.'); end if;
+  if not private.teaches(t, p_member) then return private.fail('담당 학생만 볼 수 있어요.'); end if;
+  select * into m from public.members where id = p_member;
+  return jsonb_build_object('ok', true, 'student', jsonb_build_object('id', m.id, 'name', m.name, 'status', m.status),
+    'notes', coalesce((
+      select jsonb_agg(jsonb_build_object('id', n.id, 'date', n.lesson_date, 'teacher', n.teacher, 'did', n.did, 'songs', n.songs,
+               'practice', n.practice, 'audition', n.audition, 'recommend', n.recommend, 'rich', n.rich, 'sheet', n.sheet, 'memo', n.memo,
+               'mine', n.teacher_id = t.id, 'src', n.src_file is not null, 'srcTitle', n.src_title, 'siteEdited', n.site_edited,
+               'title', n.title, 'tabPos', n.tab_pos)
+             order by n.lesson_date desc, n.id desc)
+      from (select * from public.lesson_notes where member_id = m.id order by lesson_date desc, id desc limit 200) n
+    ), '[]'::jsonb),
+    'sheets', coalesce((
+      select jsonb_agg(jsonb_build_object('id', x.id, 'title', x.title, 'teacher', tt.name, 'pos', x.pos, 'tabPos', x.tab_pos,
+               'src', x.src_file is not null, 'siteEdited', x.site_edited, 'staffOnly', x.staff_only) order by x.src_file nulls last, x.pos, x.id)
+      from public.lesson_sheets x left join public.teachers tt on tt.id = x.teacher_id where x.member_id = m.id
+    ), '[]'::jsonb),
+    'logs', coalesce((
+      select jsonb_agg(jsonb_build_object('id', l.id, 'day', l.day, 'minutes', l.minutes, 'song', l.song, 'did', l.did) order by l.day desc, l.id desc)
+      from (select * from public.practice_logs where member_id = m.id order by day desc, id desc limit 20) l
+    ), '[]'::jsonb),
+    'repertoire', coalesce((
+      select jsonb_agg(jsonb_build_object('title', r.title, 'artist', r.artist, 'status', r.status, 'purpose', r.purpose) order by r.updated_at desc)
+      from public.repertoire r where r.member_id = m.id
+    ), '[]'::jsonb));
+end $function$
+;
+
+CREATE OR REPLACE FUNCTION public.teacher_lesson_sheet(p_id bigint)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare t public.teachers := private.my_teacher(); x public.lesson_sheets;
+begin
+  if t.id is null then return private.fail('선생님으로 연결된 계정만 볼 수 있어요.'); end if;
+  select * into x from public.lesson_sheets where id = p_id;
+  if x.id is null or not private.teaches(t, x.member_id) then return private.fail('담당 학생 것만 볼 수 있어요.'); end if;
+  return jsonb_build_object('ok', true, 'id', x.id, 'title', x.title, 'sheet', x.sheet, 'syncedAt', x.synced_at,
+    'src', x.src_file is not null, 'siteEdited', x.site_edited, 'staffOnly', x.staff_only);
+end $function$
+;
+
+CREATE OR REPLACE FUNCTION public.teacher_sheet_save(p_member text, p_id bigint DEFAULT NULL::bigint, p_title text DEFAULT NULL::text, p_sheet jsonb DEFAULT NULL::jsonb, p_key text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  t public.teachers := private.my_teacher();
+  x public.lesson_sheets; v_id bigint := p_id;
+  v_title text := nullif(trim(coalesce(p_title, '')), '');
+  v_key text := nullif(left(trim(coalesce(p_key, '')), 64), '');
+begin
+  if t.id is null then return private.fail('선생님으로 연결된 계정만 쓸 수 있어요.'); end if;
+  if not private.teaches(t, p_member) then return private.fail('담당 학생만 쓸 수 있어요.'); end if;
+  if v_title is not null and char_length(v_title) > 100 then return private.fail('탭 이름은 100자까지예요.'); end if;
+  if p_sheet is not null and not private.sheet_ok(p_sheet) then return private.fail('표에 쓸 수 없는 내용이 있거나 너무 길어요 (한 칸에 5000자까지).'); end if;
+  if v_id is null and v_key is not null then
+    select id into v_id from public.lesson_sheets where member_id = p_member and client_key = v_key;
+  end if;
+  if v_id is null then
+    if v_title is null then return private.fail('탭 이름을 적어주세요.'); end if;
+    insert into public.lesson_sheets (member_id, teacher_id, created_by, title, pos, sheet, site_edited, client_key, updated_at, synced_at)
+    values (p_member, t.id, t.id, v_title, 0, coalesce(p_sheet, '{"v":1,"n":100,"w":{},"h":{},"c":{}}'::jsonb), true, v_key, now(), now())
+    returning id into v_id;
+    return jsonb_build_object('ok', true, 'id', v_id);
+  end if;
+  select * into x from public.lesson_sheets where id = v_id and member_id = p_member;
+  if x.id is null then return private.fail('이 학생의 탭이 아니에요.'); end if;
+  if p_title is not null and v_title is null then return private.fail('탭 이름을 적어주세요.'); end if;
+  update public.lesson_sheets set
+    title = coalesce(v_title, title), sheet = coalesce(p_sheet, sheet),
+    site_edited = site_edited or ((src_file is not null or src_kind is not null) and (sheet is distinct from coalesce(p_sheet, sheet) or title is distinct from coalesce(v_title, title))),
+    updated_at = now()
+  where id = x.id;
+  return jsonb_build_object('ok', true, 'id', x.id);
+end $function$
+;
+
+CREATE OR REPLACE FUNCTION public.teacher_sheet_delete(p_id bigint)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare t public.teachers := private.my_teacher(); x public.lesson_sheets;
+begin
+  if t.id is null then return private.fail('선생님으로 연결된 계정만 할 수 있어요.'); end if;
+  select * into x from public.lesson_sheets where id = p_id;
+  if x.id is null or not private.teaches(t, x.member_id) then return private.fail('담당 학생 것만 지울 수 있어요.'); end if;
+  if x.src_file is not null then return private.fail('구글시트에서 가져온 탭은 구글시트에서 지워주세요.'); end if;
+  if x.src_kind is not null and private.consult_staff() is null then return private.fail('원장님이 옮겨 준 컨설팅 시트는 원장님 · 관리자만 뺄 수 있어요.'); end if;
+  delete from public.lesson_sheets where id = x.id;
+  return jsonb_build_object('ok', true);
+end $function$
+;
+
+CREATE OR REPLACE FUNCTION public.ipsi_report_get(p_id bigint)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare r public.ipsi_reports;
+begin
+  select * into r from public.ipsi_reports where id = p_id;
+  if r.id is null or not private.ipsi_can(r) then return private.fail('이 리포트를 볼 수 없어요.'); end if;
+  return jsonb_build_object('ok', true, 'write', private.ipsi_writer(), 'item', private.ipsi_json(r, true),
+    'moved', case when private.ipsi_writer() then (select jsonb_build_object('id', x.id, 'at', x.updated_at, 'edited', x.site_edited)
+      from public.lesson_sheets x where x.src_kind = 'ipsi' and x.src_ref = r.id) end);
+end $function$
+;
+
+CREATE OR REPLACE FUNCTION public.consult_notes_of(p_member text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare t public.teachers := private.my_teacher();
+begin
+  if not (private.consult_writer() or (t.id is not null and private.teaches(t, p_member))) then
+    return private.fail('이 학생의 컨설팅 결과를 볼 수 없어요.');
+  end if;
+  return jsonb_build_object('ok', true, 'write', private.consult_writer(),
+    'name', (select name from public.members where id = p_member),
+    'teacher', (select substring(memo from '담당\s*([^\s·,]+)') from public.members where id = p_member),
+    'pre', case when private.consult_writer() then
+      (select jsonb_build_object('who', r ->> 1, 'body', r ->> 2, 'term', r ->> 3)
+       from public.director_consults d, jsonb_array_elements(d.rows) with ordinality q(r, o)
+       where d.member_id = p_member and not d.missing and coalesce(btrim(r ->> 0), '') <> '' and coalesce(btrim(r ->> 1), '') <> ''
+       order by (d.section = '퇴원'), d.pos, o limit 1) end,
+    'items', coalesce((select jsonb_agg(jsonb_build_object('id', n.id, 'day', n.day, 'sheet', n.sheet, 'booking', n.booking_id,
+        'when', case when s.id is not null then private.reminder_when(s.at) end, 'kind', b.kind, 'updated', n.updated_at,
+        'moved', case when private.consult_writer() then (select jsonb_build_object('id', x.id, 'at', x.updated_at, 'edited', x.site_edited)
+          from public.lesson_sheets x where x.src_kind = 'note' and x.src_ref = n.id) end) order by n.day desc, n.id desc)
+      from public.consult_notes n left join public.feedback_bookings b on b.id = n.booking_id left join public.feedback_slots s on s.id = b.slot_id
+      where n.member_id = p_member), '[]'::jsonb));
+end $function$
+;
+
+
+create or replace function private.consult_sheet_title(p_kind text, p_day date)
+returns text language sql immutable set search_path = '' as $$
+  select case p_kind when 'ipsi' then '📝 입시 컨설팅 · ' else '🎯 원장 컨설팅 · ' end || to_char(p_day, 'FMMM/FMDD');
+$$;
+revoke all on function private.consult_sheet_title(text, date) from public, anon, authenticated;
+
+-- 옮기기 (원장님 · 관리자만). ipsi = 화면이 정리한 표(p_sheet)를 받음 · note = 서버가 그 기록의 표를 그대로 복사.
+-- p_auto = 원본을 고친 뒤 저절로 따라 맞추기: 아직 안 옮긴 것은 건드리지 않고, 선생님이 고친 시트는 그대로 둠.
+create or replace function public.consult_to_sheet(p_kind text, p_ref bigint, p_sheet jsonb default null, p_auto boolean default false)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  t public.teachers := private.my_teacher();
+  mid text; v_day date; v_sheet jsonb; v_title text; x public.lesson_sheets; nid bigint; m public.members;
+begin
+  if private.consult_staff() is null then return private.fail('원장님 · 관리자만 레슨 시트로 옮길 수 있어요.'); end if;
+  if p_kind = 'ipsi' then
+    select r.member_id, r.day into mid, v_day from public.ipsi_reports r where r.id = p_ref;
+    if not found then return private.fail('그 리포트를 찾을 수 없어요. 새로 고침해 주세요.'); end if;
+    if mid is null then return private.fail('명단에서 고른 학생의 리포트만 레슨 시트로 옮길 수 있어요.'); end if;
+    if p_sheet is null or not private.sheet_ok(p_sheet) then return private.fail('옮길 내용을 확인해주세요 (너무 길거나 쓸 수 없는 서식).'); end if;
+    v_sheet := p_sheet;
+  elsif p_kind = 'note' then
+    select n.member_id, n.day, n.sheet into mid, v_day, v_sheet from public.consult_notes n where n.id = p_ref;
+    if not found then return private.fail('그 컨설팅 기록을 찾을 수 없어요. 새로 고침해 주세요.'); end if;
+  else
+    return private.fail('옮길 수 없는 종류예요.');
+  end if;
+  select * into m from public.members where id = mid;
+  if m.id is null then return private.fail('학생을 찾을 수 없어요.'); end if;
+  v_title := private.consult_sheet_title(p_kind, v_day);
+  select * into x from public.lesson_sheets where src_kind = p_kind and src_ref = p_ref;
+  if x.id is null then
+    if coalesce(p_auto, false) then return jsonb_build_object('ok', true, 'moved', false); end if;
+    insert into public.lesson_sheets (member_id, teacher_id, created_by, title, pos, tab_pos, sheet, site_edited, staff_only, src_kind, src_ref, updated_at, synced_at)
+    values (mid, t.id, t.id, v_title, 0, -1, v_sheet, false, true, p_kind, p_ref, now(), now()) returning id into nid;
+  elsif coalesce(p_auto, false) and x.site_edited then
+    return jsonb_build_object('ok', true, 'moved', true, 'id', x.id, 'kept', true);
+  else
+    update public.lesson_sheets set member_id = mid, title = v_title, sheet = v_sheet, site_edited = false, staff_only = true, updated_at = now()
+    where id = x.id and (member_id is distinct from mid or title is distinct from v_title or sheet is distinct from v_sheet or site_edited);
+    nid := x.id;
+  end if;
+  return jsonb_build_object('ok', true, 'moved', true, 'id', nid, 'new', x.id is null, 'name', m.name, 'status', m.status,
+    'teacher', substring(coalesce(m.memo, '') from '담당\s*([^\s·,]+)'), 'at', now());
+end $$;
+revoke all on function public.consult_to_sheet(text, bigint, jsonb, boolean) from public, anon;
+grant execute on function public.consult_to_sheet(text, bigint, jsonb, boolean) to authenticated;
+
+-- 옮긴 시트 빼기 (원장님 · 관리자만). 원본 리포트 · 기록은 그대로.
+create or replace function public.consult_sheet_remove(p_kind text, p_ref bigint)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare n int;
+begin
+  if private.consult_staff() is null then return private.fail('원장님 · 관리자만 뺄 수 있어요.'); end if;
+  delete from public.lesson_sheets where src_kind = p_kind and src_ref = p_ref;
+  get diagnostics n = row_count;
+  return jsonb_build_object('ok', true, 'removed', n);
+end $$;
+revoke all on function public.consult_sheet_remove(text, bigint) from public, anon;
+grant execute on function public.consult_sheet_remove(text, bigint) to authenticated;
+
+-- 원본이 지워지면 옮긴 시트도 같이 · 리포트의 학생이 바뀌면 옮긴 시트도 그 학생으로(명단 밖이 되면 뺌) · 원장 컨설팅 기록을 고치면 옮긴 시트도 따라감
+create or replace function private.consult_sheet_follow()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare k text := tg_argv[0];
+begin
+  if tg_op = 'DELETE' then
+    delete from public.lesson_sheets where src_kind = k and src_ref = old.id;
+    return old;
+  end if;
+  if new.member_id is null then
+    delete from public.lesson_sheets where src_kind = k and src_ref = new.id;
+  elsif new.member_id is distinct from old.member_id then
+    update public.lesson_sheets set member_id = new.member_id, updated_at = now() where src_kind = k and src_ref = new.id;
+  end if;
+  if k = 'note' then
+    if new.sheet is distinct from old.sheet or new.day is distinct from old.day then
+      update public.lesson_sheets set sheet = new.sheet, title = private.consult_sheet_title('note', new.day), updated_at = now()
+      where src_kind = 'note' and src_ref = new.id and not site_edited;
+    end if;
+  end if;
+  return new;
+end $$;
+revoke all on function private.consult_sheet_follow() from public, anon, authenticated;
+drop trigger if exists consult_sheet_follow on public.ipsi_reports;
+create trigger consult_sheet_follow after update of member_id or delete on public.ipsi_reports
+  for each row execute function private.consult_sheet_follow('ipsi');
+drop trigger if exists consult_sheet_follow on public.consult_notes;
+create trigger consult_sheet_follow after update or delete on public.consult_notes
+  for each row execute function private.consult_sheet_follow('note');

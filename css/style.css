@@ -1200,6 +1200,7 @@ body:has(.scene:not([hidden])) .wall--live .icon{animation-play-state:paused;}
 .tch__mini{padding:12px 14px;border-radius:10px;background:#FFFDF8;border:1px solid #E5DCCF;}
 .tch__minihead{margin:0 0 8px;font-size:15px;font-weight:600;color:#3C4043;}
 .tch__src{padding:8px 12px;border-radius:8px;background:#E6F4EA;color:#137333;}
+.tch__staff{padding:8px 12px;border-radius:8px;background:#EEF4FF;color:#1F3B73;}
 .tch__sheetchips{margin:4px 0 12px;}
 .tch__sheetview{margin-bottom:24px;}
 .tch__miniitem{padding:6px 0;border-top:1px dashed #E5DCCF;}

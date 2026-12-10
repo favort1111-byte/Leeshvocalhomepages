@@ -1316,3 +1316,11 @@ textarea.ip__in{resize:vertical;line-height:1.6}
 .pay__setlist label{display:inline-flex;align-items:center;gap:6px;min-height:30px}
 .pay__setlist input{width:18px;height:18px}
 .pay__setbar{display:flex;justify-content:flex-end;align-items:center;gap:12px;margin-top:6px}
+
+/* 컨설팅 → 레슨 시트로 옮기기 (2026-12-10) */
+.ip__mvbtn{white-space:nowrap}
+.ip__mvx,.cn__mvx{color:#B3261E}
+.ip__moved,.cn__moved{margin:0 0 10px;padding:8px 12px;border-radius:8px;background:#EEF4FF;color:#1F3B73;font-size:13.5px;line-height:1.55}
+.ip__moved[hidden],.cn__moved[hidden]{display:none}
+.cn__moved{margin:0 0 8px}
+@media print{.ip__moved{display:none}}

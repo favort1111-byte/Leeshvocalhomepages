@@ -1207,8 +1207,8 @@
         if (i > 0) out.push(["← 왼쪽으로 옮기기", function () { move(i, i - 1); }]);
         if (i < items.length - 1) out.push(["오른쪽으로 옮기기 →", function () { move(i, i + 1); }]);
         if (e && e.kind === "n" && e.obj.title) out.push(["이름을 날짜로 되돌리기", function () { tabsFor(book, cur).rename(i, ""); }]);
-        if (e) out.push(["복사본 만들기", function () { dupTab(book, e, it.label); }]);
-        if (e && e.kind === "s" && !e.obj.src) out.push(null, ["이 시트 지우기", function () { delSheet(book, e.obj); }, true]);
+        if (e && !(e.kind === "s" && e.obj.staffOnly)) out.push(["복사본 만들기", function () { dupTab(book, e, it.label); }]);
+        if (e && e.kind === "s" && !e.obj.src && !e.obj.staffOnly) out.push(null, ["이 시트 지우기", function () { delSheet(book, e.obj); }, true]);
         if (e && e.kind === "n") out.push(null, ["이 일지 지우기", function () { delNote(book, e.obj); }, true]);
         return out;
       }
@@ -1593,6 +1593,7 @@
       if (!res.ok) { box.appendChild(el("p", "sys-msg sys-msg--error", res.error)); return; }
       x.data = res.sheet;
       if (res.src && !res.siteEdited) box.appendChild(el("p", "sys-note tch__src", "선생님 구글시트에서 가져온 탭이에요. 여기서 고치면 그 뒤로는 구글시트 내용으로 바뀌지 않아요."));
+      if (x.staffOnly || res.staffOnly) box.appendChild(el("p", "sys-note tch__staff", "🔒 원장님이 옮겨 준 컨설팅 시트예요. 담당 선생님 · 관리자만 보고 학생에게는 안 보여요. 원장님이 리포트를 고치면 저절로 따라 바뀌는데, 여기서 직접 고치면 그 뒤로는 그대로 남아요."));
       var kept = draftGet(s.id + ":s:" + x.id);
       grid = LeeshGrid.editor({ data: kept && kept.a ? kept.a.p_sheet : res.sheet, onInput: function () { sv.later(); }, tabs: tabsFor(book, { kind: "s", id: x.id }) });
       box.appendChild(sideBy(book, grid.node, x.id));
@@ -1752,6 +1753,7 @@
             var wrap = el("div", "sys tch__form tch__inline");
             wrap.appendChild(el("h4", "tch__minihead", "곡·자료 · " + (obj.title || x.title)));
             if (res.src && !res.siteEdited) wrap.appendChild(el("p", "sys-note tch__src", "선생님 구글시트에서 가져온 탭이에요. 여기서 고치면 그 뒤로는 구글시트 내용으로 바뀌지 않아요."));
+            if (obj.staffOnly || res.staffOnly) wrap.appendChild(el("p", "sys-note tch__staff", "🔒 원장님이 옮겨 준 컨설팅 시트예요. 담당 선생님 · 관리자만 보고 학생에게는 안 보여요. 원장님이 리포트를 고치면 저절로 따라 바뀌는데, 여기서 직접 고치면 그 뒤로는 그대로 남아요."));
             var grid = LeeshGrid.editor({ data: kept && kept.a ? kept.a.p_sheet : res.sheet, onInput: function () { sv.later(); } });
             var msg = el("p", "sys-msg");
             msg.setAttribute("role", "status");

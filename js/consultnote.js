@@ -170,6 +170,35 @@
           var fix = btn("고치기", "sys-link");
           fix.addEventListener("click", function () { edit(card, { call: opts.call, member: opts.member, name: name, note: n, booking: n.booking ? { id: n.booking } : null, onDone: function () { list(box, opts); } }); });
           h.appendChild(fix);
+          // 레슨 시트로 옮기기 (원장님 2026-12-10): 그 학생의 곡·자료 시트로 복사 · 담당 선생님 · 관리자만 보고 학생에게는 안 보임. 기록을 고치면 옮긴 시트도 따라 바뀜.
+          var mv = btn(n.moved ? "📋 레슨 시트에 다시 옮기기" : "📋 레슨 시트로 옮기기", "sys-link cn__mv");
+          var note = el("p", "cn__moved");
+          var out = n.moved ? btn("레슨 시트에서 빼기", "sys-link cn__mvx") : null;
+          var show = function (text) { note.textContent = text; note.hidden = !text; };
+          show(n.moved ? "📋 레슨 시트(곡·자료)에 옮겨져 있어요 · 담당 선생님 · 관리자만 보고 학생에게는 안 보여요" + (n.moved.edited ? " · 선생님이 시트를 직접 고쳐서 지금은 그대로 두고 있어요 (다시 옮기면 이 기록으로 덮어요)" : "") : "");
+          mv.addEventListener("click", function () {
+            mv.disabled = true;
+            opts.call("consult_to_sheet", { p_kind: "note", p_ref: n.id }).then(function (x) {
+              mv.disabled = false;
+              if (!x || !x.ok) { show("⚠️ " + ((x && x.error) || "옮기지 못했어요.")); return; }
+              list(box, opts);
+            }, function () { mv.disabled = false; show("⚠️ 연결이 끊겼어요. 다시 눌러 주세요."); });
+          });
+          h.appendChild(mv);
+          if (out) {
+            twice(out, "한 번 더 누르면 빼요", function () {
+              opts.call("consult_sheet_remove", { p_kind: "note", p_ref: n.id }).then(function (x) {
+                if (!x || !x.ok) { show("⚠️ " + ((x && x.error) || "빼지 못했어요.")); return; }
+                list(box, opts);
+              });
+            });
+            h.appendChild(out);
+          }
+          card.appendChild(h);
+          card.appendChild(note);
+          card.appendChild(window.LeeshGrid.view(n.sheet));
+          box.appendChild(card);
+          return;
         }
         card.appendChild(h);
         card.appendChild(window.LeeshGrid.view(n.sheet));
