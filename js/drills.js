@@ -147,9 +147,9 @@
 
   /* ---------------- 공통 화면 조각 ---------------- */
   // 바늘: -50 ~ +50센트, ±green센트 안이면 초록 (난이도마다 다름)
-  function needle(green) {
+  function needle(green, textOnly) {
     green = green || 15;
-    var wrap = el("div", "dr__meter");
+    var wrap = el("div", "dr__meter" + (textOnly ? " dr__meter--text" : ""));
     var bar = el("div", "dr__bar"), mid = el("i", "dr__mid"), pin = el("b", "dr__pin");
     bar.appendChild(mid); bar.appendChild(pin);
     var read = el("p", "dr__read", "소리를 내 보세요");
@@ -167,6 +167,126 @@
       }
     };
   }
+  /* ---------------- 음정 그래프 (원장님 2026-12-11 "목소리가 들리는 걸 사진처럼 시각화") ----------------
+     가로 = 시간(오른쪽으로 흘러감), 세로 = 음 높이. 초록 막대 = 불러야 할 음, 하얀 선 = 내 목소리(음 안이면 초록).
+     세로줄(지금) 왼쪽은 지난 소리, 오른쪽은 앞으로 부를 음. 끝나면 freeze()로 처음부터 끝까지 한 장에 보여 줌. */
+  var LETTER = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+  function letter(m) { m = Math.round(m); return LETTER[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1); }
+  function pill(g, x0, x1, y, h) {
+    var r = h / 2, w = Math.max(x1 - x0, h);
+    g.beginPath();
+    g.moveTo(x0 + r, y - r); g.lineTo(x0 + w - r, y - r);
+    g.arc(x0 + w - r, y, r, -Math.PI / 2, Math.PI / 2);
+    g.lineTo(x0 + r, y + r);
+    g.arc(x0 + r, y, r, Math.PI / 2, Math.PI * 1.5);
+    g.closePath();
+  }
+  function roll(o) {
+    o = o || {};
+    var wrap = el("div", "dr__roll"), cv = document.createElement("canvas"), g = cv.getContext("2d");
+    var chips = el("div", "dr__rollchips"), acc = el("span", "dr__rollacc", "—"), micEl = el("span", "dr__rollmic"), micBar = el("i");
+    micEl.appendChild(el("b", null, "🎤")); micEl.appendChild(el("span", "dr__rollmeter")).appendChild(micBar);
+    chips.appendChild(acc); chips.appendChild(micEl);
+    var note = el("p", "dr__rollnote", "");
+    wrap.appendChild(cv); wrap.appendChild(chips); wrap.appendChild(note);
+    var H = o.height || 230, PPS = o.pps || 70, L = 38, TOP = 40, BOT = 12;
+    var pts = [], tgs = [], tol = o.tol || 30, lo = o.lo, hi = o.hi, frozen = null;
+    function now() { return performance.now(); }
+    function y(v) { return TOP + (hi + 0.5 - v) / (hi - lo + 1) * (H - TOP - BOT); }
+    function x(t, w, tn) {
+      if (frozen) return L + 6 + (t - frozen[0]) / Math.max(1, frozen[1] - frozen[0]) * (w - L - 18);
+      return L + (w - L) * 0.32 + (t - tn) * PPS / 1000;
+    }
+    function draw() {
+      if (lo == null || !wrap.isConnected) return;
+      var w = wrap.clientWidth || 300, dpr = window.devicePixelRatio || 1, tn = frozen ? frozen[1] : now();
+      if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(H * dpr)) {
+        cv.width = Math.round(w * dpr); cv.height = Math.round(H * dpr); cv.style.height = H + "px";
+      }
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, w, H);
+      var span = hi - lo + 1, rowH = (H - TOP - BOT) / span, targets = {}, i, m;
+      tgs.forEach(function (t) { targets[t.m] = 1; });
+      g.font = "11px 'Gmarket Sans', sans-serif"; g.textBaseline = "middle";
+      for (m = lo; m <= hi; m++) {
+        var yy = y(m), nat = LETTER[((m % 12) + 12) % 12].length === 1;
+        g.strokeStyle = targets[m] ? "rgba(61,220,132,.22)" : "rgba(255,255,255," + (nat ? .07 : .035) + ")";
+        g.lineWidth = 1; g.beginPath(); g.moveTo(L, yy); g.lineTo(w, yy); g.stroke();
+        if (targets[m] || (nat && (span <= 13 || ((m % 12) + 12) % 12 === 0))) {
+          g.fillStyle = targets[m] ? "#bdf5d3" : "rgba(255,255,255,.45)";
+          g.fillText(letter(m), 7, yy);
+        }
+      }
+      var ph = x(tn, w, tn);
+      if (!frozen) { g.strokeStyle = "rgba(255,255,255,.28)"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(ph, TOP - 8); g.lineTo(ph, H); g.stroke(); }
+      var ph2 = Math.max(4, rowH * 0.62);
+      tgs.forEach(function (t) {
+        var x0 = x(t.t0, w, tn), x1 = t.t1 != null ? x(t.t1, w, tn) : (frozen ? x(frozen[1], w, tn) : w + 30);
+        if (x1 < L || x0 > w) return;
+        x0 = Math.max(x0, L + 2);
+        var yy = y(t.m), live = t.t1 == null && !frozen;
+        pill(g, x0, x1, yy, ph2);
+        g.fillStyle = t.hit ? "rgba(61,220,132,.55)" : (live && t.on ? "rgba(61,220,132,.4)" : "rgba(61,220,132,.14)");
+        g.fill();
+        g.lineWidth = 2; g.strokeStyle = "#3ddc84";
+        if (live && t.on) { g.shadowColor = "#3ddc84"; g.shadowBlur = 14; }
+        g.stroke(); g.shadowBlur = 0;
+        if (t.label && x0 + 4 < w) { g.fillStyle = "#e8fff0"; g.font = "bold 12px 'Gmarket Sans', sans-serif"; g.fillText(t.label, x0 + 2, yy - ph2 / 2 - 9); g.font = "11px 'Gmarket Sans', sans-serif"; }
+      });
+      g.lineCap = "round"; g.lineJoin = "round";
+      for (i = 1; i < pts.length; i++) {
+        var a = pts[i - 1], b = pts[i];
+        if (a.v == null || b.v == null || b.t - a.t > 180) continue;
+        var xa = x(a.t, w, tn), xb = x(b.t, w, tn);
+        if (xb < L || xa > w) continue;
+        var ya = Math.max(TOP - 6, Math.min(H - 2, y(a.v))), yb = Math.max(TOP - 6, Math.min(H - 2, y(b.v)));
+        g.strokeStyle = b.ok ? "#7dffb0" : "#ffffff"; g.lineWidth = b.ok ? 3 : 2.4;
+        if (b.ok) { g.shadowColor = "#3ddc84"; g.shadowBlur = 8; }
+        g.beginPath(); g.moveTo(xa, ya); g.lineTo(xb, yb); g.stroke(); g.shadowBlur = 0;
+      }
+      var last = pts[pts.length - 1];
+      if (!frozen && last && last.v != null && tn - last.t < 150) {
+        g.fillStyle = last.ok ? "#3ddc84" : "#ffffff";
+        g.beginPath(); g.arc(ph, Math.max(TOP - 6, Math.min(H - 2, y(last.v))), 5.5, 0, Math.PI * 2); g.fill();
+      }
+    }
+    var api = {
+      node: wrap,
+      // 지금 불러야 할 음 (null이면 없음)
+      target: function (m, label) {
+        var t = now(), cur = tgs[tgs.length - 1];
+        if (cur && cur.t1 == null) cur.t1 = t;
+        if (m != null) tgs.push({ t0: t, t1: null, m: m, label: label || "" });
+        if (m != null && (lo == null || m - 2 < lo || m + 2 > hi)) { lo = Math.min(lo == null ? m - 3 : lo, m - 3); hi = Math.max(hi == null ? m + 3 : hi, m + 3); }
+      },
+      hit: function () { var cur = tgs[tgs.length - 1]; if (cur) cur.hit = true; },
+      // 들린 소리 (st = 반음 단위 높이, 없으면 null) · 목표 음 쪽 옥타브로 옮겨 그림
+      push: function (st, target, rms) {
+        var cur = tgs[tgs.length - 1], v = null, ok = false;
+        if (st != null && target != null) { var c = centsTo(st, target); v = target + c / 100; ok = Math.abs(c) <= tol; }
+        else if (st != null) v = st;
+        if (cur && cur.t1 == null) cur.on = ok;
+        pts.push({ t: now(), v: v, ok: ok });
+        if (pts.length > 9000) pts.splice(0, 1000);
+        if (rms != null) micBar.style.width = Math.min(100, Math.round(rms * 900)) + "%";
+      },
+      acc: function (text) { acc.textContent = text; },
+      msg: function (text) { note.textContent = text || ""; },
+      draw: draw,
+      // 끝: 처음부터 끝까지 한 장으로
+      freeze: function () {
+        var t0 = tgs.length ? tgs[0].t0 : (pts[0] ? pts[0].t : now()), t1 = now();
+        tgs.forEach(function (t) { if (t.t1 == null) t.t1 = t1; t.on = false; });
+        frozen = [t0, t1];
+        wrap.classList.add("is-frozen"); note.textContent = "";
+        draw();
+        return wrap;
+      }
+    };
+    if (window.ResizeObserver) new ResizeObserver(function () { draw(); }).observe(wrap);
+    return api;
+  }
+
   function stopAll() {
     if (run) { run.stop = true; if (run.raf) cancelAnimationFrame(run.raf); if (run.timer) clearTimeout(run.timer); if (run.off) run.off(); }
     run = null;
@@ -177,11 +297,12 @@
     box.appendChild(el("p", "sys-msg sys-msg--error", "마이크를 쓸 수 없어요. 브라우저 주소창의 🔒(또는 설정)에서 마이크를 허용한 뒤 다시 눌러 주세요. 카카오톡 안에서 열었다면 오른쪽 위 ⋯ → 다른 브라우저로 열기를 해 보세요."));
   }
   // 결과 상자: 한 줄 요약 + 선생님 말투 팁 + 일지에 넣기 · 다시
-  function result(box, line, tips, again) {
+  function result(box, line, tips, again, pic) {
     results.push(line);
     box.textContent = "";
     var card = el("div", "dr__result");
     card.appendChild(el("p", "dr__line", line));
+    if (pic) { card.appendChild(el("p", "dr__pichead", "📈 내 소리 그래프")); card.appendChild(pic); }
     tips.forEach(function (t) { card.appendChild(el("p", "dr__tip", "💡 " + t)); });
     var row = el("div", "dr__btns");
     var put = btn("📝 연습 일지에 넣기");
@@ -224,8 +345,9 @@
         var a = audio(), t0 = a.currentTime + 0.1;
         tone(target, t0, 1.6);
         stage.textContent = "";
-        var timer = el("p", "dr__big", "0.0초"), n = needle(L.green);
-        stage.appendChild(timer); stage.appendChild(n.node);
+        var timer = el("p", "dr__big", "0.0초"), n = needle(L.green, true), R = roll({ tol: L.tol, lo: target - 4, hi: target + 4 });
+        R.target(target, nm(target));
+        stage.appendChild(timer); stage.appendChild(R.node); stage.appendChild(n.node);
         var stop = btn("■ 그만", "dr__ghost"); stage.appendChild(stop);
         var r = run = { held: 0, cents: [], voiced: 0, silentSince: 0, started: 0 };
         var last = performance.now();
@@ -246,7 +368,7 @@
           if (sd > L.tol * 0.8) tips.push("소리가 출렁여요. 턱 · 목에 힘을 빼고 배로 받쳐 주세요.");
           if (inTune < 70 && r.voiced > 1500) tips.push("음이 자꾸 벗어나요. 처음 1초 동안 피아노 음을 머릿속으로 한 번 더 들어 보고 시작하세요.");
           if (tips.length === 1 && held >= L.goal) tips.push(lv() === "adv" ? "다음엔 크레셴도(작게 → 크게 → 작게)로 같은 음을 지켜 보세요." : "안정적이에요! 난이도를 한 단계 올려 보세요.");
-          result(stage, "롱톤" + lvTag() + " " + nm(target) + " " + fix(held) + "초 (음 정확 " + inTune + "% · 흔들림 ±" + Math.round(sd) + "센트" + (held > best && best ? " · 내 최고 기록!" : "") + ")", tips, function () { go.click(); });
+          result(stage, "롱톤" + lvTag() + " " + nm(target) + " " + fix(held) + "초 (음 정확 " + inTune + "% · 흔들림 ±" + Math.round(sd) + "센트" + (held > best && best ? " · 내 최고 기록!" : "") + ")", tips, function () { go.click(); }, R.freeze());
         }
         stop.addEventListener("click", finish);
         r.off = function () {};
@@ -255,8 +377,11 @@
           var now = performance.now(), dt = now - last; last = now;
           var s = listen();
           // 피아노 기준음(1.6초)이 끝난 뒤부터 잼 — 이어폰 없이 하면 피아노 소리가 마이크로 들어가 '부른 시간'으로 세지 않게
-          if (audio().currentTime < t0 + 1.7) n.set(null, "피아노 음을 잘 듣고… 끝나면 바로 '아~'");
+          if (audio().currentTime < t0 + 1.7) { n.set(null, "피아노 음을 잘 듣고… 끝나면 바로 '아~'"); R.msg("🎹 피아노 음을 듣는 중…"); }
           else {
+            R.msg(r.started ? "" : "🎤 지금 '아~'");
+            R.push(s.st, target, s.rms);
+            R.acc(r.voiced > 300 ? Math.round(r.held / r.voiced * 100) + "%" : "—");
             if (s.st != null) {
               var c = centsTo(s.st, target);
               r.voiced += dt; r.silentSince = 0;
@@ -271,6 +396,7 @@
             timer.textContent = fix(r.held / 1000) + "초";
             if (r.voiced > 40000) return finish();
           }
+          R.draw();
           r.raf = requestAnimationFrame(loop);
         })();
       }).catch(function () { go.disabled = false; micFail(stage); });
@@ -296,16 +422,20 @@
         for (i = 0; i < F.n; i++) { var m; do { m = base + DEG[rnd(0, DEG.length - 1)]; } while (m === prev); notes.push(m); prev = m; }
         var r = run = { i: 0, ok: 0, offs: [], misses: [] };
         stage.textContent = "";
-        var head = el("p", "dr__big"), n = needle(F.green), again = btn("🔁 다시 듣기", "dr__ghost"), skip = btn("넘어가기", "dr__ghost");
+        var head = el("p", "dr__big"), n = needle(F.green, true), again = btn("🔁 다시 듣기", "dr__ghost"), skip = btn("넘어가기", "dr__ghost");
+        var R = roll({ tol: F.tol, lo: Math.min.apply(null, notes) - 2, hi: Math.max.apply(null, notes) + 2, pps: 60 });
+        R.target(notes[0], nm(notes[0])); R.acc("0 / " + notes.length);
         var row = el("div", "dr__btns"); row.appendChild(again); row.appendChild(skip);
-        stage.appendChild(head); stage.appendChild(n.node); stage.appendChild(row);
+        stage.appendChild(head); stage.appendChild(R.node); stage.appendChild(n.node); stage.appendChild(row);
         var hold = 0, startAt = 0, last = 0, samples = [];
         // 피아노 음(1.3초)이 끝난 뒤부터 들음 — 스피커 소리가 마이크로 들어가 저절로 맞았다고 하지 않게
         function play() { tone(notes[r.i], audio().currentTime + 0.05, 1.3); startAt = performance.now() + 1450; hold = 0; samples = []; }
         function next(ok) {
-          if (ok) { r.ok++; r.offs.push(Math.abs(median(samples))); } else r.misses.push(nm(notes[r.i]));
+          if (ok) { r.ok++; r.offs.push(Math.abs(median(samples))); R.hit(); } else r.misses.push(nm(notes[r.i]));
           r.i++; hold = 0; samples = [];
+          R.acc(r.ok + " / " + notes.length);
           if (r.i >= notes.length) return finish();
+          R.target(notes[r.i], nm(notes[r.i]));
           head.textContent = (r.i + 1) + " / " + notes.length + " — 잘 듣고…";
           r.timer = setTimeout(play, 600);
         }
@@ -316,7 +446,7 @@
           if (r.ok < notes.length * 0.65) tips.push("처음 음을 바로 따라가지 말고, 속으로 한 번 불러 본 뒤 소리 내 보세요.");
           if (avg != null && avg > F.tol / 2) tips.push("음은 맞는데 살짝 비껴가요(평균 " + avg + "센트). 소리를 내고 바로 멈추지 말고, 바늘을 보며 가운데로 천천히 맞춰 보세요.");
           if (!tips.length) tips.push(lv() === "adv" ? "귀 · 목소리 연결이 아주 좋아요! 다음엔 눈을 감고, 피아노 음을 한 번만 듣고 해 보세요." : "귀 · 목소리 연결이 좋아요! 난이도를 한 단계 올려 보세요.");
-          result(stage, "음 따라 부르기" + lvTag() + " " + r.ok + "/" + notes.length + (avg != null ? " (맞힌 음 평균 ±" + avg + "센트)" : "") + (r.misses.length ? " · 어려웠던 음 " + r.misses.join(", ") : ""), tips, function () { go.click(); });
+          result(stage, "음 따라 부르기" + lvTag() + " " + r.ok + "/" + notes.length + (avg != null ? " (맞힌 음 평균 ±" + avg + "센트)" : "") + (r.misses.length ? " · 어려웠던 음 " + r.misses.join(", ") : ""), tips, function () { go.click(); }, R.freeze());
         }
         again.addEventListener("click", play);
         skip.addEventListener("click", function () { next(false); });
@@ -329,6 +459,7 @@
           if (now > startAt && r.i < notes.length) {
             head.textContent = (r.i + 1) + " / " + notes.length + " — " + nm(notes[r.i]) + " 불러 보세요";
             var s = listen();
+            R.msg(""); R.push(s.st, notes[r.i], s.rms);
             if (s.st != null) {
               var c = centsTo(s.st, notes[r.i]);
               n.set(c);
@@ -336,7 +467,8 @@
               if (hold >= F.hold) { n.set(c, "맞았어요! 👍"); next(true); }
             } else n.set(null);
             if (now - startAt > F.wait && r.i < notes.length) next(false);
-          }
+          } else if (r.i < notes.length) { R.msg("🎹 피아노 음을 듣는 중…"); R.push(null); }
+          if (!r.stop) R.draw();
           r.raf = requestAnimationFrame(loop);
         })();
       }).catch(function () { go.disabled = false; micFail(stage); });
@@ -348,6 +480,43 @@
   var IV_LV = { easy: [2, 4, 7, 12], normal: [2, 3, 4, 5, 7, 9, 12], hard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] };
   // 오락실 규칙(원장님 2026-10-29 "노래가 들어간 건 삭제")대로 노래 이름은 안 씀 — 계이름 · 느낌만
   var IV_HINT = { 1: "미→파 · 아주 좁게 비비는 소리", 2: "도→레 · 한 걸음", 3: "라→도 · 어두운 3도", 4: "도→미 · 밝은 3도", 5: "도→파 · 탁 트인 소리", 6: "도→파# · 불안한 소리", 7: "도→솔 · 단단하고 넓게", 8: "미→높은 도", 9: "도→라", 10: "도→시♭", 11: "도→시 · 도에 닿기 직전", 12: "도→높은 도 · 같은 음 한 층 위" };
+  // 두 음 사이 거리를 그림으로 (답을 고른 뒤에만, 그 전에 보이면 답이 보여서)
+  function ivPic(a1, a2, name) {
+    var wrap = el("div", "dr__roll dr__roll--iv"), cv = document.createElement("canvas"), g = cv.getContext("2d");
+    wrap.appendChild(cv);
+    function draw() {
+      if (!wrap.isConnected) return;
+      var w = wrap.clientWidth || 300, H = 150, dpr = window.devicePixelRatio || 1, lo = Math.min(a1, a2) - 1, hi = Math.max(a1, a2) + 1, L = 38;
+      cv.width = Math.round(w * dpr); cv.height = Math.round(H * dpr); cv.style.height = H + "px";
+      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, H);
+      var rowH = (H - 20) / (hi - lo + 1), y = function (m) { return 10 + (hi + 0.5 - m) * rowH; }, m;
+      g.font = "11px 'Gmarket Sans', sans-serif"; g.textBaseline = "middle";
+      for (m = lo; m <= hi; m++) {
+        var on = m === a1 || m === a2;
+        g.strokeStyle = on ? "rgba(61,220,132,.22)" : "rgba(255,255,255,.05)"; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(L, y(m)); g.lineTo(w, y(m)); g.stroke();
+        if (on || hi - lo <= 8) { g.fillStyle = on ? "#bdf5d3" : "rgba(255,255,255,.4)"; g.fillText(letter(m), 7, y(m)); }
+      }
+      var ph = Math.max(6, Math.min(16, rowH * 0.7)), xa = L + (w - L) * 0.08, xb = L + (w - L) * 0.42, xc = L + (w - L) * 0.52, xd = L + (w - L) * 0.86;
+      [[xa, xb, a1, "①"], [xc, xd, a2, "②"]].forEach(function (p) {
+        pill(g, p[0], p[1], y(p[2]), ph); g.fillStyle = "rgba(61,220,132,.4)"; g.fill(); g.strokeStyle = "#3ddc84"; g.lineWidth = 2; g.stroke();
+        g.fillStyle = "#e8fff0"; g.font = "bold 12px 'Gmarket Sans', sans-serif"; g.fillText(p[3] + " " + nm(p[2]), p[0] + 2, y(p[2]) + (p[2] >= Math.max(a1, a2) ? -ph / 2 - 9 : ph / 2 + 9)); g.font = "11px 'Gmarket Sans', sans-serif";
+      });
+      var mx = (xb + xc) / 2;
+      g.strokeStyle = "#ffd166"; g.lineWidth = 2; g.setLineDash([4, 4]);
+      g.beginPath(); g.moveTo(mx, y(a1)); g.lineTo(mx, y(a2)); g.stroke(); g.setLineDash([]);
+      g.fillStyle = "#ffd166"; g.beginPath();
+      var up = a2 > a1, ty = y(a2);
+      g.moveTo(mx, ty); g.lineTo(mx - 5, ty + (up ? 8 : -8)); g.lineTo(mx + 5, ty + (up ? 8 : -8)); g.fill();
+      g.font = "bold 12px 'Gmarket Sans', sans-serif";
+      var lab = name + " · 반음 " + Math.abs(a2 - a1) + "개", lw = g.measureText(lab).width, ly = (y(a1) + y(a2)) / 2;
+      g.fillStyle = "rgba(15,21,19,.85)"; g.fillRect(mx + 6, ly - 9, lw + 8, 18);
+      g.fillStyle = "#ffd166"; g.fillText(lab, mx + 10, ly);
+    }
+    setTimeout(draw, 0);
+    if (window.ResizeObserver) new ResizeObserver(draw).observe(wrap);
+    return wrap;
+  }
   function interval(box) {
     stopAll();
     box.textContent = "";
@@ -362,12 +531,15 @@
       var pool = IV_LV[IVK], base = VOICES[voice()].base, r = run = { n: 0, ok: 0, wrong: {} }, q = null;
       stage.textContent = "";
       var head = el("p", "dr__big"), msg = el("p", "dr__read"), grid = el("div", "dr__answers"), again = btn("🔁 다시 듣기", "dr__ghost");
-      stage.appendChild(head); stage.appendChild(again); stage.appendChild(grid); stage.appendChild(msg);
+      var pic = el("div", "dr__ivpic");
+      stage.appendChild(head); stage.appendChild(again); stage.appendChild(grid); stage.appendChild(msg); stage.appendChild(pic);
       pool.forEach(function (s) {
         var b = btn(IV[s - 1][1], "dr__ans");
         b.addEventListener("click", function () {
           if (!q || q.done) return;
           q.done = true;
+          pic.textContent = "";
+          pic.appendChild(ivPic(q.down ? q.lo + q.s : q.lo, q.down ? q.lo : q.lo + q.s, IV[q.s - 1][1]));
           if (s === q.s) { r.ok++; msg.textContent = "정답! " + IV[s - 1][1] + (IV_HINT[s] ? " · " + IV_HINT[s] : ""); b.classList.add("is-ok"); }
           else {
             r.wrong[IV[q.s - 1][1]] = (r.wrong[IV[q.s - 1][1]] || 0) + 1;
@@ -389,6 +561,7 @@
         if (r.stop) return;
         if (r.n >= 10) return finish();
         r.n++;
+        pic.textContent = "";
         grid.querySelectorAll("button").forEach(function (x) { x.classList.remove("is-ok", "is-no"); });
         var s = pool[rnd(0, pool.length - 1)];
         q = { s: s, lo: base + rnd(0, 7), done: false, down: L === "adv" && Math.random() < 0.5 };
@@ -411,6 +584,50 @@
   /* ---------------- ④ 리듬 연습: 박자에 맞춰 탭 ---------------- */
   // 0 = 엇박: 8분음표의 '앤'에만 톡 (고급)
   var PAT = { 4: ["4분음표", 1], 8: ["8분음표", 2], 3: ["셋잇단음표", 3], 16: ["16분음표", 4], 0: ["엇박 (앤에만)", 2] };
+  // 리듬 그림: 가로 = 세 마디(첫 마디는 듣기만), 초록 칸 = 눌러야 할 때(넓이 = 판정 범위), 점 = 내가 누른 때
+  function rhythmLane(t0, beat, expect, tol) {
+    var wrap = el("div", "dr__roll dr__roll--rh"), cv = document.createElement("canvas"), g = cv.getContext("2d"), taps = [], frozen = false;
+    wrap.appendChild(cv);
+    var leg = el("p", "dr__rolllegend");
+    leg.innerHTML = '<span class="is-ok">● 딱 맞음</span> <span class="is-early">● 빠름</span> <span class="is-late">● 늦음</span> <span class="is-miss">○ 놓침</span>';
+    wrap.appendChild(leg);
+    var t1 = t0 + 12 * beat, H = 112, L = 10, R2 = 10, MID = 52;
+    function near(t) {
+      var b = null; expect.forEach(function (e) { if (b == null || Math.abs(t - e) < Math.abs(t - b)) b = e; });
+      return b;
+    }
+    function draw() {
+      if (!wrap.isConnected) return;
+      var w = wrap.clientWidth || 300, dpr = window.devicePixelRatio || 1, now = frozen ? t1 + 1 : audio().currentTime;
+      if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(H * dpr); cv.style.height = H + "px"; }
+      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, H);
+      var x = function (t) { return L + (t - t0) / (t1 - t0) * (w - L - R2); };
+      g.fillStyle = "rgba(255,255,255,.06)"; g.fillRect(x(t0), 14, x(t0 + 4 * beat) - x(t0), H - 30);
+      g.font = "11px 'Gmarket Sans', sans-serif"; g.textBaseline = "middle"; g.fillStyle = "rgba(255,255,255,.5)";
+      g.fillText("듣기만", x(t0) + 6, 22);
+      for (var i = 0; i <= 12; i++) {
+        var bx = x(t0 + i * beat);
+        g.strokeStyle = i % 4 === 0 ? "rgba(255,255,255,.35)" : "rgba(255,255,255,.1)"; g.lineWidth = i % 4 === 0 ? 1.5 : 1;
+        g.beginPath(); g.moveTo(bx, 14); g.lineTo(bx, H - 16); g.stroke();
+        if (i < 12) { g.fillStyle = "rgba(255,255,255,.4)"; g.fillText(String(i % 4 + 1), bx + 3, H - 8); }
+      }
+      expect.forEach(function (e) {
+        var hit = taps.some(function (t) { return Math.abs(t - e) <= tol; });
+        var a = x(e - tol), b = x(e + tol);
+        pill(g, a, b, MID, 16);
+        g.fillStyle = hit ? "rgba(61,220,132,.5)" : (e < now - tol ? "rgba(255,120,90,.12)" : "rgba(61,220,132,.14)"); g.fill();
+        g.strokeStyle = hit ? "#3ddc84" : (e < now - tol ? "rgba(255,140,110,.6)" : "rgba(61,220,132,.7)"); g.lineWidth = 1.5; g.stroke();
+      });
+      taps.forEach(function (t) {
+        var e = near(t), d = t - e, ok = Math.abs(d) <= tol, col = ok ? (Math.abs(d) < tol * 0.4 ? "#3ddc84" : (d < 0 ? "#7cc7ff" : "#ffb35c")) : "#ff6b6b";
+        var yy = MID + (ok ? 0 : (d < 0 ? -18 : 18));
+        g.fillStyle = col; g.beginPath(); g.arc(x(t), yy, 5, 0, Math.PI * 2); g.fill();
+      });
+      if (!frozen && now >= t0 && now <= t1) { g.strokeStyle = "#ffd166"; g.lineWidth = 2; g.beginPath(); g.moveTo(x(now), 8); g.lineTo(x(now), H - 14); g.stroke(); }
+    }
+    if (window.ResizeObserver) new ResizeObserver(draw).observe(wrap);
+    return { node: wrap, tap: function (t) { taps.push(t); }, draw: draw, freeze: function () { frozen = true; draw(); return wrap; } };
+  }
   function rhythm(box) {
     stopAll();
     box.textContent = "";
@@ -444,13 +661,15 @@
       var tol = Math.min(R.max, beat / sub * R.k);
       stage.textContent = "";
       var head = el("p", "dr__big", "하나 · 둘 · 셋 · 넷 — 듣기만"), pad = btn("톡!", "dr__pad"), msg = el("p", "dr__read", "");
-      stage.appendChild(head); stage.appendChild(pad); stage.appendChild(msg);
+      var LN = rhythmLane(t0, beat, expect, tol);
+      stage.appendChild(head); stage.appendChild(LN.node); stage.appendChild(pad); stage.appendChild(msg);
       var r = run = { taps: [] };
+      (function paint() { if (r.stop) return; LN.draw(); r.raf = requestAnimationFrame(paint); })();
       function tap(e) {
         if (e) e.preventDefault();
         var t = audio().currentTime;
         if (t < expect[0] - tol * 2) { msg.textContent = "아직이에요, 첫 마디는 듣기만!"; return; }
-        r.taps.push(t);
+        r.taps.push(t); LN.tap(t);
         pad.classList.remove("is-hit"); void pad.offsetWidth; pad.classList.add("is-hit");
       }
       function key(e) { if (e.code === "Space" || e.key === " ") tap(e); }
@@ -482,7 +701,7 @@
         if (extra > 2) tips.push("음표보다 " + extra + "번 더 눌렀어요. 세면서(하나-앤-둘-앤) 해 보세요.");
         if (!tips.length) tips.push(bpm < R.bpm[R.bpm.length - 1] ? "안정적이에요! 빠르기를 한 칸 올려 보세요." : L !== "adv" ? "아주 좋아요! 난이도를 한 단계 올려 보세요." : "아주 좋아요! 다른 음표로 바꿔 보세요.");
         if (pat === 0 && pct < 70) tips.push("엇박은 '하나-앤-둘-앤' 소리 내 세면서, 메트로놈 소리 사이 한가운데에 톡.");
-        result(stage, "리듬" + lvTag() + " " + PAT[pat][0] + " " + bpm + "BPM 정확도 " + pct + "% (" + lean + ")", tips, function () { go.click(); });
+        result(stage, "리듬" + lvTag() + " " + PAT[pat][0] + " " + bpm + "BPM 정확도 " + pct + "% (" + lean + ")", tips, function () { go.click(); }, LN.freeze());
       }
       tick();
     });

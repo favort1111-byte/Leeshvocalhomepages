@@ -345,9 +345,13 @@ async function passConsent(page, wait) {
       await page.locator('#myDrills .dr__ans').first().click(); await wait(300);
       const said = await page.locator('#myDrills .dr__stage .dr__read').innerText();
       check('음정 맞히기: 고르면 정답 안내', /정답/.test(said), said);
+      check('음정 맞히기: 고르면 두 음 그림이 나옴', (await page.locator('#myDrills .dr__ivpic canvas').count()) === 1);
       check('보기 버튼 넘침 없음', (await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0);
       await page.locator('#myDrills .dr__card', { hasText: '리듬 연습' }).click(); await wait(300);
       check('리듬 연습: 빠르기 · 음표 고르기', (await page.locator('#myDrills .dr__panel .dr__chip').count()) >= 4);
+      await page.locator('#myDrills .dr__panel button', { hasText: '시작' }).click(); await wait(600);
+      check('리듬 연습: 박자 그림이 나옴', (await page.locator('#myDrills .dr__roll--rh canvas').count()) === 1);
+      check('리듬 그림 넘침 없음', (await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0);
       await page.locator('#myDrills .dr__card', { hasText: '롱톤' }).click(); await wait(300);
       check('롱톤: 음 고르기 · 시작 버튼', (await page.locator('#myDrills .dr__panel .dr__chip').count()) >= 3 && (await page.locator('#myDrills .dr__panel button', { hasText: '시작' }).count()) === 1);
       await page.evaluate(() => window.LeeshLogDraft('[기본기 연습] 검사용 줄')); await wait(500);
