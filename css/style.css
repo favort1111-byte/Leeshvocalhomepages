@@ -1023,14 +1023,16 @@ body:has(.scene:not([hidden])) .wall--live .icon{animation-play-state:paused;}
 @media (prefers-reduced-motion:reduce){ .icon--new .icon__img{animation:none;} }
 @media (max-width:760px){ .icon--new .icon__img::after{top:-6px;right:-6px;min-width:16px;height:16px;font-size:10px;line-height:16px;padding:0 4px;} }
 
-/* 내 폴더: 8 tabs. On a computer they wrap so every tab shows (제휴 업체 was hidden past the edge);
-   on phones one row scrolls sideways, with the right edge fading to say there's more */
+/* 내 폴더 탭: 컴퓨터도 휴대폰도 여러 줄로 접혀서 모든 탭이 한눈에 보여요.
+   (원장님 2026-12-11 "메뉴가 일렬 아니고 한눈에 보이게" — 예전엔 휴대폰에서 한 줄을 옆으로 밀어야 했음)
+   휴대폰은 버튼을 조금 작게 하고 줄마다 너비를 꽉 채워요. 마지막 줄만 ::after 가 남는 자리를 받아 버튼이 늘어지지 않게. */
 .book__tabs [role=tab]{flex:0 0 auto;white-space:nowrap;}
 @media (max-width:600px){
-  .book__tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:2px;
-    -webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);}
-  .book__tabs::-webkit-scrollbar{display:none;}
+  .book__tabs{gap:5px;margin:8px 0 10px;}
+  .book__tabs [role=tab]{flex:1 1 auto;min-height:36px;padding:0 10px;font-size:13.5px;text-align:center;}
+  .book__tabs::after{content:"";flex:1000 1 0;height:0;}
 }
+@media (max-width:340px){ .book__tabs [role=tab]{padding:0 8px;font-size:13px;} }
 .rec{background:#FFFDF8;border-radius:6px;padding:14px 16px;box-shadow:0 2px 6px rgba(60,40,20,.12);}
 .rec__title{margin:0 0 4px;font-size:16px;font-weight:500;color:var(--brown);}
 .rec__list{list-style:none;margin:10px 0 6px;padding:0;display:grid;gap:8px;}
