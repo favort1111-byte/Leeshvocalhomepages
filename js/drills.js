@@ -210,15 +210,15 @@
       g.font = "11px 'Gmarket Sans', sans-serif"; g.textBaseline = "middle";
       for (m = lo; m <= hi; m++) {
         var yy = y(m), nat = LETTER[((m % 12) + 12) % 12].length === 1;
-        g.strokeStyle = targets[m] ? "rgba(61,220,132,.22)" : "rgba(255,255,255," + (nat ? .07 : .035) + ")";
+        g.strokeStyle = targets[m] ? "rgba(214,122,92,.3)" : "rgba(92,70,50," + (nat ? .11 : .05) + ")";
         g.lineWidth = 1; g.beginPath(); g.moveTo(L, yy); g.lineTo(w, yy); g.stroke();
         if (targets[m] || (nat && (span <= 13 || ((m % 12) + 12) % 12 === 0))) {
-          g.fillStyle = targets[m] ? "#bdf5d3" : "rgba(255,255,255,.45)";
+          g.fillStyle = targets[m] ? "#B4553A" : "#9a8a76";
           g.fillText(letter(m), 7, yy);
         }
       }
       var ph = x(tn, w, tn);
-      if (!frozen) { g.strokeStyle = "rgba(255,255,255,.28)"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(ph, TOP - 8); g.lineTo(ph, H); g.stroke(); }
+      if (!frozen) { g.strokeStyle = "rgba(60,45,30,.3)"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(ph, TOP - 8); g.lineTo(ph, H); g.stroke(); }
       var ph2 = Math.max(4, rowH * 0.62);
       tgs.forEach(function (t) {
         var x0 = x(t.t0, w, tn), x1 = t.t1 != null ? x(t.t1, w, tn) : (frozen ? x(frozen[1], w, tn) : w + 30);
@@ -226,12 +226,12 @@
         x0 = Math.max(x0, L + 2);
         var yy = y(t.m), live = t.t1 == null && !frozen;
         pill(g, x0, x1, yy, ph2);
-        g.fillStyle = t.hit ? "rgba(61,220,132,.55)" : (live && t.on ? "rgba(61,220,132,.4)" : "rgba(61,220,132,.14)");
+        g.fillStyle = t.hit ? "rgba(242,181,68,.6)" : (live && t.on ? "rgba(242,181,68,.45)" : "rgba(214,122,92,.12)");
         g.fill();
-        g.lineWidth = 2; g.strokeStyle = "#3ddc84";
-        if (live && t.on) { g.shadowColor = "#3ddc84"; g.shadowBlur = 14; }
+        g.lineWidth = 2; g.strokeStyle = t.hit || (live && t.on) ? "#E39B2A" : "#D67A5C";
+        if (live && t.on) { g.shadowColor = "rgba(242,181,68,.9)"; g.shadowBlur = 14; }
         g.stroke(); g.shadowBlur = 0;
-        if (t.label && x0 + 4 < w) { g.fillStyle = "#e8fff0"; g.font = "bold 12px 'Gmarket Sans', sans-serif"; g.fillText(t.label, x0 + 2, yy - ph2 / 2 - 9); g.font = "11px 'Gmarket Sans', sans-serif"; }
+        if (t.label && x0 + 4 < w) { g.fillStyle = "#7a4a3a"; g.font = "bold 12px 'Gmarket Sans', sans-serif"; g.fillText(t.label, x0 + 2, yy - ph2 / 2 - 9); g.font = "11px 'Gmarket Sans', sans-serif"; }
       });
       g.lineCap = "round"; g.lineJoin = "round";
       for (i = 1; i < pts.length; i++) {
@@ -240,13 +240,13 @@
         var xa = x(a.t, w, tn), xb = x(b.t, w, tn);
         if (xb < L || xa > w) continue;
         var ya = Math.max(TOP - 6, Math.min(H - 2, y(a.v))), yb = Math.max(TOP - 6, Math.min(H - 2, y(b.v)));
-        g.strokeStyle = b.ok ? "#7dffb0" : "#ffffff"; g.lineWidth = b.ok ? 3 : 2.4;
-        if (b.ok) { g.shadowColor = "#3ddc84"; g.shadowBlur = 8; }
+        g.strokeStyle = b.ok ? "#E39B2A" : "#1D4948"; g.lineWidth = b.ok ? 3.2 : 2.4;
+        if (b.ok) { g.shadowColor = "rgba(242,181,68,.8)"; g.shadowBlur = 8; }
         g.beginPath(); g.moveTo(xa, ya); g.lineTo(xb, yb); g.stroke(); g.shadowBlur = 0;
       }
       var last = pts[pts.length - 1];
       if (!frozen && last && last.v != null && tn - last.t < 150) {
-        g.fillStyle = last.ok ? "#3ddc84" : "#ffffff";
+        g.fillStyle = last.ok ? "#E39B2A" : "#1D4948";
         g.beginPath(); g.arc(ph, Math.max(TOP - 6, Math.min(H - 2, y(last.v))), 5.5, 0, Math.PI * 2); g.fill();
       }
     }
@@ -256,6 +256,7 @@
       target: function (m, label) {
         var t = now(), cur = tgs[tgs.length - 1];
         if (cur && cur.t1 == null) cur.t1 = t;
+        pts.push({ t: t, v: null, ok: false }); // 음이 바뀌면 선을 끊음 (앞 음을 새 음 옥타브로 옮겨 그리면 엉뚱한 세로줄이 생김)
         if (m != null) tgs.push({ t0: t, t1: null, m: m, label: label || "" });
         if (m != null && (lo == null || m - 2 < lo || m + 2 > hi)) { lo = Math.min(lo == null ? m - 3 : lo, m - 3); hi = Math.max(hi == null ? m + 3 : hi, m + 3); }
       },
@@ -493,25 +494,25 @@
       g.font = "11px 'Gmarket Sans', sans-serif"; g.textBaseline = "middle";
       for (m = lo; m <= hi; m++) {
         var on = m === a1 || m === a2;
-        g.strokeStyle = on ? "rgba(61,220,132,.22)" : "rgba(255,255,255,.05)"; g.lineWidth = 1;
+        g.strokeStyle = on ? "rgba(214,122,92,.3)" : "rgba(92,70,50,.08)"; g.lineWidth = 1;
         g.beginPath(); g.moveTo(L, y(m)); g.lineTo(w, y(m)); g.stroke();
-        if (on || hi - lo <= 8) { g.fillStyle = on ? "#bdf5d3" : "rgba(255,255,255,.4)"; g.fillText(letter(m), 7, y(m)); }
+        if (on || hi - lo <= 8) { g.fillStyle = on ? "#B4553A" : "#9a8a76"; g.fillText(letter(m), 7, y(m)); }
       }
       var ph = Math.max(6, Math.min(16, rowH * 0.7)), xa = L + (w - L) * 0.08, xb = L + (w - L) * 0.42, xc = L + (w - L) * 0.52, xd = L + (w - L) * 0.86;
       [[xa, xb, a1, "①"], [xc, xd, a2, "②"]].forEach(function (p) {
-        pill(g, p[0], p[1], y(p[2]), ph); g.fillStyle = "rgba(61,220,132,.4)"; g.fill(); g.strokeStyle = "#3ddc84"; g.lineWidth = 2; g.stroke();
-        g.fillStyle = "#e8fff0"; g.font = "bold 12px 'Gmarket Sans', sans-serif"; g.fillText(p[3] + " " + nm(p[2]), p[0] + 2, y(p[2]) + (p[2] >= Math.max(a1, a2) ? -ph / 2 - 9 : ph / 2 + 9)); g.font = "11px 'Gmarket Sans', sans-serif";
+        pill(g, p[0], p[1], y(p[2]), ph); g.fillStyle = "rgba(214,122,92,.22)"; g.fill(); g.strokeStyle = "#D67A5C"; g.lineWidth = 2; g.stroke();
+        g.fillStyle = "#7a4a3a"; g.font = "bold 12px 'Gmarket Sans', sans-serif"; g.fillText(p[3] + " " + nm(p[2]), p[0] + 2, y(p[2]) + (p[2] >= Math.max(a1, a2) ? -ph / 2 - 9 : ph / 2 + 9)); g.font = "11px 'Gmarket Sans', sans-serif";
       });
       var mx = (xb + xc) / 2;
-      g.strokeStyle = "#ffd166"; g.lineWidth = 2; g.setLineDash([4, 4]);
+      g.strokeStyle = "#1D4948"; g.lineWidth = 2; g.setLineDash([4, 4]);
       g.beginPath(); g.moveTo(mx, y(a1)); g.lineTo(mx, y(a2)); g.stroke(); g.setLineDash([]);
-      g.fillStyle = "#ffd166"; g.beginPath();
+      g.fillStyle = "#1D4948"; g.beginPath();
       var up = a2 > a1, ty = y(a2);
       g.moveTo(mx, ty); g.lineTo(mx - 5, ty + (up ? 8 : -8)); g.lineTo(mx + 5, ty + (up ? 8 : -8)); g.fill();
       g.font = "bold 12px 'Gmarket Sans', sans-serif";
       var lab = name + " · 반음 " + Math.abs(a2 - a1) + "개", lw = g.measureText(lab).width, ly = (y(a1) + y(a2)) / 2;
-      g.fillStyle = "rgba(15,21,19,.85)"; g.fillRect(mx + 6, ly - 9, lw + 8, 18);
-      g.fillStyle = "#ffd166"; g.fillText(lab, mx + 10, ly);
+      g.fillStyle = "rgba(255,251,243,.95)"; g.fillRect(mx + 6, ly - 9, lw + 8, 18);
+      g.fillStyle = "#1D4948"; g.fillText(lab, mx + 10, ly);
     }
     setTimeout(draw, 0);
     if (window.ResizeObserver) new ResizeObserver(draw).observe(wrap);
@@ -602,28 +603,28 @@
       if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(H * dpr); cv.style.height = H + "px"; }
       g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, H);
       var x = function (t) { return L + (t - t0) / (t1 - t0) * (w - L - R2); };
-      g.fillStyle = "rgba(255,255,255,.06)"; g.fillRect(x(t0), 14, x(t0 + 4 * beat) - x(t0), H - 30);
-      g.font = "11px 'Gmarket Sans', sans-serif"; g.textBaseline = "middle"; g.fillStyle = "rgba(255,255,255,.5)";
+      g.fillStyle = "rgba(92,70,50,.06)"; g.fillRect(x(t0), 14, x(t0 + 4 * beat) - x(t0), H - 30);
+      g.font = "11px 'Gmarket Sans', sans-serif"; g.textBaseline = "middle"; g.fillStyle = "#9a8a76";
       g.fillText("듣기만", x(t0) + 6, 22);
       for (var i = 0; i <= 12; i++) {
         var bx = x(t0 + i * beat);
-        g.strokeStyle = i % 4 === 0 ? "rgba(255,255,255,.35)" : "rgba(255,255,255,.1)"; g.lineWidth = i % 4 === 0 ? 1.5 : 1;
+        g.strokeStyle = i % 4 === 0 ? "rgba(92,70,50,.35)" : "rgba(92,70,50,.12)"; g.lineWidth = i % 4 === 0 ? 1.5 : 1;
         g.beginPath(); g.moveTo(bx, 14); g.lineTo(bx, H - 16); g.stroke();
-        if (i < 12) { g.fillStyle = "rgba(255,255,255,.4)"; g.fillText(String(i % 4 + 1), bx + 3, H - 8); }
+        if (i < 12) { g.fillStyle = "#9a8a76"; g.fillText(String(i % 4 + 1), bx + 3, H - 8); }
       }
       expect.forEach(function (e) {
         var hit = taps.some(function (t) { return Math.abs(t - e) <= tol; });
         var a = x(e - tol), b = x(e + tol);
         pill(g, a, b, MID, 16);
-        g.fillStyle = hit ? "rgba(61,220,132,.5)" : (e < now - tol ? "rgba(255,120,90,.12)" : "rgba(61,220,132,.14)"); g.fill();
-        g.strokeStyle = hit ? "#3ddc84" : (e < now - tol ? "rgba(255,140,110,.6)" : "rgba(61,220,132,.7)"); g.lineWidth = 1.5; g.stroke();
+        g.fillStyle = hit ? "rgba(242,181,68,.55)" : (e < now - tol ? "rgba(217,83,79,.1)" : "rgba(214,122,92,.12)"); g.fill();
+        g.strokeStyle = hit ? "#E39B2A" : (e < now - tol ? "rgba(217,83,79,.55)" : "#D67A5C"); g.lineWidth = 1.5; g.stroke();
       });
       taps.forEach(function (t) {
-        var e = near(t), d = t - e, ok = Math.abs(d) <= tol, col = ok ? (Math.abs(d) < tol * 0.4 ? "#3ddc84" : (d < 0 ? "#7cc7ff" : "#ffb35c")) : "#ff6b6b";
+        var e = near(t), d = t - e, ok = Math.abs(d) <= tol, col = ok ? (Math.abs(d) < tol * 0.4 ? "#1D4948" : (d < 0 ? "#3D7CC9" : "#E08A1E")) : "#D9534F";
         var yy = MID + (ok ? 0 : (d < 0 ? -18 : 18));
         g.fillStyle = col; g.beginPath(); g.arc(x(t), yy, 5, 0, Math.PI * 2); g.fill();
       });
-      if (!frozen && now >= t0 && now <= t1) { g.strokeStyle = "#ffd166"; g.lineWidth = 2; g.beginPath(); g.moveTo(x(now), 8); g.lineTo(x(now), H - 14); g.stroke(); }
+      if (!frozen && now >= t0 && now <= t1) { g.strokeStyle = "#E39B2A"; g.lineWidth = 2; g.beginPath(); g.moveTo(x(now), 8); g.lineTo(x(now), H - 14); g.stroke(); }
     }
     if (window.ResizeObserver) new ResizeObserver(draw).observe(wrap);
     return { node: wrap, tap: function (t) { taps.push(t); }, draw: draw, freeze: function () { frozen = true; draw(); return wrap; } };

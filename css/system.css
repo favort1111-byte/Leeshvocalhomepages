@@ -1401,19 +1401,19 @@ textarea.ip__in{resize:vertical;line-height:1.6}
 .dr__lvhint{margin:0 0 10px;font-size:13px;color:var(--sys-muted);}
 
 /* 기본기 연습 음정 그래프 (원장님 2026-12-11 "목소리가 들리는 걸 사진처럼 시각화", js/drills.js roll · ivPic · rhythmLane) */
-.dr__roll{position:relative;margin:8px 0 10px;border-radius:14px;background:#0f1513;box-shadow:inset 0 0 0 1px rgba(61,220,132,.18);overflow:hidden;}
+.dr__roll{position:relative;margin:8px 0 10px;border-radius:14px;background:#FFFBF3;box-shadow:inset 0 0 0 1px #EADCC4;overflow:hidden;}
 .dr__roll canvas{display:block;width:100%;}
 .dr__rollchips{position:absolute;top:8px;right:8px;display:flex;gap:6px;align-items:center;}
-.dr__rollacc{min-width:44px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.08);color:#fff;font-size:13px;font-weight:700;text-align:center;}
-.dr__rollmic{display:flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;border:1px solid rgba(61,220,132,.5);color:#3ddc84;font-size:12px;}
+.dr__rollacc{min-width:44px;padding:4px 10px;border-radius:999px;background:#1D4948;color:#fff;font-size:13px;font-weight:700;text-align:center;}
+.dr__rollmic{display:flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;border:1px solid rgba(29,73,72,.45);color:#1D4948;background:#fff;font-size:12px;}
 .dr__rollmic b{font-weight:400;}
-.dr__rollmeter{display:block;width:34px;height:5px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden;}
-.dr__rollmeter i{display:block;height:100%;width:0;background:#3ddc84;transition:width .08s linear;}
-.dr__rollnote{position:absolute;top:10px;left:12px;margin:0;color:#9fe3b8;font-size:13px;}
+.dr__rollmeter{display:block;width:34px;height:5px;border-radius:3px;background:rgba(29,73,72,.12);overflow:hidden;}
+.dr__rollmeter i{display:block;height:100%;width:0;background:#E39B2A;transition:width .08s linear;}
+.dr__rollnote{position:absolute;top:10px;left:12px;margin:0;color:#B4553A;font-size:13px;font-weight:700;}
 .dr__roll.is-frozen .dr__rollmic{display:none;}
 .dr__roll--iv,.dr__roll--rh{padding:0;}
-.dr__rolllegend{margin:0;padding:0 12px 8px;font-size:12px;color:rgba(255,255,255,.65);display:flex;flex-wrap:wrap;gap:4px 10px;}
-.dr__rolllegend .is-ok{color:#3ddc84;}.dr__rolllegend .is-early{color:#7cc7ff;}.dr__rolllegend .is-late{color:#ffb35c;}.dr__rolllegend .is-miss{color:#ff8a7a;}
+.dr__rolllegend{margin:0;padding:0 12px 8px;font-size:12px;color:#7a6a58;display:flex;flex-wrap:wrap;gap:4px 10px;}
+.dr__rolllegend .is-ok{color:#1D4948;}.dr__rolllegend .is-early{color:#3D7CC9;}.dr__rolllegend .is-late{color:#E08A1E;}.dr__rolllegend .is-miss{color:#D9534F;}
 .dr__meter--text .dr__bar{display:none;}
 .dr__meter--text .dr__read{margin-top:2px;}
 .dr__pichead{margin:10px 0 0;font-size:13px;font-weight:700;color:var(--sys-muted);}
