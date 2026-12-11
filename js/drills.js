@@ -181,6 +181,17 @@
     g.arc(x0 + r, y, r, Math.PI / 2, Math.PI * 1.5);
     g.closePath();
   }
+  function beat(t, ok) {
+    var wave = Math.sin(t / 1000 * Math.PI * 2 * 3.2) * 0.22;
+    if (!ok) return wave;
+    var p = (t % 800) / 800;
+    if (p > 0.40 && p < 0.44) return -0.25 * (p - 0.40) / 0.04;
+    if (p >= 0.44 && p < 0.48) return -0.25 + 1.25 * (p - 0.44) / 0.04;
+    if (p >= 0.48 && p < 0.52) return 1 - 1.55 * (p - 0.48) / 0.04;
+    if (p >= 0.52 && p < 0.56) return -0.55 + 0.55 * (p - 0.52) / 0.04;
+    if (p >= 0.66 && p < 0.82) return Math.sin((p - 0.66) / 0.16 * Math.PI) * 0.28;
+    return wave * 0.4;
+  }
   function roll(o) {
     o = o || {};
     var wrap = el("div", "dr__roll"), cv = document.createElement("canvas"), g = cv.getContext("2d");
@@ -190,7 +201,7 @@
     var note = el("p", "dr__rollnote", "");
     wrap.appendChild(cv); wrap.appendChild(chips); wrap.appendChild(note);
     var H = o.height || 230, PPS = o.pps || 70, L = 38, TOP = 40, BOT = 12;
-    var pts = [], tgs = [], tol = o.tol || 30, lo = o.lo, hi = o.hi, frozen = null;
+    var pts = [], tgs = [], pings = [], tol = o.tol || 30, lo = o.lo, hi = o.hi, frozen = null;
     function now() { return performance.now(); }
     function y(v) { return TOP + (hi + 0.5 - v) / (hi - lo + 1) * (H - TOP - BOT); }
     function x(t, w, tn) {
@@ -228,26 +239,64 @@
         pill(g, x0, x1, yy, ph2);
         g.fillStyle = t.hit ? "rgba(242,181,68,.6)" : (live && t.on ? "rgba(242,181,68,.45)" : "rgba(214,122,92,.12)");
         g.fill();
-        g.lineWidth = 2; g.strokeStyle = t.hit || (live && t.on) ? "#E39B2A" : "#D67A5C";
-        if (live && t.on) { g.shadowColor = "rgba(242,181,68,.9)"; g.shadowBlur = 14; }
+        var beatK = live && t.on ? 0.5 + 0.5 * Math.sin(tn / 95) : 0;
+        g.lineWidth = 2 + beatK * 1.6; g.strokeStyle = t.hit || (live && t.on) ? "#E39B2A" : "#D67A5C";
+        if (live && t.on) { g.shadowColor = "rgba(242,181,68,.9)"; g.shadowBlur = 8 + beatK * 14; }
         g.stroke(); g.shadowBlur = 0;
+        if (!frozen && t.hitAt && tn - t.hitAt < 700) { // 맞힌 순간 반짝 터짐
+          var hk = (tn - t.hitAt) / 700, hx = Math.min(x1, w - 10);
+          for (var k = 0; k < 10; k++) {
+            var an = k / 10 * Math.PI * 2, rr = 6 + hk * 26;
+            g.globalAlpha = 1 - hk; g.fillStyle = k % 2 ? "#E39B2A" : "#D67A5C";
+            g.beginPath(); g.arc(hx + Math.cos(an) * rr, yy + Math.sin(an) * rr, 3 * (1 - hk) + 1, 0, Math.PI * 2); g.fill();
+          }
+          g.globalAlpha = 1;
+        }
         if (t.label && x0 + 4 < w) { g.fillStyle = "#7a4a3a"; g.font = "bold 12px 'Gmarket Sans', sans-serif"; g.fillText(t.label, x0 + 2, yy - ph2 / 2 - 9); g.font = "11px 'Gmarket Sans', sans-serif"; }
       });
       g.lineCap = "round"; g.lineJoin = "round";
       for (i = 1; i < pts.length; i++) {
         var a = pts[i - 1], b = pts[i];
-        if (a.v == null || b.v == null || b.t - a.t > 180) continue;
+        if (a.v == null || b.v == null || b.t - a.t > 180 || Math.abs(b.v - a.v) > 2.5) continue;
+        var z = pts[i - 2], z2 = pts[i + 1]; // 1~2프레임짜리 튀는 소리(소리 시작 · 끝 잡음)는 안 그림
+        if ((!z || z.v == null || Math.abs(a.v - z.v) > 2.5) && (!z2 || z2.v == null || Math.abs(z2.v - b.v) > 2.5)) continue;
+        if (b.v < lo - 0.6 || b.v > hi + 0.6) continue;
         var xa = x(a.t, w, tn), xb = x(b.t, w, tn);
         if (xb < L || xa > w) continue;
         var ya = Math.max(TOP - 6, Math.min(H - 2, y(a.v))), yb = Math.max(TOP - 6, Math.min(H - 2, y(b.v)));
+        var fade = frozen ? 1 : Math.max(0.22, 1 - (tn - b.t) / (((w - L) * 0.32) / PPS * 1000));
+        g.globalAlpha = fade;
         g.strokeStyle = b.ok ? "#E39B2A" : "#1D4948"; g.lineWidth = b.ok ? 3.2 : 2.4;
         if (b.ok) { g.shadowColor = "rgba(242,181,68,.8)"; g.shadowBlur = 8; }
         g.beginPath(); g.moveTo(xa, ya); g.lineTo(xb, yb); g.stroke(); g.shadowBlur = 0;
+        if (!frozen && b.a) { // 심장 박동 모니터처럼: 소리 크기만큼 뛰고, 음 안이면 '쿵' 하고 솟음
+          var n = Math.max(2, Math.ceil((xb - xa) / 2));
+          g.globalAlpha = fade * 0.9; g.lineWidth = 1.6; g.strokeStyle = b.ok ? "#C97A12" : "#3E7A78";
+          g.beginPath();
+          for (var k2 = 0; k2 <= n; k2++) {
+            var f = k2 / n, tt = a.t + (b.t - a.t) * f, amp2 = a.a + (b.a - a.a) * f;
+            var px = xa + (xb - xa) * f, py = ya + (yb - ya) * f - beat(tt, b.ok) * amp2 * (b.ok ? 1.6 : 1);
+            if (k2) g.lineTo(px, py); else g.moveTo(px, py);
+          }
+          g.stroke();
+        }
+        g.globalAlpha = 1;
       }
       var last = pts[pts.length - 1];
       if (!frozen && last && last.v != null && tn - last.t < 150) {
+        var hy = Math.max(TOP - 6, Math.min(H - 2, y(last.v)));
+        pings.forEach(function (p) {
+          var age = tn - p.t; if (age > 900) return;
+          var k3 = age / 900;
+          g.globalAlpha = (1 - k3) * 0.7; g.strokeStyle = p.ok ? "#E39B2A" : "#1D4948"; g.lineWidth = 2 * (1 - k3) + 0.5;
+          g.beginPath(); g.arc(ph, hy, 6 + k3 * 24, 0, Math.PI * 2); g.stroke();
+        });
+        g.globalAlpha = 1;
+        var pr = 5.5 + 1.8 * Math.max(0, Math.sin(tn / 95));
         g.fillStyle = last.ok ? "#E39B2A" : "#1D4948";
-        g.beginPath(); g.arc(ph, Math.max(TOP - 6, Math.min(H - 2, y(last.v))), 5.5, 0, Math.PI * 2); g.fill();
+        if (last.ok) { g.shadowColor = "rgba(242,181,68,.9)"; g.shadowBlur = 12; }
+        g.beginPath(); g.arc(ph, hy, pr, 0, Math.PI * 2); g.fill(); g.shadowBlur = 0;
+        g.fillStyle = "#fff"; g.beginPath(); g.arc(ph, hy, pr * 0.38, 0, Math.PI * 2); g.fill();
       }
     }
     var api = {
@@ -260,14 +309,17 @@
         if (m != null) tgs.push({ t0: t, t1: null, m: m, label: label || "" });
         if (m != null && (lo == null || m - 2 < lo || m + 2 > hi)) { lo = Math.min(lo == null ? m - 3 : lo, m - 3); hi = Math.max(hi == null ? m + 3 : hi, m + 3); }
       },
-      hit: function () { var cur = tgs[tgs.length - 1]; if (cur) cur.hit = true; },
+      hit: function () { var cur = tgs[tgs.length - 1]; if (cur) { cur.hit = true; cur.hitAt = now(); } },
       // 들린 소리 (st = 반음 단위 높이, 없으면 null) · 목표 음 쪽 옥타브로 옮겨 그림
       push: function (st, target, rms) {
-        var cur = tgs[tgs.length - 1], v = null, ok = false;
+        var cur = tgs[tgs.length - 1], v = null, ok = false, t = now();
         if (st != null && target != null) { var c = centsTo(st, target); v = target + c / 100; ok = Math.abs(c) <= tol; }
         else if (st != null) v = st;
         if (cur && cur.t1 == null) cur.on = ok;
-        pts.push({ t: now(), v: v, ok: ok });
+        pts.push({ t: t, v: v, ok: ok, a: v != null ? Math.min(9, 2 + (rms || 0) * 120) : 0 });
+        // 소리가 나는 동안 머리에서 고리가 퍼짐 (맥박처럼, 음 안이면 더 자주)
+        if (v != null && (!pings.length || t - pings[pings.length - 1].t > (ok ? 520 : 820))) pings.push({ t: t, ok: ok });
+        if (pings.length > 8) pings.shift();
         if (pts.length > 9000) pts.splice(0, 1000);
         if (rms != null) micBar.style.width = Math.min(100, Math.round(rms * 900)) + "%";
       },
@@ -437,6 +489,7 @@
           R.acc(r.ok + " / " + notes.length);
           if (r.i >= notes.length) return finish();
           R.target(notes[r.i], nm(notes[r.i]));
+          startAt = Infinity; // 다음 피아노 음(play)이 정함
           head.textContent = (r.i + 1) + " / " + notes.length + " — 잘 듣고…";
           r.timer = setTimeout(play, 600);
         }
