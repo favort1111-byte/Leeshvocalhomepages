@@ -61,6 +61,8 @@
     // phones: the tab row scrolls sideways, so bring the chosen tab into view
     if (name === "msgs" && !scene.hidden) markMsgsRead();
     if (name === "suggest") markRepliesSeen();
+    // 기본기 연습 (원장님 2026-12-11, js/drills.js): 들어오면 그리고, 다른 탭으로 가면 마이크 · 소리를 멈춤
+    if (window.LeeshDrills) { if (name === "drills") LeeshDrills.render(scene.querySelector("#myDrills")); else LeeshDrills.stop(); }
     var t = scene.querySelector('[data-book-tab="' + name + '"]'), row = t && t.parentNode;
     if (row && row.scrollWidth > row.clientWidth) row.scrollLeft = t.offsetLeft - row.offsetLeft - 12;
   }
@@ -1798,6 +1800,26 @@
   scene.querySelectorAll("[data-book-tab]").forEach(function (tab) {
     tab.addEventListener("click", function () { showTab(tab.getAttribute("data-book-tab")); });
   });
+  if (!window.LeeshDrills) scene.querySelectorAll('[data-book-tab="drills"], [data-book-page="drills"]').forEach(function (n) { n.remove(); });
+  // 폴더를 닫으면(바탕화면으로 · 뒤로 가기 어느 쪽이든 scene이 hidden이 됨) 기본기 연습 마이크도 끔
+  else if (window.MutationObserver) new MutationObserver(function () { if (scene.hidden) LeeshDrills.stop(); }).observe(scene, { attributes: true, attributeFilter: ["hidden"] });
+
+  // 기본기 연습 결과 → 연습 일지 칸 (js/drills.js "연습 일지에 넣기"): 오늘 일지 쓰기 칸 "오늘 연습한 것"에 줄을 더하고 그 탭으로.
+  // 저장은 학생이 '일지 쓰기'를 눌러야 됨 (그래야 담당 선생님이 봄, 서버는 원래 member_log_save 그대로)
+  window.LeeshLogDraft = function (text) {
+    showTab("logs");
+    var f = scene.querySelector("#myLogs .fold__form--log");
+    var did = f && f.querySelector('textarea[name="did"]');
+    if (!did) return;
+    var day = f.querySelector('input[name="day"]');
+    if (day) day.value = todayKst();
+    did.value = (did.value ? did.value.replace(/\s+$/, "") + "\n" : "") + text;
+    did.value = did.value.slice(0, did.maxLength > 0 ? did.maxLength : 1000);
+    var note = f.querySelector(".sys-msg");
+    if (note) { note.textContent = "기본기 연습 결과를 넣었어요. 더 적고 '일지 쓰기'를 누르면 저장돼요."; note.className = "sys-msg sys-msg--ok"; }
+    f.scrollIntoView({ block: "start", behavior: "smooth" });
+    try { did.focus({ preventScroll: true }); } catch (e) { did.focus(); }
+  };
 
   // Refresh each time the folder opens, so a note written a minute ago shows up.
   // A link like index.html#evals opens the folder on that tab (js/scene.js passes it on).

@@ -1349,3 +1349,53 @@ textarea.ip__in{resize:vertical;line-height:1.6}
 .ip__moved[hidden],.cn__moved[hidden]{display:none}
 .cn__moved{margin:0 0 8px}
 @media print{.ip__moved{display:none}}
+
+/* 기본기 연습 (원장님 2026-12-11, js/drills.js — 내 폴더 "기본기 연습" 탭) */
+.dr__top{margin:0 0 14px;}
+.dr__lede{margin:0 0 10px;font-size:15px;line-height:1.6;}
+.dr__chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px;}
+.dr__lbl{font-size:13px;color:var(--sys-muted);margin-right:4px;}
+.sys-btn.dr__chip{min-height:38px;padding:0 14px;border:1px solid var(--sys-line);background:#fff;color:var(--sys-ink);font-size:14px;}
+.sys-btn.dr__chip[aria-pressed="true"]{background:var(--sys-accent);border-color:var(--sys-accent);color:#fff;}
+.dr__cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:0 0 14px;}
+.dr__card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-height:96px;padding:14px;border:1px solid var(--sys-line);border-radius:12px;background:var(--sys-card);color:var(--sys-ink);font:inherit;text-align:left;cursor:pointer;}
+.dr__card b{font-size:16px;}
+.dr__card span:last-child{font-size:13px;color:var(--sys-muted);line-height:1.4;}
+.dr__card[aria-pressed="true"]{border-color:var(--sys-accent);box-shadow:0 0 0 2px var(--sys-accent) inset;}
+.dr__emoji{font-size:24px;line-height:1;}
+.dr__panel:empty{display:none;}
+.dr__panel{padding:16px;border-radius:12px;background:#fff;border:1px solid var(--sys-line);margin:0 0 14px;}
+.dr__h{margin:0 0 8px;font-size:18px;}
+.dr__how{margin:0 0 12px;font-size:14px;line-height:1.6;color:var(--sys-muted);}
+.dr__stage{margin-top:14px;}
+.dr__big{margin:0 0 10px;font-size:22px;font-weight:700;text-align:center;}
+.dr__meter{margin:0 0 12px;}
+.dr__bar{position:relative;height:18px;border-radius:999px;background:linear-gradient(90deg,#f1d6cf 0%,#fbf1e8 35%,#dff0e4 42%,#dff0e4 58%,#fbf1e8 65%,#f1d6cf 100%);}
+.dr__mid{position:absolute;left:50%;top:-4px;bottom:-4px;width:2px;background:var(--sys-ok);}
+.dr__pin{position:absolute;left:50%;top:-6px;width:6px;height:30px;margin-left:-3px;border-radius:3px;background:var(--sys-ink);transition:left .08s linear;}
+.dr__meter.is-ok .dr__pin{background:var(--sys-ok);}
+.dr__read{margin:6px 0 0;text-align:center;font-size:14px;color:var(--sys-muted);}
+.dr__meter.is-ok .dr__read{color:var(--sys-ok);font-weight:700;}
+.dr__btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;}
+.sys-btn.dr__ghost{background:#fff;border:1px solid var(--sys-line);color:var(--sys-ink);}
+.dr__answers{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;margin:10px 0;}
+.sys-btn.dr__ans{background:#fff;border:1px solid var(--sys-line);color:var(--sys-ink);min-height:48px;padding:0 6px;white-space:nowrap;}
+.sys-btn.dr__ans.is-ok{background:var(--sys-ok);border-color:var(--sys-ok);color:#fff;}
+.sys-btn.dr__ans.is-no{background:var(--sys-error);border-color:var(--sys-error);color:#fff;}
+.sys-btn.dr__pad{display:block;width:100%;min-height:140px;font-size:28px;border-radius:16px;touch-action:manipulation;user-select:none;-webkit-user-select:none;}
+.dr__pad.is-hit{animation:drHit .15s ease-out;}
+@keyframes drHit{from{transform:scale(.96);filter:brightness(1.2);}to{transform:none;filter:none;}}
+.dr__result{padding:14px;border-radius:12px;background:rgba(46,107,69,.08);}
+.dr__line{margin:0 0 8px;font-size:16px;font-weight:700;line-height:1.5;}
+.dr__tip{margin:0 0 6px;font-size:14px;line-height:1.6;}
+.dr__today:empty{display:none;}
+.dr__today{padding:14px;border-radius:12px;background:var(--sys-card);border:1px dashed var(--sys-line);}
+.dr__todayh{margin:0 0 6px;font-weight:700;}
+.dr__today ul{margin:0 0 10px;padding-left:20px;font-size:14px;line-height:1.6;}
+@media (max-width:700px){.dr__cards{grid-template-columns:repeat(2,1fr);}.dr__card{min-height:84px;padding:12px;}.dr__panel{padding:12px;}}
+@media (prefers-reduced-motion:reduce){.dr__pin{transition:none;}.dr__pad.is-hit{animation:none;}}
+/* 기본기 연습 난이도 (초급 · 중급 · 고급) */
+.dr__level{margin-bottom:4px;}
+.sys-btn.dr__chip--beg[aria-pressed="true"]{background:#2f8f5b;border-color:#2f8f5b;}
+.sys-btn.dr__chip--adv[aria-pressed="true"]{background:#b4462f;border-color:#b4462f;}
+.dr__lvhint{margin:0 0 10px;font-size:13px;color:var(--sys-muted);}

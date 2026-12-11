@@ -322,6 +322,44 @@ async function passConsent(page, wait) {
     await ctx.close();
   }
 
+  // 14. 기본기 연습 (원장님 2026-12-11, js/drills.js — 지금은 미리보기에만, 실제 첫 화면엔 탭이 없음)
+  console.log('\n14. 내 폴더: 기본기 연습');
+  {
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage();
+    const errs = []; page.on('pageerror', (e) => errs.push(e.message));
+    const wait = (ms) => page.waitForTimeout(ms);
+    await enter(page, base, wait); await passConsent(page, wait);
+    const has = await page.locator('[data-book-tab="drills"]').count();
+    if (!has) console.log('  (이 사본에는 기본기 연습 탭이 없어서 건너뜀)');
+    else {
+      await page.locator('[data-book-tab="drills"]').click(); await wait(400);
+      check('연습 카드 4개', (await page.locator('#myDrills .dr__card').count()) === 4);
+      check('가로 넘침 없음 (360px)', (await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0);
+      const small = await page.$$eval('#myDrills button', (a) => a.filter((b) => b.offsetParent && b.getBoundingClientRect().height < 36).length);
+      check('버튼 높이 36px 이상', small === 0, small + '개가 작음');
+      await page.locator('#myDrills .dr__card', { hasText: '음정 맞히기' }).click(); await wait(300);
+      await page.locator('#myDrills .dr__panel button', { hasText: '시작' }).click(); await wait(500);
+      const ans = await page.locator('#myDrills .dr__ans').count();
+      check('음정 맞히기: 보기 버튼이 나옴', ans >= 4, ans + '개');
+      await page.locator('#myDrills .dr__ans').first().click(); await wait(300);
+      const said = await page.locator('#myDrills .dr__stage .dr__read').innerText();
+      check('음정 맞히기: 고르면 정답 안내', /정답/.test(said), said);
+      check('보기 버튼 넘침 없음', (await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0);
+      await page.locator('#myDrills .dr__card', { hasText: '리듬 연습' }).click(); await wait(300);
+      check('리듬 연습: 빠르기 · 음표 고르기', (await page.locator('#myDrills .dr__panel .dr__chip').count()) >= 4);
+      await page.locator('#myDrills .dr__card', { hasText: '롱톤' }).click(); await wait(300);
+      check('롱톤: 음 고르기 · 시작 버튼', (await page.locator('#myDrills .dr__panel .dr__chip').count()) >= 3 && (await page.locator('#myDrills .dr__panel button', { hasText: '시작' }).count()) === 1);
+      await page.evaluate(() => window.LeeshLogDraft('[기본기 연습] 검사용 줄')); await wait(500);
+      const log = await page.evaluate(() => { const t = document.querySelector('#myLogs textarea[name="did"]'); const tab = document.querySelector('[data-book-tab="logs"]'); return { v: t ? t.value : null, on: tab && tab.getAttribute('aria-selected') }; });
+      check('연습 일지에 넣기: 일지 칸에 줄이 들어가고 그 탭으로', log.v != null && /검사용 줄/.test(log.v) && log.on === 'true', JSON.stringify(log));
+      await page.locator('[data-book-tab="drills"]').click(); await wait(300);
+      check('다시 열어도 화면 그대로', (await page.locator('#myDrills .dr__card').count()) === 4);
+    }
+    check('자바스크립트 오류 없음', !errs.length, errs.slice(0, 3).join(' | '));
+    await ctx.close();
+  }
+
   // 12. 내 폴더가 열려 있을 때 뒤의 첫 화면이 같이 스크롤되지 않음 (학생 의견 2026-12-08 "레슨 노트를 내리면 홈페이지도 같이 내려가서 렉")
   console.log('\n12. 내 폴더: 뒤 화면 스크롤 잠금 · 눈 장식 쉼');
   {

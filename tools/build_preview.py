@@ -28,6 +28,12 @@ for page in PAGES:
         html = html.replace("</body>", '<script src="js/newyear.js"></script>\n</body>', 1)
         if page == "index.html":  # 해돋이 언덕 해 → 3D 설날 마을 (js/newyear3d.js, 원장님 2026-12-08)
             html = html.replace("</body>", '<script src="js/newyear3d.js"></script>\n</body>', 1)
+    if page == "index.html" and not EXPLAIN:  # 기본기 연습 (js/drills.js, 원장님 2026-12-11): 실제 홈페이지엔 아직 안 넣음 → 작업 현황 미리보기의 내 폴더에만 탭 · 칸 · 스크립트
+        for a, b in (('          <button type="button" role="tab" aria-selected="false" data-book-tab="logs">', '          <button type="button" role="tab" aria-selected="false" data-book-tab="drills">기본기 연습</button>\n'),
+                     ('        <div class="book__page" data-book-page="logs" id="myLogs" hidden></div>', '        <div class="book__page" data-book-page="drills" id="myDrills" hidden></div>\n'),
+                     ('<script src="js/mynotes.js"></script>', '<script src="js/drills.js"></script>\n')):
+            assert html.count(a) == 1, a
+            html = html.replace(a, b + a, 1)
     if page == "index.html":  # names the preview in the artifact gallery
         html = html.replace("<title>이송희보컬레슨 | 강남 선릉역 1:1 보컬학원</title>", "<title>" + ("이송희보컬레슨 체험 (설명용)" if EXPLAIN else "이송희보컬레슨 작업 현황") + "</title>")
     open(os.path.join(out, page), "w").write(html)
