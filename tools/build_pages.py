@@ -237,6 +237,7 @@ MY_FOLDER = """  <section class="scene scene--book" id="scene-me" role="dialog" 
           <button type="button" role="tab" aria-selected="false" data-book-tab="recs">노래 추천</button>
           <button type="button" role="tab" aria-selected="false" data-book-tab="videos">영상 추천</button>
           <button type="button" role="tab" aria-selected="false" data-book-tab="songs">레퍼토리</button>
+          <button type="button" role="tab" aria-selected="false" data-book-tab="drills">기본기 연습</button>
           <button type="button" role="tab" aria-selected="false" data-book-tab="logs">연습 일지</button>
           <button type="button" role="tab" aria-selected="false" data-book-tab="reviews" hidden>오디션 후기</button>
           <button type="button" role="tab" aria-selected="false" data-book-tab="partners">제휴 업체</button>
@@ -252,6 +253,7 @@ MY_FOLDER = """  <section class="scene scene--book" id="scene-me" role="dialog" 
         <div class="book__page" data-book-page="recs" id="myRecs" hidden></div>
         <div class="book__page" data-book-page="videos" id="myVideos" hidden></div>
         <div class="book__page" data-book-page="songs" id="mySongs" hidden></div>
+        <div class="book__page" data-book-page="drills" id="myDrills" hidden></div>
         <div class="book__page" data-book-page="logs" id="myLogs" hidden></div>
         <div class="book__page" data-book-page="reviews" id="myReviews" hidden></div>
         <div class="book__page" data-book-page="partners" id="myPartners" hidden></div>
@@ -332,7 +334,7 @@ home = (head("이송희보컬레슨 | 강남 선릉역 1:1 보컬학원",
         + SR.format("이송희보컬레슨 — 강남 선릉역 1:1 보컬학원") + "\n"
         + nav("home", "light") + "\n"
         + wavebed()
-        + '  <div class="icons">\n' + home_icons + "\n  </div>\n" + MY_FOLDER + "</main>\n" + foot("scene", "signin", "richtext", "grid", "photos", "evalcard", "visitrules", "roomrules", "mynotes", "newsbadge", "popup", "wishdata", "wishtree", "wish3d", "xsnow"))
+        + '  <div class="icons">\n' + home_icons + "\n  </div>\n" + MY_FOLDER + "</main>\n" + foot("scene", "signin", "richtext", "grid", "photos", "evalcard", "visitrules", "roomrules", "drills", "mynotes", "newsbadge", "popup", "wishdata", "wishtree", "wish3d", "xsnow"))
 
 # ---------- ABOUT (reference 800x797) ----------
 def ph(left, top, w, h, i, kind, rot, z=1, alt=""):
@@ -561,7 +563,7 @@ consult = (head("Consult | 이송희보컬레슨",
            + '  <div class="icons">\n' + consult_icons + "\n  </div>\n"
            + CONSULT_FORM
            + MY_FOLDER
-           + "</main>\n" + foot("scene", "signin", "richtext", "grid", "photos", "evalcard", "visitrules", "roomrules", "mynotes"))
+           + "</main>\n" + foot("scene", "signin", "richtext", "grid", "photos", "evalcard", "visitrules", "roomrules", "drills", "mynotes"))
 
 # ---------- BOOKING (practice rooms, paper theme) ----------
 booking = (head("Booking | 이송희보컬레슨",
