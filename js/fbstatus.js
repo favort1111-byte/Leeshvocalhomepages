@@ -33,6 +33,7 @@
   function render(box, load, month, call) {
     box.textContent = "";
     box.classList.add("fbs");
+    box.classList.remove("fbs--editing");
     box.appendChild(el("p", "sys-note", "불러오는 중…"));
     load(month || null).then(function (d) {
       box.textContent = "";
@@ -121,7 +122,9 @@
                 var w = el("button", "sys-link fbs__write", x.result ? "📝 결과 보기 · 고치기" : "✍️ 결과 쓰기");
                 w.type = "button";
                 w.addEventListener("click", function () {
-                  var done = function (changed) { pad.textContent = ""; if (changed) render(box, load, d.month, call); };
+                  // 결과를 쓰는 동안은 두 칸(신청 | 미신청)을 한 칸으로 → 시트가 넓게 (원장님 2026-12-15 "칸이 너무 작아")
+                  box.classList.add("fbs--editing");
+                  var done = function (changed) { pad.textContent = ""; if (!box.querySelector(".fbs__pad:not(:empty)")) box.classList.remove("fbs--editing"); if (changed) render(box, load, d.month, call); };
                   if (!x.result) { LeeshConsultNote.edit(pad, { call: call, member: m.member, name: m.name, booking: x, onDone: done }); return; }
                   pad.textContent = "불러오는 중…";
                   call("consult_notes_of", { p_member: m.member }).then(function (r) {
