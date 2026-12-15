@@ -45,6 +45,12 @@
         if (!g) { g = genBy[o.member] = { member: o.member, name: o.name, teacher: o.teacher, status: o.status, kakao: true, bookings: [] }; gen.push(g); }
         g.bookings.push(o);
       });
+      // 날짜순 (원장님 2026-12-15 "순서를 날짜별로"): 학생마다 가장 이른 컨설팅 시간 순서로
+      function first(m) { var t = Infinity; (m.bookings || []).forEach(function (x) { var v = new Date(x.at).getTime(); if (v < t) t = v; }); return t; }
+      function byDate(a, b) { return first(a) - first(b) || String(a.name || "").localeCompare(String(b.name || ""), "ko"); }
+      yes.concat(gen).forEach(function (m) { (m.bookings || []).sort(function (a, b) { return new Date(a.at) - new Date(b.at); }); });
+      yes.sort(byDate);
+      gen.sort(byDate);
 
       var head = el("div", "fbs__head");
       var title = el("strong", "fbs__title", "📋 " + monthName(d.month) + " 컨설팅 신청 현황");
