@@ -723,7 +723,7 @@
       kindRow.appendChild(l);
     });
     kindSet.appendChild(kindRow);
-    kindSet.appendChild(el("p", "sys-note", "외부 오디션 = 방송 · 대회 · 다른 곳에서 본 오디션처럼 위 세 가지가 아닌 것"));
+    kindSet.appendChild(el("p", "sys-note", "외부 오디션 = 방송 · 대회 · 타 학원에서 본 오디션처럼 위 세 가지가 아닌 오디션"));
     f.appendChild(kindSet);
     var gender = el("select"); gender.required = true;
     [["", "골라주세요"], ["여", "여"], ["남", "남"]].forEach(function (g) { var o = el("option", null, g[1]); o.value = g[0]; gender.appendChild(o); });
