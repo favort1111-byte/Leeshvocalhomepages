@@ -119,6 +119,19 @@ img{display:block;}
 .icon:focus-visible{outline:2px solid #fff;outline-offset:4px;}
 .icon svg{display:block;width:100%;height:auto;}
 
+/* 내 폴더 맨 위 + 말풍선 (원장님 2026-12-16) */
+.icon--me{z-index:7;}
+.icon__bubble{position:absolute;left:calc(100% + 14 * var(--s));top:calc(-4 * var(--s));width:calc(200 * var(--s));
+  display:flex;flex-direction:column;gap:calc(3 * var(--s));padding:calc(8 * var(--s)) calc(11 * var(--s));
+  background:#FFFDF6;color:#3B2A22;border:calc(1.5 * var(--s)) solid #3B2A22;border-radius:calc(16 * var(--s));
+  font-family:var(--f-sans);font-size:calc(10 * var(--s));line-height:1.45;white-space:normal;text-align:left;text-shadow:none;
+  box-shadow:0 calc(3 * var(--s)) calc(10 * var(--s)) rgba(0,0,0,.25);}
+.icon__bubble::before{content:"";position:absolute;left:calc(-8 * var(--s));top:calc(18 * var(--s));width:calc(13 * var(--s));height:calc(13 * var(--s));
+  background:#FFFDF6;border-left:calc(1.5 * var(--s)) solid #3B2A22;border-bottom:calc(1.5 * var(--s)) solid #3B2A22;transform:rotate(45deg);}
+.icon__bubble b{align-self:flex-start;padding:calc(1 * var(--s)) calc(9 * var(--s));border:calc(1.2 * var(--s)) solid #3B2A22;border-radius:99px;font-size:calc(10.5 * var(--s));}
+.icon__bubble em{font-style:normal;font-weight:700;color:#2294DD;font-size:calc(9.5 * var(--s));}
+.icon--me:hover .icon__bubble{border-color:#2294DD;}
+
 /* ---------- ABOUT ---------- */
 .about{
   height:calc(797 * var(--s));
@@ -302,6 +315,16 @@ img{display:block;}
   .wall .icons{display:grid;grid-template-columns:repeat(3,1fr);gap:calc(22 * var(--s)) calc(8 * var(--s));padding:calc(40 * var(--s)) calc(18 * var(--s)) 0;justify-items:center;}
   .wall .icon{position:relative;left:auto !important;top:auto !important;width:calc(70 * var(--s)) !important;}
   .wall .icon__img{height:calc(70 * var(--s)) !important;}
+  .wall .icon--me{grid-column:1 / -1;justify-self:stretch;width:auto !important;display:grid;grid-template-columns:calc(76 * var(--s)) 1fr;
+    column-gap:calc(16 * var(--s));align-items:center;padding:0 calc(4 * var(--s)) calc(20 * var(--s));
+    background-image:radial-gradient(circle,rgba(255,255,255,.85) 32%,transparent 36%);background-size:calc(12 * var(--s)) calc(6 * var(--s));background-repeat:repeat-x;background-position:0 100%;}
+  .wall .icon--me .icon__img{grid-column:1;grid-row:1;width:calc(70 * var(--s));justify-self:center;}
+  .wall .icon--me .icon__label{grid-column:1;grid-row:2;justify-self:center;font-size:calc(12 * var(--s));}
+  .wall .icon--me .icon__bubble{position:relative;left:auto;top:auto;grid-column:2;grid-row:1 / span 2;width:auto;
+    font-size:calc(13 * var(--s));padding:calc(10 * var(--s)) calc(14 * var(--s));border-radius:calc(20 * var(--s));border-width:2px;}
+  .wall .icon--me .icon__bubble::before{left:calc(-9 * var(--s));top:calc(34 * var(--s));border-width:2px;}
+  .wall .icon--me .icon__bubble b{font-size:calc(13 * var(--s));border-width:1.5px;}
+  .wall .icon--me .icon__bubble em{font-size:calc(12 * var(--s));}
 
   /* about: headline then folders stacked */
   .about{height:auto;padding-bottom:calc(40 * var(--s));}

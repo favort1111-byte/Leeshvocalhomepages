@@ -18,7 +18,7 @@
   var ZOOMS = [50, 60, 75, 90, 100, 110, 125, 150, 200]; // 50 · 60% 더함 (선생님 의견 2026-11-10)
   var lastGrid = null; // 마지막으로 만진 표 (여러 표가 한 화면에 있을 때 Delete 받을 곳)
   var ZOOM_KEY = "leesh_grid_zoom";
-  var SIZES = [8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 24, 28, 32, 36];
+  var SIZES = [8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 24, 28, 32, 36, 48, 60, 72, 100]; // 100까지 (원장님 2026-12-16)
   // 구글시트 색 판 그대로 (회색 줄 · 밝은 색 줄 · 옅은 색 3줄 · 짙은 색 3줄)
   var SHEET_COLORS = [
     ["#000000", "#434343", "#666666", "#999999", "#b7b7b7", "#cccccc", "#d9d9d9", "#efefef", "#f3f3f3", "#ffffff"],
@@ -71,7 +71,7 @@
     var m = /^(\d+(?:\.\d+)?)(px|pt)$/.exec(String(v || "").trim());
     if (!m) return null;
     var px = Math.round(m[2] === "pt" ? Number(m[1]) * 4 / 3 : Number(m[1]));
-    return px >= 8 && px <= 48 ? px : null;
+    return px >= 8 && px <= 100 ? px : null;
   }
   function empty() { return { v: 1, n: ROWS, w: {}, h: {}, c: {} }; }
   function norm(d) {
@@ -104,7 +104,7 @@
     var deco = (s.u ? "underline " : "") + (s.x ? "line-through" : "");
     if (deco) css.push("text-decoration:" + deco.trim());
     var z = Number(s.z), f = okColor(s.f), g = okColor(s.g);
-    if (z >= 8 && z <= 48) css.push("font-size:" + z + "px");
+    if (z >= 8 && z <= 100) css.push("font-size:" + z + "px");
     if (f) css.push("color:" + f);
     if (g) css.push("background-color:" + g, "--fill:" + g); // 고치는 중에도 채우기 색이 보이게 (css .is-edit)
     // 정렬 (선생님 의견 2026-11-05 "칸이나 글자를 가운데 정렬, 스프레드시트처럼"): 가로 왼쪽(기본) · 가운데 · 오른쪽, 세로 위(기본) · 가운데 · 아래
@@ -909,9 +909,9 @@
     var sizeBtn = el("input", "rt-btn rt-btn--size rt-size");
     sizeBtn.type = "text";
     sizeBtn.inputMode = "numeric";
-    sizeBtn.maxLength = 2;
+    sizeBtn.maxLength = 3;
     sizeBtn.value = String(BASE);
-    sizeBtn.title = "글씨 크기: 숫자를 쳐서 Enter, 또는 목록에서 고르기 (8~48)";
+    sizeBtn.title = "글씨 크기: 숫자를 쳐서 Enter, 또는 목록에서 고르기 (8~100)";
     sizeBtn.setAttribute("aria-label", "글씨 크기");
     bar.appendChild(sizeBtn);
     var keepRange = null, sizeDone = false;
@@ -933,7 +933,7 @@
       sizeDone = true;
       var v = parseInt(sizeBtn.value, 10);
       closeMenus();
-      if (v >= 8 && v <= 48) { restoreSel(); setSize(v); }
+      if (v >= 8 && v <= 100) { restoreSel(); setSize(v); }
       else showSize();
       keepRange = null;
       focusCur(null, true);

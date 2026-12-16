@@ -22,7 +22,7 @@
     var m = /^(\d+(?:\.\d+)?)(px|pt)$/.exec(v);
     if (!m) return null;
     var px = Math.round(m[2] === "pt" ? Number(m[1]) * 4 / 3 : Number(m[1]));
-    return px >= 8 && px <= 48 ? px + "px" : null;
+    return px >= 8 && px <= 100 ? px + "px" : null;
   }
 
   /** Only b · i · u · s · br · div · span(color, background-color, font-size, font-weight, font-style, text-decoration) survive. */

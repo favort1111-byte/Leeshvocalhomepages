@@ -263,12 +263,23 @@ MY_FOLDER = """  <section class="scene scene--book" id="scene-me" role="dialog" 
   </section>
 """
 
+# 내 폴더를 첫 화면 맨 위로 + 말풍선 설명 (원장님 2026-12-16 "애들이 내 폴더 자체를 모르고, 월말평가 · 오디션 신청이 어디 있는지 몰라요"):
+# 컴퓨터는 왼쪽 위 + 오른쪽 말풍선, 휴대폰은 맨 윗줄 한 줄 전체(아이콘 + 말풍선) 아래 점선
+FOLDER_MY = FOLDER.replace('</svg>', '<text x="29" y="37" text-anchor="middle" font-size="17" font-weight="800" fill="#fff" letter-spacing="1">MY</text></svg>')
+def me_icon():
+    a = icon(60, 96, 58, 48.5, "my folder<small>내 폴더</small>", "booking.html", FOLDER_MY, scene="me", ko="내 폴더 · 예약·일정·월말평가")
+    bubble = ('      <span class="icon__bubble"><b>내 폴더</b>'
+              '<span>오디션 · 월말평가 신청, 공지, 레슨 노트, 연습실 예약 등등 다 여기서 확인할 수 있어요! 😊</span>'
+              '<em>👆 눌러서 열기</em></span>\n')
+    return a.replace('<a class="icon" ', '<a class="icon icon--me" ', 1).replace('    </a>', bubble + '    </a>')
+
 # ---------- HOME (reference 1600x900 -> 800 units) ----------
 home_icons = "\n".join([
-    icon(74, 110, 50, 50, "YouTube", YT, youtube_svg(), scene="youtube", ko="유튜브"),
+    me_icon(),
+    icon(674.5, 339.5, 50, 50, "YouTube", YT, youtube_svg(), scene="youtube", ko="유튜브"),
     icon(398, 196, 44, 44, "Instagram", blog.INSTA_AUDITION, insta_svg(), external=True, ko="인스타그램"),
     # 취미반 인스타그램은 지금 운영을 안 해서 뺌 (원장님 2026-10-28, 필요하면 blog.INSTA_HOBBY로 다시)
-    thumb(228.5, 136, 37, 37, 1, "stage.jpg", scene="stage", ko="무대 · 원장님 소개"),
+    thumb(228.5, 214, 37, 37, 1, "stage.jpg", scene="stage", ko="무대 · 원장님 소개"),
     thumb(285.5, 216, 37, 37, 2, "lesson.jpg", scene="lesson", ko="레슨 과정"),
     thumb(169, 263.5, 37, 38, 3, "practice room.jpg", scene="room", ko="연습실 예약"),
     thumb(90, 296, 49, 68, 4, "audition.jpg", scene="audition", ko="오디션 소식"),
@@ -278,7 +289,6 @@ home_icons = "\n".join([
     thumb(563, 256.5, 61.5, 47.5, 6, "hobby.jpg", scene="hobby", ko="원포인트 레슨"),
     thumb(637.5, 119.5, 73.5, 43, 9, "school.jpg", scene="school", ko="입시 · 합격 결과 · 학교 찾기"),
     thumb(714, 178, 44, 44, 8, "debut.jpg", scene="debut", ko="데뷔 · 오디션 케어"),
-    icon(674.5, 339.5, 58, 48.5, "my folder<small>내 폴더</small>", "booking.html", FOLDER, scene="me", ko="내 폴더 · 예약·일정·월말평가"),
     icon(590, 352, 44, 44, "games.exe", "games.html", GAME_ICON, ko="미니게임"),
 ])
 
