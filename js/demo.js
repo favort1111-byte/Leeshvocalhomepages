@@ -1247,7 +1247,9 @@
       var pres = { S001: { who: "김시우 (09) / 유정쌤", body: "09년생 / 고2\n무대 긴장", term: "26.01 부터 수강\n약 10개월\n\n1차 합격 1회" },
         S900: { who: "박하늘 (10) / 수빈쌤", body: "10년생 / 고1\n고음에서 목이 조임", term: "26.03 부터 수강\n약 7개월\n\n합격이력없음" } };
       var mm = (db.members || []).filter(function (x) { return x.id === a.p_member; })[0];
+      var gidOf = { S001: "1", S900: "2" }, sh = dir && gidOf[a.p_member] ? fns.teacher_consult({ p_gid: gidOf[a.p_member] }) : null;
       return { ok: true, write: dir, name: mm ? mm.name : null, teacher: mm && /담당\s*(\S+)/.test(mm.memo || "") ? RegExp.$1 : null, pre: dir ? pres[a.p_member] || null : null,
+        sheets: dir ? (sh ? [{ title: sh.name, section: "평일", klass: sh.klass, head: sh.head, rows: sh.rows }] : []) : null,
         items: (db.cnotes || []).filter(function (n) { return n.member === a.p_member; }).map(function (n) {
         var b = db.fb.bookings.filter(function (y) { return y.id === n.booking; })[0], sl = b && db.fb.slots.filter(function (x) { return x.id === b.slot; })[0];
         return { id: n.id, day: n.day, sheet: n.sheet, booking: n.booking, when: sl ? fbWhen(sl.at) : null, kind: b ? b.kind : null, updated: n.updated, moved: dir ? movedOf("note", n.id) : null };

@@ -71,7 +71,7 @@
     box.textContent = "";
     if (!opts.note && !opts.pre) {
       box.appendChild(el("p", "sys-note", "지난 기록에서 이름 · 수강기간을 불러오는 중…"));
-      var go = function (r) { var o = {}; Object.keys(opts).forEach(function (k) { o[k] = opts[k]; }); o.pre = preOf(r && r.ok ? r : null, opts.name); edit(box, o); };
+      var go = function (r) { var o = {}; Object.keys(opts).forEach(function (k) { o[k] = opts[k]; }); o.pre = preOf(r && r.ok ? r : null, opts.name); o.hist = r && r.ok ? r : null; edit(box, o); };
       opts.call("consult_notes_of", { p_member: opts.member }).then(go, function () { go(null); });
       return { flush: function () { return Promise.resolve(); } };
     }
@@ -98,6 +98,8 @@
     acts.appendChild(close);
     acts.appendChild(state);
     wrap.appendChild(acts);
+    var histBox = el("div", "cn__hist");
+    wrap.appendChild(histBox);
     box.appendChild(wrap);
 
     var id = opts.note && opts.note.id, timer = null, busy = false, again = false, changed = false, dirty = false;
@@ -136,9 +138,70 @@
       });
       acts.appendChild(del);
     }
+    history(histBox, opts, function () { return id; });
     // 화면을 떠날 때 저장 안 한 내용이 있으면 저장
     window.addEventListener("pagehide", function () { if (dirty) run(); });
     return { flush: run };
+  }
+
+  /** 쓰는 표 바로 밑 "이전 컨설팅" 탭 (원장님 2026-12-16 "지금 작성하면서 이전에 적었던 컨설팅을 탭으로 직관적으로").
+      홈페이지에 쓴 기록(지금 쓰는 것 빼고) → 원장님 구글시트 기록(위가 최신) 순서, 처음엔 가장 최근 것이 열려 있음. 보기만. */
+  function history(box, opts, curId) {
+    function draw(r) {
+      box.textContent = "";
+      if (!r || !r.ok) return;
+      var tabs = [], cur = curId();
+      (r.items || []).forEach(function (n) {
+        if (cur && n.id === cur) return;
+        tabs.push({ label: dayText(n.day), src: "홈페이지", show: function (pane) { pane.appendChild(window.LeeshGrid.view(n.sheet)); } });
+      });
+      (r.sheets || []).forEach(function (d) {
+        var rows = d.rows || [], head = d.head || [], gone = d.section === "퇴원";
+        rows.filter(function (row) { return String(row[0] || "").trim(); }).forEach(function (row) {
+          tabs.push({ label: String(row[0]).trim(), src: gone ? "시트 · 퇴원 탭" : "시트", show: function (pane) {
+            var c = el("article", "rv tch__rv cs__card");
+            row.forEach(function (v, k) {
+              if (!k || !v) return;
+              c.appendChild(el("p", "rv__label", head[k] || FIELDS[k] || "칸 " + (k + 1)));
+              c.appendChild(el("p", "rv__text", v));
+            });
+            pane.appendChild(c);
+          } });
+        });
+        var extra = rows.filter(function (row) { return !String(row[0] || "").trim() && row.some(Boolean); });
+        if (extra.length) tabs.push({ label: "📎 시트 메모", src: "시트", show: function (pane) {
+          var c = el("article", "rv tch__rv cs__card");
+          c.appendChild(el("p", "rv__text", extra.map(function (row) { return row.filter(Boolean).join(" · "); }).join("\n")));
+          pane.appendChild(c);
+        } });
+      });
+      var h = el("p", "cn__histhead");
+      h.appendChild(el("strong", null, "📚 " + (opts.name || "") + " 이전 컨설팅 " + tabs.filter(function (t) { return t.label.indexOf("📎") !== 0; }).length + "번"));
+      if (tabs.length) h.appendChild(el("span", "sys-note", "탭을 누르면 그 컨설팅이 아래에 보여요 · 보기만"));
+      box.appendChild(h);
+      if (!tabs.length) { box.appendChild(el("p", "sys-note", "이전에 적은 컨설팅이 없어요. 이번이 처음이에요.")); return; }
+      var bar = el("div", "cn__htabs"), pane = el("div", "cn__hpane");
+      var btns = tabs.map(function (t, i) {
+        var b = el("button", "cn__htab");
+        b.type = "button";
+        b.appendChild(el("span", null, t.label));
+        b.appendChild(el("small", null, i === 0 ? t.src + " · 가장 최근" : t.src));
+        b.addEventListener("click", function () { pick(i); });
+        bar.appendChild(b);
+        return b;
+      });
+      function pick(i) {
+        btns.forEach(function (b, k) { b.classList.toggle("is-on", k === i); });
+        pane.textContent = "";
+        tabs[i].show(pane);
+      }
+      box.appendChild(bar);
+      box.appendChild(pane);
+      pick(0);
+    }
+    if (opts.hist) { draw(opts.hist); return; }
+    box.appendChild(el("p", "sys-note", "이전 컨설팅 불러오는 중…"));
+    opts.call("consult_notes_of", { p_member: opts.member }).then(draw, function () { box.textContent = ""; });
   }
 
   /** 학생 한 명의 홈페이지 컨설팅 결과 목록 (+ 원장님 · 관리자는 새로 쓰기 · 고치기) */

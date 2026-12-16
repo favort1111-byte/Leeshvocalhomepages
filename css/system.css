@@ -482,6 +482,17 @@
 .cn__cardhead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 8px;}
 .cn__pad:empty{display:none;}
 .cn__pad{margin:8px 0;}
+.cn__hist{margin-top:14px;padding-top:12px;border-top:2px dashed #E2D6BC;min-width:0;}
+.cn__hist:empty{display:none;}
+.cn__histhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:0 0 8px;}
+.cn__histhead strong{font-size:15.5px;}
+.cn__htabs{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 6px;border-bottom:2px solid #1D4948;-webkit-overflow-scrolling:touch;}
+.cn__htab{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:7px 12px;border:1px solid #D9CFBA;border-bottom:none;border-radius:10px 10px 0 0;background:#F4EFE4;color:#3B3323;font:inherit;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap;}
+.cn__htab small{font-size:11.5px;font-weight:400;color:#7A6E58;}
+.cn__htab.is-on{background:#1D4948;border-color:#1D4948;color:#fff;}
+.cn__htab.is-on small{color:#D9E8E3;}
+.cn__hpane{padding:10px 0 0;min-width:0;}
+.cn__hpane .cs__card{margin:0;}
 .cn__order{margin:0 0 6px;padding:8px 10px;border-radius:8px;background:#FFF6CC;font-size:14px;line-height:1.5;font-weight:700;color:#3B3323;}
 .tch__rvbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0;}
 .tch__rvbar .tch__find{flex:1 1 220px;margin:0;}
