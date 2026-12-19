@@ -29,7 +29,7 @@
   var FRONT = ['...............OO.OO......', '...........OOOOSSOSSO.....', '.........OORQROSTkTSO.....', '.......OORRQRRQOOOOO......', '......OHHRRRRRRRRHHO......', '......OHRRRRRRRRRRHO......', '......OhRRRFFFFRRRhO......', '......OOFFFFFFFFFFOO......', '.....OPOFFFFFFFFFFOPO.....', '.....OOOFwKFFFFwKFOOO.....', '.......OFKKFFFFKKFO.......', '.......OPPFFFFFFPPO.......', '........OFFmFmFFFO........', '.......OSOOfmffOOSO.......', '......ObSSSOOOOSSSbO......', '......OcSSSSUUSSSScO......', '......OdSSSSSSTTSSdO......', '......OeSSSSSSSTTSeO......', '.......OSSSSSSSTSSO.......', '........OOOSSSSOOO........', '........BB.OOOO.BB........'];
   var front = px(FRONT, FC);
   // 첫 화면(아이콘이 있는 곳)은 크게, 다른 메뉴는 가볍게 (원장님 2026-12-08 "다른 메뉴들도 다 한번")
-  var home = !!document.querySelector('.icons .icon');
+  var home = !!document.querySelector('.icons .icon') && document.body.getAttribute('data-page') !== 'consult'; // 상담 페이지는 아이콘이 있어도 다른 메뉴처럼 (현판이 카카오톡 상담 버튼을 가리지 않게 · 원장님 2026-12-20)
   if (!home) document.documentElement.classList.add('ny-lite');
   // 복주머니 (9 × 10)
   var POUCH = url(px(['...GGG...', '..G.g.G..', '...RRR...', '..RRRRR..', '.RRGGGRR.', 'RRRGRGRRR', 'RRRGGGRRR', 'RRRRRRRRR', '.RRRRRRR.', '..rrrrr..'], C));
