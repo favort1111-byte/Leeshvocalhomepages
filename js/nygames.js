@@ -94,7 +94,7 @@
       '.nyg__lv button.is-on{background:' + RED + ';color:#fff}.nyg__lv button:disabled{opacity:.55;cursor:default}' +
       '.nyg__how{margin:0 0 8px;font-size:12.5px;line-height:1.6;color:#5A3E3F}.nyg__how b{color:' + RED + '}' +
       '.nyg__stage{position:relative;line-height:0;background:#2A1C1E;touch-action:none;-webkit-user-select:none;user-select:none}' +
-      '.nyg__cv{display:block;width:100%;height:auto;cursor:pointer}' +
+      '.nyg__cv{display:block;width:100%;height:auto;cursor:pointer;margin:0 auto}' +
       '.nyg__ctl{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}' +
       '.nyg__btn{flex:1 1 0;min-width:64px;min-height:56px;padding:0 10px;border:0;cursor:pointer;font:700 17px ' + FONT + ';background:' + RED + ';color:#fff;box-shadow:0 4px 0 #7E2A22;touch-action:manipulation}' +
       '.nyg__btn--sub{background:#F3E4C4;color:#5A3E3F;box-shadow:0 4px 0 #CDB487}' +
@@ -196,7 +196,14 @@
     S.vis = function () { if (document.hidden && S.playing && S.game.quit) S.game.quit(); };
     window.addEventListener('keydown', S.key, true); window.addEventListener('keyup', S.keyUp, true);
     document.addEventListener('visibilitychange', S.vis);
-    lvBtns(); showBest(); idle();
+    // 화면 높이에 맞춰 판 크기 조절 (세로로 긴 게임도 버튼까지 한 화면에)
+    S.fit = function () {
+      var box2 = q('.nyg__box'), stage = q('.nyg__stage'); cv.style.width = '100%';
+      var other = box2.scrollHeight - cv.offsetHeight, avail = (window.innerHeight || 700) - 20 - other, wmax = stage.clientWidth;
+      var w2 = Math.max(200, Math.min(wmax, avail * G.W / G.H)); cv.style.width = w2 + 'px'; cv.style.margin = '0 auto';
+    };
+    window.addEventListener('resize', S.fit);
+    lvBtns(); showBest(); idle(); S.fit();
     setTimeout(function () { var b = S.ctl.querySelector('button'); if (b) try { b.focus({ preventScroll: true }); } catch (e) { } }, 30);
     return true;
   }
@@ -207,7 +214,7 @@
     var S = cur; if (!S) return; cur = null;
     S.playing = false; cancelAnimationFrame(S.raf);
     if (S.game && S.game.stop) S.game.stop();
-    window.removeEventListener('keydown', S.key, true); window.removeEventListener('keyup', S.keyUp, true);
+    window.removeEventListener('resize', S.fit); window.removeEventListener('keydown', S.key, true); window.removeEventListener('keyup', S.keyUp, true);
     document.removeEventListener('visibilitychange', S.vis);
     if (S.el.parentNode) S.el.parentNode.removeChild(S.el);
     if (S.onClose) S.onClose(quiet);
@@ -704,6 +711,281 @@
           box(c, 8, 8, 104, 40, 'rgba(30,14,18,.55)'); txt(c, kicks + '번', 60, 29, 26, '#FFFFFF', 'center');
           if (pop) { pop.t -= dt; if (pop.t <= 0) pop = null; else txt(c, pop.s, W / 2, 112, 22, GOLD, 'center', DARK); }
           if (fall) txt(c, '툭…', jg.x, 300, 20, '#fff', 'center', DARK);
+        }
+      };
+    }
+  };
+
+  /* ═════════ 🎴 딱지치기 (원장님 2026-12-19 "한옥 동네에서도 게임") ═════════ */
+  function ddakji(c, x, y, w, col, col2, flip) {
+    var h = w * 0.32 * Math.abs(Math.cos(flip || 0)) + 3, up = Math.cos(flip || 0) >= 0;
+    c.fillStyle = 'rgba(62,44,46,.25)'; c.fillRect(Math.round(x - w / 2 + 4), Math.round(y + 4), w, 6);
+    box(c, x - w / 2, y - h, w, h, up ? col : col2); box(c, x - w / 2, y - h, w, 3, '#FFFFFF');
+    if (up && h > 8) { c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 2; c.beginPath(); c.moveTo(x - w / 2, y - h); c.lineTo(x + w / 2, y); c.moveTo(x + w / 2, y - h); c.lineTo(x - w / 2, y); c.stroke(); }
+  }
+  GAMES.ddakji = {
+    title: '🎴 딱지치기', W: 480, H: 360,
+    how: '내 딱지로 상대 딱지를 쳐서 <b>뒤집으면</b> 내 것! ① 움직이는 과녁이 딱지 <b>가장자리</b>에 올 때 꾹 ② 힘 막대가 <b>노란 칸</b>일 때 꾹 (화면 · 버튼 · 스페이스). 다섯 판 중 더 많이 뒤집은 쪽이 이겨요.',
+    bestLabel: function (b) { return b + '장'; }, scoreLabel: function (s) { return s + '장 땄어요'; },
+    idle: function (c, W, H) { sky(c, W, H, '#FBE3B8', '#F3D29A'); wall(c, W, 120); box(c, 0, 154, W, H - 154, '#D8C3A0'); ddakji(c, 240, 250, 120, '#4F86D9', '#E5484D'); kid(c, 90, 320, {}); kid(c, 390, 320, { coat: '#3F6FC0', skirt: '#E5484D' }); },
+    make: function (A) {
+      var c = A.ctx, W = A.W, H = A.H, P = { easy: { sp: 1.3, zone: 0.3, ai: 0.3 }, normal: { sp: 1.8, zone: 0.22, ai: 0.42 }, hard: { sp: 2.4, zone: 0.15, ai: 0.55 } }[A.lv];
+      var round = 1, me = 0, cpu = 0, phase = 'aim', t = 0, aim = 0, pow = 0, anim = 0, flip = 0, result = '', msg = '', turn = 'me', done = false, target = { col: '#E5484D', col2: '#3FA66B' };
+      function press() {
+        if (done || turn !== 'me') return;
+        if (phase === 'aim') { phase = 'pow'; t = 0; A.sfx.tink(); }
+        else if (phase === 'pow') {
+          phase = 'hit'; anim = 0; A.sfx.thud();
+          var edge = Math.min(Math.abs(aim - 0.75), Math.abs(aim + 0.75)), good = edge < P.zone && pow > 0.62 && pow < 0.9;
+          var near = edge < P.zone * 1.8 && pow > 0.5 && pow < 0.96;
+          result = good ? 'flip' : near && Math.random() < 0.35 ? 'flip' : 'no';
+        }
+      }
+      A.btns([{ label: '🎴 꾹! (과녁 → 힘)', fn: press }]);
+      function next() {
+        if (turn === 'me') { turn = 'cpu'; phase = 'cpu'; anim = 0; flip = 0; result = Math.random() < P.ai ? 'flip' : 'no'; msg = '친구 차례…'; }
+        else { round++; if (round > 5) { done = true; var w = me > cpu; if (w) A.sfx.win(); else A.sfx.lose(); setTimeout(function () { A.end(me, w ? '딱지왕! 🎴' : me === cpu ? '비겼어요!' : '친구가 이겼어요', '나 ' + me + ' : 친구 ' + cpu); }, 400); return; } turn = 'me'; phase = 'aim'; t = 0; flip = 0; msg = ''; }
+      }
+      return {
+        down: function () { press(); }, key: function (e, dn) { if (dn && (e.key === ' ' || e.key === 'Enter')) { if (!e.repeat) press(); return true; } return false; },
+        quit: function () { if (!done) { done = true; A.end(me, '여기까지 했어요', '멈춰서 여기까지 기록했어요'); } }, stop: function () { done = true; },
+        frame: function (dt) {
+          t += dt;
+          if (phase === 'aim') aim = Math.sin(t * P.sp * 2) * 1.0;
+          if (phase === 'pow') pow = 0.5 - 0.5 * Math.cos(t * P.sp * 2.6);
+          sky(c, W, H, '#FBE3B8', '#F3D29A'); wall(c, W, 120); box(c, 0, 154, W, H - 154, '#D8C3A0');
+          var tx = 240, ty = 250, tw = 120;
+          if (phase === 'hit' || phase === 'cpu') {
+            anim += dt; var k = Math.min(1, anim / 0.35);
+            if (phase === 'hit' || phase === 'cpu') { ddakji(c, tx, ty - 150 * (1 - k), 90, phase === 'hit' ? '#4F86D9' : '#E5484D', phase === 'hit' ? '#4F86D9' : '#E5484D'); }
+            if (k >= 1) { if (result === 'flip') flip = Math.min(Math.PI, flip + dt * 9); else flip = 0; }
+            if (anim > 1.4) { if (result === 'flip') { if (turn === 'me') { me++; A.sfx.ding(); msg = '뒤집었다! +1'; } else { cpu++; A.sfx.boo(); msg = '앗, 친구가 내 딱지를 뒤집었어요'; } } else msg = turn === 'me' ? '꿈쩍도 안 해요…' : '친구 실패!'; result = ''; next(); }
+          }
+          var tc = turn === 'me' || phase === 'aim' ? target : { col: '#4F86D9', col2: '#F7C948' };
+          ddakji(c, tx, ty, tw, tc.col, tc.col2, flip);
+          kid(c, 90, 330, {}); kid(c, 390, 330, { coat: '#3F6FC0', skirt: '#E5484D' });
+          if (phase === 'aim') { var mx = tx + aim * tw / 2 * 1.25; c.strokeStyle = RED; c.lineWidth = 3; ring(c, mx, ty - 18, 14, RED, 3); box(c, mx - 1, ty - 40, 2, 44, RED); [-0.75, 0.75].forEach(function (e) { box(c, tx + e * tw / 2 * 1.25 - P.zone * tw / 2 * 1.25, ty + 14, P.zone * tw * 1.25, 5, GOLD); }); txt(c, '① 가장자리(노란 줄)를 노려요 — 꾹!', W / 2, 60, 17, '#fff', 'center', DARK); }
+          if (phase === 'pow') { box(c, 30, 170, 22, 150, DARK); box(c, 33, 170 + 150 * (1 - 0.9) + 3, 16, (0.9 - 0.62) * 150, 'rgba(247,201,72,.55)'); box(c, 33, 317 - pow * 144, 16, pow * 144, pow > 0.62 && pow < 0.9 ? GOLD : RED); txt(c, '② 힘 — 노란 칸에서 꾹!', W / 2, 60, 17, '#fff', 'center', DARK); }
+          if (msg) txt(c, msg, W / 2, 110, 19, GOLD, 'center', DARK);
+          box(c, 0, 0, W, 24, 'rgba(30,14,18,.55)'); txt(c, round + ' / 5 판', 8, 12, 14, '#fff', 'left'); txt(c, '나 ' + me + ' : ' + cpu + ' 친구', W - 8, 12, 14, GOLD, 'right');
+        }
+      };
+    }
+  };
+
+  /* ═════════ 💪 줄다리기 ═════════ */
+  GAMES.tug = {
+    title: '💪 줄다리기', W: 480, H: 360,
+    how: '버튼(또는 스페이스 · 화면)을 <b>빠르게 연타</b>해서 줄을 당겨요! 머리 위에 <b>"영차!"</b>가 뜰 때 누르면 두 배로 당겨져요. 가운데 깃발이 우리 쪽 선을 넘으면 이겨요.',
+    bestLabel: function (b) { return b.toFixed(1) + '초'; }, scoreLabel: function (s) { return s ? s.toFixed(1) + '초 만에 이겼어요' : '졌어요'; },
+    idle: function (c, W, H) { sky(c, W, H, '#CFE6F5', '#F6E7C8'); box(c, 0, 220, W, H - 220, '#E8DCC6'); box(c, 40, 232, 400, 4, '#8A5A3A'); for (var i = 0; i < 4; i++) { kid(c, 70 + i * 34, 300, {}); kid(c, 300 + i * 34, 300, { coat: '#3F6FC0' }); } },
+    make: function (A) {
+      var c = A.ctx, W = A.W, H = A.H, P = { easy: { cpu: 4.2 }, normal: { cpu: 6 }, hard: { cpu: 7.6 } }[A.lv];
+      var pos = 0, t = 0, pulse = 0, yeong = 0, yeongT = 2, done = false, taps = 0;
+      function tap() { if (done || t < 1.2) return; taps++; var boost = yeong > 0 ? 2 : 1; pos -= 2.5 * boost; pulse = 0.12; A.sfx.kick(); }
+      A.btns([{ label: '💪 영차! (연타)', fn: tap }]);
+      return {
+        down: function () { tap(); }, key: function (e, dn) { if (dn && (e.key === ' ' || e.key === 'Enter')) { if (!e.repeat) tap(); return true; } return false; },
+        quit: function () { if (!done) { done = true; A.end(0, '여기까지 당겼어요', ''); } }, stop: function () { done = true; },
+        frame: function (dt) {
+          t += dt; pulse = Math.max(0, pulse - dt); yeong = Math.max(0, yeong - dt);
+          if (t > 1.2 && !done) {
+            pos += P.cpu * 1.25 * dt * (0.75 + 0.5 * Math.abs(Math.sin(t * 1.7)));
+            yeongT -= dt; if (yeongT <= 0) { yeong = 0.7; yeongT = 2 + Math.random() * 2; A.sfx.tink(); }
+            if (pos <= -100) { done = true; A.sfx.win(); A.end(+t.toFixed(1), '우리 팀 승리! 💪', taps + '번 당겼어요'); }
+            else if (pos >= 100) { done = true; A.sfx.lose(); A.end(0, '상대 팀이 이겼어요', '다시 힘내 봐요!'); }
+            else if (t > 31.2) { done = true; var w = pos < 0; if (w) A.sfx.win(); else A.sfx.lose(); A.end(w ? 30 : 0, w ? '시간 끝! 우리 팀이 조금 더 당겼어요' : '시간 끝! 상대 팀이 조금 더 당겼어요', ''); }
+          }
+          sky(c, W, H, '#CFE6F5', '#F6E7C8'); box(c, 0, 220, W, H - 220, '#E8DCC6');
+          box(c, 140, 220, 4, 120, RED); box(c, 336, 220, 4, 120, '#3F6FC0'); txt(c, '우리 선', 142, 350, 11, RED); txt(c, '상대 선', 338, 350, 11, '#3F6FC0');
+          var sh = pos * 0.96;
+          box(c, 20 + sh, 262, 440, 5, '#8A5A3A'); box(c, 236 + sh, 248, 8, 32, RED); box(c, 238 + sh, 240, 14, 10, GOLD);
+          for (var i = 0; i < 4; i++) { var lean = pulse > 0 ? 6 : 0; kid(c, 60 + i * 34 + sh - lean, 320, {}); kid(c, 310 + i * 34 + sh, 320, { coat: '#3F6FC0', skirt: '#E5484D' }); }
+          if (yeong > 0) txt(c, '영차!', 110, 200, 30, GOLD, 'center', DARK);
+          if (t < 1.2) txt(c, t < 0.6 ? '준비~' : '시작!', W / 2, 120, 32, '#fff', 'center', DARK);
+          box(c, 0, 0, W, 24, 'rgba(30,14,18,.55)'); txt(c, Math.max(0, 31.2 - t).toFixed(0) + '초', 8, 12, 14, '#fff', 'left'); txt(c, '연타 ' + taps, W - 8, 12, 14, GOLD, 'right');
+        }
+      };
+    }
+  };
+
+  /* ═════════ 🛷 눈썰매 ═════════ */
+  GAMES.sled = {
+    title: '🛷 눈썰매', W: 360, H: 480,
+    how: '언덕을 신나게 내려가요! ◀ ▶ (방향키 · 화면 끌기)로 <b>눈사람 · 나무 · 돌</b>을 피하고 <b>👛 복주머니</b>를 모아요. 갈수록 빨라져요. 세 번 부딪히면 끝!',
+    bestLabel: function (b) { return b + '점'; }, scoreLabel: function (s) { return s + '점'; },
+    idle: function (c, W, H) { sky(c, W, H, '#FFFFFF', '#E8F0F6'); for (var i = 0; i < 6; i++) { var x = 40 + i * 55, y = 80 + (i % 2) * 120; c.fillStyle = '#2E5C3E'; c.beginPath(); c.moveTo(x, y - 26); c.lineTo(x + 18, y + 8); c.lineTo(x - 18, y + 8); c.closePath(); c.fill(); } kid(c, W / 2, H - 82, {}); box(c, W / 2 - 18, H - 80, 36, 8, '#C8473B'); },
+    make: function (A) {
+      var c = A.ctx, W = A.W, H = A.H, P = { easy: { v: 150, acc: 4, n: 0.8 }, normal: { v: 190, acc: 6, n: 1.1 }, hard: { v: 230, acc: 8, n: 1.4 } }[A.lv];
+      var x = W / 2, target = W / 2, keys = {}, objs = [], spawn = 0, dist = 0, bags = 0, lives = 3, inv = 0, done = false, t = 0, flakes = [];
+      for (var f = 0; f < 30; f++) flakes.push([Math.random() * W, Math.random() * H]);
+      A.btns([{ label: '◀', cls: 'sub', hold: function (on) { keys.l = on; } }, { label: '▶', cls: 'sub', hold: function (on) { keys.r = on; } }]);
+      function finish() { done = true; var sc = Math.round(dist / 40) + bags * 20; A.sfx.lose(); A.end(sc, sc > 400 ? '썰매 달인! 🛷' : sc > 150 ? '신나게 내려왔어요!' : '꽈당! 다시 타 봐요', Math.round(dist / 40) + 'm · 복주머니 ' + bags + '개'); }
+      return {
+        down: function (px) { target = px; }, move: function (px, py, e) { if (e.pointerType === 'mouse' || e.buttons) target = px; },
+        key: function (e, dn) { if (e.key === 'ArrowLeft' || e.key === 'a') { keys.l = dn; return true; } if (e.key === 'ArrowRight' || e.key === 'd') { keys.r = dn; return true; } return false; },
+        quit: function () { if (!done) { done = true; A.end(Math.round(dist / 40) + bags * 20, '여기까지 내려왔어요', ''); } }, stop: function () { done = true; },
+        frame: function (dt) {
+          t += dt; var v = P.v + t * P.acc * 10;
+          if (keys.l) target = x - 120; if (keys.r) target = x + 120; target = clamp(target, 24, W - 24);
+          x += clamp(target - x, -300 * dt, 300 * dt);
+          if (!done) {
+            dist += v * dt; spawn -= dt * P.n * (1 + t / 40);
+            if (spawn <= 0) { spawn = 0.55 + Math.random() * 0.5; var kind = Math.random() < 0.28 ? 'bag' : ['tree', 'man', 'rock'][Math.floor(Math.random() * 3)]; objs.push({ x: 20 + Math.random() * (W - 40), y: -30, k: kind }); }
+            objs.forEach(function (o) { o.y += v * dt; });
+            objs = objs.filter(function (o) {
+              if (o.y > H + 40) return false;
+              if (Math.abs(o.y - (H - 90)) < 24 && Math.abs(o.x - x) < 26) {
+                if (o.k === 'bag') { bags++; A.sfx.ding(); return false; }
+                if (inv <= 0) { lives--; inv = 1.2; A.sfx.boo(); if (lives <= 0) finish(); }
+              }
+              return true;
+            });
+            inv = Math.max(0, inv - dt);
+          }
+          sky(c, W, H, '#FFFFFF', '#E8F0F6');
+          c.fillStyle = 'rgba(160,190,210,.35)'; for (var i = 0; i < 8; i++) { var ly = (i * 70 + dist * 0.6) % (H + 70) - 35; c.fillRect(0, ly, W, 2); }
+          objs.forEach(function (o) {
+            if (o.k === 'tree') { c.fillStyle = '#2E5C3E'; c.beginPath(); c.moveTo(o.x, o.y - 26); c.lineTo(o.x + 18, o.y + 8); c.lineTo(o.x - 18, o.y + 8); c.closePath(); c.fill(); box(c, o.x - 12, o.y - 4, 24, 3, '#FFFFFF'); box(c, o.x - 3, o.y + 8, 6, 8, '#5A3A2E'); }
+            else if (o.k === 'man') { circ(c, o.x, o.y + 4, 13, '#FFFFFF'); ring(c, o.x, o.y + 4, 13, '#B8C8D6', 2); circ(c, o.x, o.y - 14, 9, '#FFFFFF'); ring(c, o.x, o.y - 14, 9, '#B8C8D6', 2); box(c, o.x - 8, o.y - 25, 16, 5, '#22222E'); box(c, o.x - 1, o.y - 15, 6, 3, '#F28C28'); box(c, o.x - 9, o.y - 6, 18, 3, RED); }
+            else if (o.k === 'rock') { box(c, o.x - 15, o.y - 8, 30, 16, '#8C8274'); box(c, o.x - 11, o.y - 12, 20, 6, '#A79C8E'); box(c, o.x - 13, o.y - 10, 24, 3, '#FFFFFF'); }
+            else { box(c, o.x - 9, o.y - 6, 18, 16, RED); box(c, o.x - 7, o.y - 10, 14, 5, RED); box(c, o.x - 5, o.y - 7, 10, 3, GOLD); circ(c, o.x, o.y + 3, 3, GOLD); }
+          });
+          if (!(inv > 0 && Math.floor(t * 12) % 2)) { kid(c, x, H - 82, { coat: RED }); box(c, x - 18, H - 80, 36, 8, '#C8473B'); box(c, x - 20, H - 72, 40, 3, '#5A3E3F'); }
+          c.fillStyle = '#FFFFFF'; flakes.forEach(function (fl) { fl[1] = (fl[1] + v * dt * 0.3) % H; c.fillRect(fl[0], fl[1], 3, 3); });
+          box(c, 0, 0, W, 24, 'rgba(30,14,18,.55)'); txt(c, Math.round(dist / 40) + 'm · 👛' + bags, 8, 12, 14, '#fff', 'left');
+          for (var h = 0; h < 3; h++) heart(c, W - 78 + h * 24, 5, 2, h < lives ? '#FF5A5A' : 'rgba(255,255,255,.25)');
+        }
+      };
+    }
+  };
+
+  /* ═════════ 🪁 연날리기 ═════════ */
+  GAMES.kite = {
+    title: '🪁 연날리기', W: 480, H: 360,
+    how: '버튼을 <b>누르고 있으면 줄을 당겨</b> 연이 올라가고, 떼면 내려와요. 바람이 세게 불 때 조심! 연을 <b>노란 하늘 띠</b> 안에 오래 두고 ✨ 바람 리본을 잡으면 점수가 쌓여요. (30초)',
+    bestLabel: function (b) { return b + '점'; }, scoreLabel: function (s) { return s + '점'; },
+    idle: function (c, W, H) { sky(c, W, H, '#8FB7E8', '#FBE3B8'); box(c, 0, 300, W, 60, '#F4EFE7'); kid(c, 80, 340, {}); box(c, 284, 90, 32, 34, '#FFF8EE'); box(c, 284, 90, 32, 8, RED); circ(c, 300, 108, 6, '#8FB7E8'); },
+    make: function (A) {
+      var c = A.ctx, W = A.W, H = A.H, P = { easy: { band: 70, gust: 0.6 }, normal: { band: 54, gust: 1 }, hard: { band: 40, gust: 1.4 } }[A.lv];
+      var ky = 230, vy = 0, kx = 300, pull = false, t = 0, score = 0, gust = 0, gustT = 2, wind = 0, rib = null, done = false, bandY = 130, inT = 0;
+      A.btns([{ label: '🪁 꾹 누르고 있기 (당기기)', hold: function (on) { pull = on; } }]);
+      return {
+        down: function () { pull = true; }, key: function (e, dn) { if (e.key === ' ' || e.key === 'ArrowUp') { pull = dn; return true; } return false; },
+        quit: function () { if (!done) { done = true; A.end(Math.round(score), '여기까지 날렸어요', ''); } }, stop: function () { done = true; },
+        frame: function (dt) {
+          t += dt; if (!done && t > 30) { done = true; var s = Math.round(score); if (s > 150) A.sfx.win(); A.end(s, s > 220 ? '연날리기 장인! 🪁' : s > 120 ? '하늘 높이 잘 날렸어요' : '바람이 셌나 봐요', '하늘 띠 안에 ' + inT.toFixed(1) + '초'); }
+          gustT -= dt; if (gustT <= 0) { gust = (Math.random() < 0.5 ? -1 : 1) * (60 + Math.random() * 90) * P.gust; gustT = 1.5 + Math.random() * 2; }
+          gust *= Math.pow(0.6, dt); bandY = 130 + Math.sin(t * 0.4) * 40;
+          vy += ((pull ? -260 : 160) + gust) * dt; vy *= Math.pow(0.25, dt); ky = clamp(ky + vy * dt, 40, 290); kx = 300 + Math.sin(t * 0.9) * 50 + gust * 0.2;
+          if (Math.abs(ky - bandY) < P.band / 2) { score += dt * 8; inT += dt; }
+          if (!rib || rib.x < -20) rib = { x: W + 20, y: 60 + Math.random() * 180 }; rib.x -= 70 * dt;
+          if (Math.hypot(rib.x - kx, rib.y - ky) < 26) { score += 15; A.sfx.ding(); rib = null; }
+          sky(c, W, H, '#8FB7E8', '#FBE3B8');
+          box(c, 0, bandY - P.band / 2, W, P.band, 'rgba(247,201,72,.28)'); box(c, 0, bandY - P.band / 2, W, 2, 'rgba(247,201,72,.8)'); box(c, 0, bandY + P.band / 2 - 2, W, 2, 'rgba(247,201,72,.8)');
+          if (rib) emoji(c, '✨', rib.x, rib.y, 22);
+          if (Math.abs(gust) > 50) txt(c, gust > 0 ? '바람이 아래로 ↓' : '바람이 위로 ↑', W / 2, 44, 15, '#fff', 'center', DARK);
+          box(c, 0, 300, W, 60, '#F4EFE7'); kid(c, 80, 340, {});
+          c.strokeStyle = 'rgba(62,44,46,.7)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(92, 300); c.quadraticCurveTo((92 + kx) / 2, Math.max(ky, 300) - (pull ? 10 : -20), kx, ky + 14); c.stroke();
+          c.save(); c.translate(kx, ky); c.rotate(Math.sin(t * 3) * 0.15 + gust * 0.002); box(c, -16, -20, 32, 34, '#FFF8EE'); box(c, -16, -20, 32, 8, RED); circ(c, 0, -2, 6, '#8FB7E8'); box(c, -16, -20, 2, 34, '#8A5A3A'); box(c, 14, -20, 2, 34, '#8A5A3A'); box(c, -2, 14, 3, 18, RED); box(c, 2, 26, 3, 14, '#3F6FC0'); c.restore();
+          box(c, 0, 0, W, 24, 'rgba(30,14,18,.55)'); txt(c, Math.round(score) + '점', 8, 12, 14, '#fff', 'left'); txt(c, Math.max(0, 30 - t).toFixed(0) + '초', W - 8, 12, 14, GOLD, 'right');
+        }
+      };
+    }
+  };
+
+  /* ═════════ 🌀 팽이치기 ═════════ */
+  GAMES.paengi = {
+    title: '🌀 팽이치기', W: 480, H: 360,
+    how: '팽이가 쓰러지지 않게 채찍질! 팽이 둘레를 도는 <b>빨간 점</b>이 <b>노란 표시</b>에 올 때 꾹 누르면 힘이 쑥 붙어요 (화면 · 버튼 · 스페이스). 오래 돌릴수록 점수!',
+    bestLabel: function (b) { return b.toFixed(1) + '초'; }, scoreLabel: function (s) { return s.toFixed(1) + '초 돌렸어요'; },
+    idle: function (c, W, H) { sky(c, W, H, '#DDEBF5', '#C7DDEB'); box(c, 0, 200, W, H - 200, '#CFE6F2'); c.beginPath(); c.moveTo(206, 220); c.lineTo(274, 220); c.lineTo(240, 264); c.closePath(); c.fillStyle = '#C98A3E'; c.fill(); [RED, GOLD, '#3FA66B', '#4F86D9'].forEach(function (col, k) { box(c, 206 + k * 17, 212, 17, 9, col); }); kid(c, 50, 320, {}); },
+    make: function (A) {
+      var c = A.ctx, W = A.W, H = A.H, P = { easy: { dec: 0.07, zone: 0.55 }, normal: { dec: 0.1, zone: 0.42 }, hard: { dec: 0.13, zone: 0.32 } }[A.lv];
+      var spin = 1, ang = 0, dot = 0, t = 0, done = false, whip = 0, msg = '', mT = 0, tx = 240;
+      function hit() {
+        if (done || whip > 0.05) return; whip = 0.35; A.sfx.whoosh();
+        var d = Math.abs(((dot % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI * 1.5);
+        if (d < P.zone) { spin = Math.min(1, spin + 0.32); msg = '찰싹! 딱 좋아'; A.sfx.ding(); } else { spin = Math.max(0.02, spin - 0.06); msg = '빗맞아서 비틀!'; }
+        mT = 0.8;
+      }
+      A.btns([{ label: '🌀 찰싹!', fn: hit }]);
+      return {
+        down: function () { hit(); }, key: function (e, dn) { if (dn && (e.key === ' ' || e.key === 'Enter')) { if (!e.repeat) hit(); return true; } return false; },
+        quit: function () { if (!done) { done = true; A.end(+t.toFixed(1), '여기까지 돌렸어요', ''); } }, stop: function () { done = true; },
+        frame: function (dt) {
+          if (!done) { t += dt; spin -= dt * P.dec * (1 + t / 30); if (spin <= 0) { spin = 0; done = true; A.sfx.lose(); setTimeout(function () { A.end(+t.toFixed(1), t > 40 ? '팽이 장인! 🌀' : t > 20 ? '오래 돌렸어요!' : '팽이가 쓰러졌어요', ''); }, 500); } }
+          ang += dt * (4 + spin * 26); dot += dt * (2.2 + (1 - spin) * 2.5); whip = Math.max(0, whip - dt); mT = Math.max(0, mT - dt);
+          tx = 240 + Math.sin(t * 0.9) * 30 * (1.2 - spin);
+          sky(c, W, H, '#DDEBF5', '#C7DDEB'); box(c, 0, 200, W, H - 200, '#CFE6F2'); for (var i = 0; i < 6; i++) box(c, i * 90 + 10, 230 + (i % 2) * 40, 50, 2, 'rgba(255,255,255,.7)');
+          var cx = tx, cy = 250, R = 70;
+          ring(c, cx, cy, R, 'rgba(62,44,46,.25)', 2);
+          c.strokeStyle = GOLD; c.lineWidth = 8; c.beginPath(); c.arc(cx, cy, R, Math.PI * 1.5 - P.zone, Math.PI * 1.5 + P.zone); c.stroke();
+          circ(c, cx + Math.cos(dot) * R, cy + Math.sin(dot) * R, 9, RED);
+          var tilt = (1 - spin) * 0.6 * Math.sin(t * 5);
+          c.save(); c.translate(cx, cy); c.rotate(tilt);
+          c.beginPath(); c.moveTo(-34, -10); c.lineTo(34, -10); c.lineTo(0, 34); c.closePath(); c.fillStyle = '#C98A3E'; c.fill();
+          var cols = [RED, GOLD, '#3FA66B', '#4F86D9'];
+          for (var k = 0; k < 4; k++) { box(c, -34 + ((k * 17 + ang * 20) % 68), -18, 17, 9, cols[k]); }
+          box(c, -34, -20, 68, 3, '#FFF'); box(c, -2, 30, 4, 8, '#5A3E3F'); c.restore();
+          if (whip > 0) { c.strokeStyle = '#8A5A3A'; c.lineWidth = 3; c.beginPath(); c.moveTo(60, 140); c.quadraticCurveTo(140, 120, cx - 30, cy - 10); c.stroke(); }
+          kid(c, 50, 320, {});
+          if (mT > 0) txt(c, msg, W / 2, 110, 20, GOLD, 'center', DARK);
+          box(c, 0, 0, W, 24, 'rgba(30,14,18,.55)'); txt(c, t.toFixed(1) + '초', 8, 12, 14, '#fff', 'left');
+          box(c, W - 130, 7, 120, 10, 'rgba(255,255,255,.25)'); box(c, W - 130, 7, 120 * spin, 10, spin > 0.4 ? '#9FE0A8' : '#FF8A80'); txt(c, '힘', W - 140, 12, 12, '#fff', 'right');
+        }
+      };
+    }
+  };
+
+  /* ═════════ 🤸 널뛰기 ═════════ */
+  GAMES.neol = {
+    title: '🤸 널뛰기', W: 360, H: 480,
+    how: '내가 <b>내려와 널에 닿는 순간</b> 꾹! (화면 · 버튼 · 스페이스) 타이밍이 맞을수록 친구가 높이 올라가고, 다음엔 나도 더 높이 올라가요. 담장 너머 구경까지 가 봐요! 세 번 놓치면 끝.',
+    bestLabel: function (b) { return b.toFixed(1) + 'm'; }, scoreLabel: function (s) { return '최고 ' + s.toFixed(1) + 'm'; },
+    idle: function (c, W, H) { sky(c, W, H, '#8FB7E8', '#FBE3B8'); box(c, 0, 400, W, 80, '#D8C3A0'); box(c, 60, 390, 240, 8, '#8A5A3A'); kid(c, 80, 390, {}); kid(c, 280, 300, { coat: '#3F6FC0' }); },
+    make: function (A) {
+      var c = A.ctx, W = A.W, H = A.H, P = { easy: { w: 0.16 }, normal: { w: 0.11 }, hard: { w: 0.075 } }[A.lv];
+      var grace = 0, lastH = 1.2, h = 1.2, y = 0, vy = 0, who = 0, best = 0, miss = 0, done = false, landT = 0, pressed = false, msg = '', mT = 0, G = 9.8, cam = 0, inAir = true, wait = 0;
+      // who = 0 → 내가 공중, 1 → 친구가 공중 (내가 밟을 차례 · 친구가 내려옴)
+      vy = Math.sqrt(2 * G * h);
+      function press() {
+        if (done || pressed) return; pressed = true;
+        if (grace > 0) { grace = 0; h = Math.min(30, lastH * 1.25 + 0.3); vy = Math.sqrt(2 * G * h); msg = '아슬아슬 좋아요!'; mT = 0.8; A.sfx.ding(); return; }
+        var tl = timeToLand();
+        if (tl >= 0 && tl < P.w) { h = Math.min(30, h * 1.32 + 0.4); msg = tl < P.w / 2 ? '딱 맞았어요!' : '좋아요!'; A.sfx.ding(); }
+        else { miss++; h = Math.max(1, h * 0.6); msg = '앗, 타이밍!'; A.sfx.boo(); if (miss >= 3) { done = true; setTimeout(function () { A.end(+best.toFixed(1), best > 8 ? '담장 너머까지! 🤸' : best > 4 ? '높이 뛰었어요!' : '조금만 더!', '최고 ' + best.toFixed(1) + 'm'); }, 500); } }
+        mT = 0.8;
+      }
+      function timeToLand() { if (vy > 0) return 99; var a = 0.5 * G, b = -vy; return y <= 0 ? 0 : (-b + Math.sqrt(b * b + 4 * a * y)) / (2 * a) / 1.6; }
+      A.btns([{ label: '🤸 꾹! (닿는 순간)', fn: press }]);
+      return {
+        down: function () { press(); }, key: function (e, dn) { if (dn && (e.key === ' ' || e.key === 'Enter')) { if (!e.repeat) press(); return true; } return false; },
+        quit: function () { if (!done) { done = true; A.end(+best.toFixed(1), '여기까지 뛰었어요', ''); } }, stop: function () { done = true; },
+        frame: function (dt) {
+          mT = Math.max(0, mT - dt);
+          if (!done) {
+            vy -= G * dt * 1.6; y += vy * dt * 1.6;
+            if (grace > 0) { grace -= dt; if (grace <= 0) { miss++; msg = '놓쳤어요!'; mT = 0.8; A.sfx.boo(); if (miss >= 3) { done = true; setTimeout(function () { A.end(+best.toFixed(1), best > 8 ? '담장 너머까지! 🤸' : best > 4 ? '높이 뛰었어요!' : '조금만 더!', '최고 ' + best.toFixed(1) + 'm'); }, 500); } } }
+            if (y <= 0) { y = 0; lastH = h; if (!pressed) { grace = P.w * 0.7; h = Math.max(1, h * 0.6); }
+              A.sfx.thud(); who = 1 - who; pressed = false; vy = Math.sqrt(2 * G * h); best = Math.max(best, h); }
+          }
+          var hy = y, tgt = Math.max(0, hy * 24 - 200); cam += (tgt - cam) * Math.min(1, dt * 4);
+          sky(c, W, H, '#8FB7E8', '#FBE3B8');
+          c.save(); c.translate(0, cam);
+          for (var m = 2; m < 32; m += 2) { var my = 400 - m * 24; box(c, 0, my, 14, 1, 'rgba(255,255,255,.6)'); txt(c, m + 'm', 18, my, 10, '#fff', 'left'); }
+          box(c, 0, 400 - 8 * 24, W, 4, 'rgba(232,215,181,.9)'); txt(c, '— 담장 높이 —', W - 70, 400 - 8 * 24 - 10, 11, '#fff', 'center', DARK);
+          wall(c, W, 320); box(c, 0, 400, W, 200, '#D8C3A0');
+          box(c, 170, 386, 20, 14, '#5A3E3F'); var tiltS = who ? -1 : 1; c.save(); c.translate(180, 386); c.rotate(0.08 * tiltS * (y > 0.2 ? 1 : 0)); box(c, -130, -6, 260, 8, '#8A5A3A'); c.restore();
+          var airX = who ? 290 : 70, groundX = who ? 70 : 290;
+          kid(c, groundX, 386, who ? {} : { coat: '#3F6FC0', skirt: '#E5484D' });
+          kid(c, airX, 386 - y * 24, who ? { coat: '#3F6FC0', skirt: '#E5484D' } : {});
+          if (who === 0) { txt(c, '나', airX, 330 - y * 24, 12, '#fff', 'center', DARK); } else txt(c, '나', groundX, 330, 12, '#fff', 'center', DARK);
+          c.restore();
+          if (mT > 0) txt(c, msg, W / 2, 90, 20, GOLD, 'center', DARK);
+          if (who === 1 && !done) txt(c, '친구가 내려오면 꾹!', W / 2, 60, 14, '#fff', 'center', DARK); else if (!done) txt(c, '내가 내려와 닿으면 꾹!', W / 2, 60, 14, '#fff', 'center', DARK);
+          box(c, 0, 0, W, 24, 'rgba(30,14,18,.55)'); txt(c, '지금 ' + h.toFixed(1) + 'm · 최고 ' + best.toFixed(1) + 'm', 8, 12, 13, '#fff', 'left');
+          for (var k = 0; k < 3; k++) heart(c, W - 78 + k * 24, 5, 2, k < 3 - miss ? '#FF5A5A' : 'rgba(255,255,255,.25)');
         }
       };
     }

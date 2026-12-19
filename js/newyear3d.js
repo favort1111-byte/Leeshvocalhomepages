@@ -58,11 +58,11 @@
     '<div class="n3__top"><div class="n3__title"><span class="n3__bow2" aria-hidden="true"></span><b>2027 설날 마을</b>' +
       '<p class="n3__rib">올해 목표를 연에 적어 날려 보세요 🪁</p>' +
       '<p class="n3__msg">새해 첫 달, 이루고 싶은 목표를<br>연에 적어 하늘 높이 날려 보세요.<br>모두의 연이 하늘에 함께 떠 있어요.<br>한 해 내내 쌤들이 응원할게요!🫶🏻</p>' +
-      '<span class="n3__how">' + (touch ? '땅을 누르면 걸어가요 · 끌어서 둘러보기 · 🐑 큰 양에게 가면 복 선물!' : '땅을 클릭하면 걸어가요 · 끌어서 둘러보기 · 방향키도 돼요 · 🐑 큰 양에게 가면 복 선물을 줘요') + '<br>🎮 떡메치기 · 윷놀이 · 투호 · 제기차기 자리에 가면 직접 해 볼 수 있어요!<br>🏮 장터 거리 · ⛸ 얼음 썰매장 · 📸 기념사진 · 👛 숨은 복주머니 12개도 찾아보세요</span>' +
+      '<span class="n3__how">' + (touch ? '땅을 누르면 걸어가요 · 끌어서 둘러보기 · 🐑 큰 양에게 가면 복 선물!' : '땅을 클릭하면 걸어가요 · 끌어서 둘러보기 · 방향키도 돼요 · 🐑 큰 양에게 가면 복 선물을 줘요') + '<br>🎮 떡메치기 · 윷놀이 · 투호 · 제기차기 자리에 가면 직접 해 볼 수 있어요!<br>🏮 장터 거리 · ⛸ 얼음 썰매장 · 📸 기념사진 · 👛 숨은 복주머니 12개도 찾아보세요<br>🎮 동네마다 딱지치기 · 줄다리기 · 눈썰매 · 연날리기 · 팽이치기 · 널뛰기 · 🍡 장터 간식 · 🙇 세배(세뱃돈!)</span>' +
       '<button type="button" class="n3__fold" aria-label="안내 접기">▴</button></div>' +
       '<button type="button" class="n3__x">✕ 나가기</button></div>' +
     '<button type="button" class="n3__go"></button><button type="button" class="n3__play" hidden></button>' +
-    '<div class="n3__mapw"><span class="n3__mapbow" aria-hidden="true"></span><canvas class="n3__map" width="240" height="240" aria-label="마을 지도 · 누르면 그곳으로 걸어가요"></canvas><p class="n3__maplab">✦ 설날 마을 지도 ✦</p><p class="n3__hunt">👛 숨은 복주머니 <b>0</b> / 12</p></div>' +
+    '<div class="n3__mapw"><span class="n3__mapbow" aria-hidden="true"></span><canvas class="n3__map" width="240" height="240" aria-label="마을 지도 · 누르면 그곳으로 걸어가요"></canvas><p class="n3__maplab">✦ 설날 마을 지도 ✦</p><p class="n3__hunt">👛 숨은 복주머니 <b>0</b> / 12</p><p class="n3__hunt n3__coll"></p></div>' +
     '<button type="button" class="n3__lb">🪁 모두의 목표 <b></b></button>' +
     '<aside class="n3__panel" hidden><div class="n3__ph"><b>🪁 모두의 목표</b><span>작성자는 익명으로 보여요</span><button type="button" class="n3__pc" aria-label="닫기">✕</button></div><ul class="n3__list"></ul>' +
       '<p class="n3__demo"></p></aside>' +
@@ -574,6 +574,28 @@
     } catch (e) {}
     setTimeout(function () { toast(bellN === 1 ? '🔔 뎅~ 제야의 종이 울려요! 2027년 복이 멀리 퍼져요' : '🔔 뎅~ ' + bellN + '번째 종소리!'); }, 300);
   }
+  // 지나가며 하는 체험 (원장님 2026-12-19 "사람들이 이동하면서 뭔가를 보고 체험하게끔"): 장터 간식 사 먹기 · 세배하고 덕담 · 세뱃돈 받기
+  var SNACK = { '떡국': ['🍲 떡국 한 그릇 먹기', '🍲 따끈한 떡국 한 그릇! 이제 한 살 더 먹었어요'], '식혜': ['🥤 식혜 마시기', '🥤 시원달콤한 식혜 꿀꺽!'], '약과': ['🍪 약과 사 먹기', '🍪 쫀득 달달한 약과 냠냠'], '군밤': ['🌰 군밤 사 먹기', '🌰 호호 불어 먹는 군밤!'],
+    '군고구마': ['🍠 군고구마 사 먹기', '🍠 김이 모락모락 군고구마!'], '호떡': ['🥞 호떡 사 먹기', '🥞 꿀이 주르륵 호떡! 앗 뜨거'], '붕어빵': ['🐟 붕어빵 사 먹기', '🐟 팥 가득 붕어빵 냠냠'], '엿': ['🍬 엿 · 강정 사 먹기', '🍬 쫀득한 엿! 올해 시험 딱 붙어라'],
+    '연': ['🪁 연 구경하기', '🪁 알록달록 방패연 구경! 연날리기 들판에서 직접 날려 봐요'], '복조리': ['🧺 복조리 사기', '🧺 복조리 걸어 두면 한 해 복이 가득!'], '한복': ['👘 한복 입어 보기', '👘 한복 입고 한 바퀴! 정말 잘 어울려요'], '수정과': ['🍵 수정과 마시기', '🍵 계피 향 솔솔 수정과'], '떡볶이': ['🍢 어묵 · 떡볶이 먹기', '🍢 매콤달콤 떡볶이에 따끈한 어묵 국물!'] };
+  var DUK = ['올해는 바라는 일 모두 이루거라', '노래 실력이 쑥쑥 느는 한 해가 되길 바란다', '건강하고 씩씩하게 지내렴', '오디션에 꼭 붙을 거야, 힘내라!', '착하게 열심히 하니 복이 가득하겠구나', '목소리처럼 마음도 늘 밝게!'];
+  var coll = { snack: {}, money: {}, total: 0 };
+  try { var cs = JSON.parse(localStorage.getItem('leesh_ny_coll') || 'null'); if (cs) coll = cs; } catch (e) {}
+  function collSave() { try { localStorage.setItem('leesh_ny_coll', JSON.stringify(coll)); } catch (e) {} collShow(); }
+  function collShow() { var el = q('.n3__coll'); if (!el) return; var n = Object.keys(coll.snack).length; el.innerHTML = '🍡 간식 <b>' + n + '</b>/' + Object.keys(SNACK).length + ' · 💰 세뱃돈 <b>' + (coll.total || 0).toLocaleString() + '</b>원'; }
+  function doSnack(sp) {
+    var S4 = SNACK[sp.n]; if (!S4) return; var first = !coll.snack[sp.n]; coll.snack[sp.n] = 1; collSave();
+    burst(new T.Vector3(sp.x, groundY(sp.x, sp.z) + 3, sp.z)); hop();
+    var n = Object.keys(coll.snack).length;
+    toast(S4[1] + (first ? '<br><b>간식 ' + n + ' / ' + Object.keys(SNACK).length + '</b>' + (n === Object.keys(SNACK).length ? ' · 🎉 장터 간식 다 먹어 봤어요!' : '') : ''));
+  }
+  var bowT = 0;
+  function hop() { bowT = 0.6; }
+  function doSebae(sp) {
+    bowT = 1.2; var d = DUK[Math.floor(Math.random() * DUK.length)], got = 0;
+    if (!coll.money[sp.id]) { got = [5000, 10000, 10000, 20000][Math.floor(Math.random() * 4)]; coll.money[sp.id] = got; coll.total = (coll.total || 0) + got; collSave(); }
+    setTimeout(function () { toast('🙇 "새해 복 많이 받으세요!"<br>👵 "' + d + '"' + (got ? '<br>💰 세뱃돈 <b>' + got.toLocaleString() + '원</b>을 받았어요!' : '')); burst(new T.Vector3(sp.x, groundY(sp.x, sp.z) + 2.5, sp.z)); }, 700);
+  }
   function huntCount() { var n = 0; for (var k in huntDone) if (huntDone[k]) n++; return n; }
   function huntShow() { var el = q('.n3__hunt'), n = huntCount(); el.querySelector('b').textContent = n; el.classList.toggle('is-all', n >= POUCH.length && POUCH.length > 0); }
   function huntTick(tt) {
@@ -676,7 +698,11 @@
     buildFun();
     buildExpand();
     // 직접 해 보는 설날 놀이 자리 (js/nygames.js)
-    GSPOTS = [{ k: 'tteok', x: -16, z: 31, r: 2.8, t: '🍡 떡메치기' }, { k: 'yut', x: -11, z: 12, r: 3.3, t: '🎲 윷놀이' }, { k: 'yut', x: 11, z: 12, r: 3.3, t: '🎲 윷놀이' }, { k: 'tuho', x: 16, z: 42.5, r: 2.6, t: '🏺 투호' }, { k: 'jegi', x: 14, z: 6.6, r: 2.6, t: '🪶 제기차기' }, { k: 'photo', x: 14, z: 82, r: 1.6, t: '📸 기념사진' }, { k: 'bell', x: 0, z: -80, r: 4.2, t: '🔔 제야의 종 치기' }];
+    GSPOTS = [{ k: 'tteok', x: -16, z: 31, r: 2.8, t: '🍡 떡메치기' }, { k: 'yut', x: -11, z: 12, r: 3.3, t: '🎲 윷놀이' }, { k: 'yut', x: 11, z: 12, r: 3.3, t: '🎲 윷놀이' }, { k: 'tuho', x: 16, z: 42.5, r: 2.6, t: '🏺 투호' }, { k: 'jegi', x: 14, z: 6.6, r: 2.6, t: '🪶 제기차기' }, { k: 'photo', x: 14, z: 82, r: 1.6, t: '📸 기념사진' }, { k: 'bell', x: 0, z: -80, r: 4.2, t: '🔔 제야의 종 치기' },
+      { k: 'ddakji', x: -48, z: -27, r: 1.8, t: '🎴 딱지치기' }, { k: 'ddakji', x: 60, z: -27, r: 1.8, t: '🎴 딱지치기' }, { k: 'tug', x: 86, z: 42, r: 6, t: '💪 줄다리기' }, { k: 'tug', x: -86, z: 48, r: 6, t: '💪 줄다리기' },
+      { k: 'sled', x: -52, z: 100, r: 9.5, t: '🛷 눈썰매' }, { k: 'kite', x: -27, z: 80, r: 6, t: '🪁 연날리기' }, { k: 'paengi', x: 16, z: 31, r: 3.6, t: '🌀 팽이치기' }, { k: 'neol', x: -13, z: 6.8, r: 3.4, t: '🤸 널뛰기' },
+      { k: 'sebae', x: -34.5, z: -25, r: 2.1, t: '🙇 할머니 할아버지께 세배하기', id: 'w' }, { k: 'sebae', x: 73.5, z: -25, r: 2.1, t: '🙇 할머니 할아버지께 세배하기', id: 'e' }, { k: 'sebae', x: 6.6, z: -9, r: 1.6, t: '🙇 할머니께 세배하기', id: 'c' }];
+    [[-6.6, 27.5, '떡국'], [6.6, 27.5, '식혜'], [-6.6, 34, '약과'], [6.6, 34, '군밤'], [66, 64, '군고구마']].concat(['호떡', '붕어빵', '엿', '연', '복조리', '한복', '수정과', '떡볶이'].map(function (n, i) { return [i % 2 === 0 ? -63.6 : -52.4, 2 + Math.floor(i / 2) * 11, n]; })).forEach(function (S3) { GSPOTS.push({ k: 'snack', x: S3[0], z: S3[1], r: 2.7, n: S3[2], t: SNACK[S3[2]][0] }); });
     // 하늘을 도는 큰 방패연
     var sl = new T.Group(), kt = new T.Mesh(new T.PlaneGeometry(4.2, 5.4), new T.MeshBasicMaterial({ map: kiteTex(0, false), transparent: true, side: T.DoubleSide, fog: false }));
     kt.position.y = 1; sl.add(kt); sl.scale.setScalar(1.4); sl.userData.far = true; scene.add(sl); sleigh = sl;
@@ -1351,6 +1377,8 @@
     if (gameOn || root.hidden) return;
     if (sp.k === 'photo') return takePhoto();
     if (sp.k === 'bell') return ringBell();
+    if (sp.k === 'snack') return doSnack(sp);
+    if (sp.k === 'sebae') return doSebae(sp);
     function go() {
       if (!window.LeeshNYGames || root.hidden) return;
       gameOn = true; keys = {}; goal = null; route = []; cancelAnimationFrame(raf); raf = 0; hidePop();
@@ -1401,10 +1429,11 @@
     if (!walking && near && !goal) face = Math.atan2(TREE.x - pos.x, TREE.z - pos.z);
     var gyMe = groundY(pos.x, pos.z) + 0.15; me.position.set(pos.x, gyMe + (walking && !ice ? Math.abs(Math.sin(tt * 12)) * 0.12 : 0), pos.z); huntTick(tt);
     var dr = ((face - me.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI; me.rotation.y += dr * Math.min(1, dt * 12);
+    if (bowT > 0) { bowT = Math.max(0, bowT - dt); me.rotation.x = Math.sin(Math.min(1, bowT / 0.6) * Math.PI) * (bowT > 0.6 ? 0.6 : 0.25); } else me.rotation.x = 0;
     var sw = walking && !ice ? Math.sin(tt * 12) * 0.7 : 0; if (ice && walking) { me.rotation.z = Math.sin(tt * 3) * 0.08; } else me.rotation.z = 0;
     legL.rotation.x = sw; legR.rotation.x = -sw; armL.rotation.x = -sw * 0.8; armR.rotation.x = micUp ? -0.9 : sw * 0.8;
     var n2 = Math.hypot(pos.x - TREE.x, pos.z - TREE.z) < 11 && gyMe > TER[2][3] - 0.5; if (n2 !== near) setNear(n2);
-    var ns = nearSpot(); if (ns !== nearGame) { nearGame = ns; playBtn.hidden = !ns; if (ns) playBtn.textContent = ns.k === 'bell' ? '🔔 종 치기' : ns.k === 'photo' ? '📸 기념사진 찍기' : '▶ ' + ns.t + ' 해 보기'; }
+    var ns = nearSpot(); if (ns !== nearGame) { nearGame = ns; playBtn.hidden = !ns; if (ns) playBtn.textContent = ns.k === 'bell' ? '🔔 종 치기' : ns.k === 'photo' ? '📸 기념사진 찍기' : ns.k === 'snack' || ns.k === 'sebae' ? ns.t : '▶ ' + ns.t + ' 해 보기'; }
     // 카메라: 처음엔 하늘에서 내려옴 (줌인)
     var tgt = new T.Vector3(pos.x, gyMe + 5.2, pos.z);
     if (near) tgt.lerp(new T.Vector3(TREE.x, TER[2][3] + 9, TREE.z), 0.45);
@@ -1528,7 +1557,7 @@
     loadThree(function () {
       try { if (!built) build(); } catch (err) { console.error(err); close(); if (window.LeeshNewYear) window.LeeshNewYear.open('g'); return; }
       pos = { x: 0, z: 44 }; face = Math.PI; route = []; yaw = 0; pitch = 0.22; dist = 18; goal = null; keys = {}; setNear(false); nearGame = null; playBtn.hidden = true; autoGame = null;
-      drawTags(); drawList(); resize(); huntShow();
+      drawTags(); drawList(); resize(); huntShow(); collShow();
       D.refresh().then(function () { if (!root.hidden) { drawTags(); drawList(); } });
       requestAnimationFrame(function () {
         root.classList.add('is-open'); loadEl.hidden = true; titleEl.classList.remove('is-fold'); clearTimeout(foldT); if (root.clientWidth < 700) foldT = setTimeout(function () { titleEl.classList.add('is-fold'); }, 9000);
