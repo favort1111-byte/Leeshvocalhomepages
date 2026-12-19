@@ -58,15 +58,15 @@
     '<div class="n3__top"><div class="n3__title"><span class="n3__bow2" aria-hidden="true"></span><b>2027 설날 마을</b>' +
       '<p class="n3__rib">올해 목표를 연에 적어 날려 보세요 🪁</p>' +
       '<p class="n3__msg">새해 첫 달, 이루고 싶은 목표를<br>연에 적어 하늘 높이 날려 보세요.<br>모두의 연이 하늘에 함께 떠 있어요.<br>한 해 내내 쌤들이 응원할게요!🫶🏻</p>' +
-      '<span class="n3__how">' + (touch ? '땅을 누르면 걸어가요 · 끌어서 둘러보기 · 🐑 큰 양에게 가면 복 선물!' : '땅을 클릭하면 걸어가요 · 끌어서 둘러보기 · 방향키도 돼요 · 🐑 큰 양에게 가면 복 선물을 줘요') + '<br>🎮 떡메치기 · 윷놀이 · 투호 · 제기차기 자리에 가면 직접 해 볼 수 있어요!</span>' +
+      '<span class="n3__how">' + (touch ? '땅을 누르면 걸어가요 · 끌어서 둘러보기 · 🐑 큰 양에게 가면 복 선물!' : '땅을 클릭하면 걸어가요 · 끌어서 둘러보기 · 방향키도 돼요 · 🐑 큰 양에게 가면 복 선물을 줘요') + '<br>🎮 떡메치기 · 윷놀이 · 투호 · 제기차기 자리에 가면 직접 해 볼 수 있어요!<br>🏮 장터 거리 · ⛸ 얼음 썰매장 · 📸 기념사진 · 👛 숨은 복주머니 12개도 찾아보세요</span>' +
       '<button type="button" class="n3__fold" aria-label="안내 접기">▴</button></div>' +
       '<button type="button" class="n3__x">✕ 나가기</button></div>' +
     '<button type="button" class="n3__go"></button><button type="button" class="n3__play" hidden></button>' +
-    '<div class="n3__mapw"><span class="n3__mapbow" aria-hidden="true"></span><canvas class="n3__map" width="240" height="240" aria-label="마을 지도 · 누르면 그곳으로 걸어가요"></canvas><p class="n3__maplab">✦ 설날 마을 지도 ✦</p></div>' +
+    '<div class="n3__mapw"><span class="n3__mapbow" aria-hidden="true"></span><canvas class="n3__map" width="240" height="240" aria-label="마을 지도 · 누르면 그곳으로 걸어가요"></canvas><p class="n3__maplab">✦ 설날 마을 지도 ✦</p><p class="n3__hunt">👛 숨은 복주머니 <b>0</b> / 12</p></div>' +
     '<button type="button" class="n3__lb">🪁 모두의 목표 <b></b></button>' +
     '<aside class="n3__panel" hidden><div class="n3__ph"><b>🪁 모두의 목표</b><span>작성자는 익명으로 보여요</span><button type="button" class="n3__pc" aria-label="닫기">✕</button></div><ul class="n3__list"></ul>' +
       '<p class="n3__demo"></p></aside>' +
-    '<div class="n3__pop" hidden></div><div class="n3__toast" hidden></div>' +
+    '<div class="n3__shot" hidden><div class="n3__shotin"><img alt="새해 기념사진"><p>📸 찰칵! 2027 설날 마을 기념사진</p><div class="n3__row"><button type="button" class="n3__no">닫기</button><a class="n3__ok n3__save" download="2027_설날마을.png" style="display:flex;align-items:center;justify-content:center;text-decoration:none">💾 사진 저장</a></div></div></div><div class="n3__pop" hidden></div><div class="n3__toast" hidden></div>' +
     '<div class="n3__load"><span>🐑</span> 설날 마을로 가는 중…</div>' +
     '<div class="n3__modal" hidden><div class="n3__duo"><div class="n3__box" role="dialog" aria-modal="true" aria-labelledby="n3T">' +
       '<div class="n3__bow" aria-hidden="true"></div><p class="n3__mt" id="n3T">🪁 2027 목표 연 날리기</p>' +
@@ -94,7 +94,7 @@
   var T, R, scene, cam, built = false, raf = 0, last = 0, tOpen = 0;
   var me, legL, legR, armL, armR, tagGroup, tagMeshes = [], treeHit = [], snow, bulbsA, bulbsB, starGlow, sparks = [], strings = null, yuts = [], sebae = null, sunDisc = null, ANCHOR = { x: 0, y: 12.6, z: -25 };
   var obstacles = [], TREE = { x: 0, z: -25 }; // TREE = 꼭대기 연 날리는 곳 (깃대)
-  var pos = { x: 0, z: 44 }, face = Math.PI, goal = null, autoWish = false, autoGame = null, gameOn = false, GSPOTS = [], nearGame = null, yaw = 0, pitch = 0.36, dist = 15, keys = {};
+  var pos = { x: 0, z: 44 }, face = Math.PI, goal = null, autoWish = false, autoGame = null, glide = { x: 0, z: 0 }, iceSeen = false, ICE = { x: 58, z: 24, r: 12 }, POUCH = [], huntDone = {}, gameOn = false, GSPOTS = [], nearGame = null, yaw = 0, pitch = 0.36, dist = 15, keys = {};
   var near = false, popId = null, popObj = null;
 
   function rnd(seed) { return function () { seed = seed * 16807 % 2147483647; return (seed - 1) / 2147483646; }; }
@@ -174,7 +174,7 @@
   function buildCompanies() {
     var g;
     // HYBE · 빅히트 뮤직: 용산 19층 유리 타워 (반짝이는 큐브를 쌓은 듯한 유리 외벽) · 빅히트 뮤직도 이 건물 안에
-    g = placeGroup(0, 60);
+    g = placeGroup(0, 100);
     g.add(box(15, 0.6, 12, 0x9AA3AE, 0, 0.3, 0));
     var pod = tower(14, 4.4, 11, 2, { wall: '#3E4A5A', glass: '#6E8FB0', glass2: '#8FB2D2', cube: 1, lit: 0.7 }, 0xC9CED6, 31); pod.position.y = 2.8; g.add(pod);
     var tw = tower(9, 22, 8, 19, { wall: '#2E3A4C', glass: '#5C7FA6', glass2: '#89A9CC', cube: 1, lit: 0.45 }, 0xC9CED6, 32); tw.position.set(0, 16, -0.6); g.add(tw);
@@ -184,7 +184,7 @@
     roofLights(g, 9, 8, 27.6, 0.7); g.children[g.children.length - 1].position.z = -0.6; g.children[g.children.length - 2].position.z = -0.6;
     scene.add(g); obstacles.push({ x: g.position.x, z: g.position.z, r: 9.6 }); mapMarks.push({ x: g.position.x, z: g.position.z, s: 14, c: '#6E8FB0', t: 'HYBE' });
     // SM: 성수동 유리 오피스 (가로 띠 커튼월)
-    g = placeGroup(215, 60);
+    g = placeGroup(215, 100);
     var sm = tower(11, 14, 8, 11, { wall: '#DDE3EA', glass: '#2F4566', band: 1, frame: '#9FB0C4', lit: 0.5 }, 0xB8C2CE, 41); sm.position.y = 7; g.add(sm);
     var smb = tower(13, 3, 10, 2, { wall: '#E9EEF3', glass: '#3C567A', band: 1, frame: '#C9D3DE', lit: 0.75 }, 0xD6DDE5, 42); smb.position.y = 1.5; g.add(smb);
     g.add(box(11.4, 0.4, 8.4, 0xF7F3F7, 0, 14.2, 0));
@@ -192,7 +192,7 @@
     roofLights(g, 13, 10, 3.15);
     scene.add(g); obstacles.push({ x: g.position.x, z: g.position.z, r: 8.6 }); mapMarks.push({ x: g.position.x, z: g.position.z, s: 12, c: '#3C567A', t: 'SM' });
     // YG: 합정 "어반 스피커" (둥그스름한 금속 껍데기 · 공원 쪽 유리와 발코니 · 식물) + 옆에 예전 노출 콘크리트 사옥
-    g = placeGroup(325, 60);
+    g = placeGroup(325, 100);
     var metal = { wall: '#B9BFC8', glass: '#C9CED6', lit: 0.15, litDay: '#DCE0E6' }, gls = { wall: '#2B3038', glass: '#3E4C5E', band: 1, frame: '#9098A4', lit: 0.6 };
     [[10, 7.5], [11, 6.5], [12, 5]].forEach(function (L, i) { var m = tower(L[0], 10, L[1], 8, i === 0 ? gls : metal, 0xA9B0BA, 51 + i); m.position.y = 5; m.position.z = i === 0 ? 0.4 : 0; g.add(m); });
     [[11, 8], [12, 7], [13, 5.6]].forEach(function (L, i) { g.add(box(L[0] - 0.6, 0.4, L[1] - 0.2, i ? 0xA9B0BA : 0xF7F3F7, 0, 10.2 + i * 0.4, 0)); });
@@ -202,7 +202,7 @@
     roofLights(g, 12, 7.5, 10.5, 0.7);
     scene.add(g); obstacles.push({ x: g.position.x, z: g.position.z, r: 9.4 }); mapMarks.push({ x: g.position.x, z: g.position.z, s: 12, c: '#B9BFC8', t: 'YG' }); obstacles.push({ x: g.position.x + Math.cos(325 * Math.PI / 180 + Math.PI / 2) * 9, z: g.position.z + Math.sin(325 * Math.PI / 180 + Math.PI / 2) * 9, r: 4.5 });
     // JYP: 성내동 사옥 (밝은 건물 · 큰 유리 앞면 · 초록 식물 벽 · 옥상 정원)
-    g = placeGroup(165, 58);
+    g = placeGroup(165, 98);
     var jy = tower(10, 10, 8, 8, { wall: '#F4F1EA', glass: '#4E6A86', lit: 0.55 }, 0xE0DDD5, 61); jy.position.y = 5; g.add(jy);
     for (var vy = 0.6; vy < 9.6; vy += 0.6) { g.add(box(0.5, 0.6, 0.3, vy % 1.2 < 0.6 ? 0x3A8D5C : 0x2E7D4F, -4.6, vy, 4.1)); g.add(box(0.5, 0.6, 0.3, vy % 1.2 < 0.6 ? 0x2E7D4F : 0x3A8D5C, 4.6, vy, 4.1)); }
     g.add(box(10.3, 0.4, 8.3, 0xF7F3F7, 0, 10.2, 0));
@@ -211,7 +211,7 @@
     roofLights(g, 10, 8, 10.5);
     scene.add(g); obstacles.push({ x: g.position.x, z: g.position.z, r: 7.4 }); mapMarks.push({ x: g.position.x, z: g.position.z, s: 10, c: '#F4F1EA', t: 'JYP' });
     // 스타쉽: 청담 MW 빌딩 (층마다 어긋난 덩어리 + 테라스 · 세로 틈)
-    g = placeGroup(130, 60);
+    g = placeGroup(130, 100);
     [[0, 0], [0.8, 3.2], [-0.6, 6.4], [0.5, 9.6]].forEach(function (L, i) {
       var m = tower(7.5, 3.2, 6.5, 2, { wall: '#F2F2F0', glass: '#4A5562', lit: 0.55 }, 0xDCDCD8, 71 + i); m.position.set(L[0], L[1] + 1.6, -0.4 * (i % 2)); g.add(m);
       g.add(box(7.7, 0.2, 1.4, 0xE0E0DC, L[0], L[1] + 3.2, 3.5)); g.add(box(7.7, 0.6, 0.1, 0xFFFFFF, L[0], L[1] + 3.6, 4.15));
@@ -346,6 +346,109 @@
     life.push({ kind: 'idle', P: keeper, ph: seed });
     scene.add(g); obstacles.push({ x: x, z: z, r: 2.7 }); mapMarks.push({ x: x, z: z, s: 3.6, c: '#' + c1.toString(16).padStart(6, '0'), t: '' });
   }
+  // ---------- 넓어진 마을 (원장님 2026-12-19 "마을을 2배는 더 크게, 여러 가지 돌아다니면서 즐길 수 있도록") ----------
+  // 서쪽 설날 장터 거리 · 동쪽 얼음 썰매장 · 남쪽 큰 대문 · 풍물놀이 행렬 · 기념사진 자리 · 마을 곳곳 숨은 복주머니 12개
+  function inZone(x, z, pad) {
+    if ((Math.abs(Math.abs(x) - 34) < 3 + pad && z > -52 && z < 50) || (Math.abs(z - 47) < 2.5 + pad && Math.abs(x) < 85) || (Math.abs(z + 49) < 2.5 + pad && Math.abs(x) < 40)) return true; // 언덕을 도는 길
+    return (x > -68 - pad && x < -48 + pad && z > -10 - pad && z < 50 + pad) || Math.hypot(x - ICE.x, z - ICE.z) < ICE.r + 4 + pad || (Math.abs(x) < 9 + pad && z > 60 && z < 104) || Math.hypot(x - 14, z - 82) < 4 + pad;
+  }
+  function onIce() { return Math.hypot(pos.x - ICE.x, pos.z - ICE.z) < ICE.r - 0.4; }
+  function zoneSign(text, col, x, z, h) { var sg = sign2(text, col, 5.6); sg.position.set(x, (h || 0) + 6.2, z); scene.add(sg); }
+  function snowman(x, z, s) {
+    var g = new T.Group(); g.position.set(x, 0, z);
+    g.add(box(1.8 * s, 1.6 * s, 1.8 * s, 0xFFFFFF, 0, 0.8 * s, 0)); g.add(box(1.3 * s, 1.2 * s, 1.3 * s, 0xFFFFFF, 0, 2.2 * s, 0));
+    g.add(box(0.18 * s, 0.18 * s, 0.1, 0x2A1C1E, -0.28 * s, 2.4 * s, 0.66 * s)); g.add(box(0.18 * s, 0.18 * s, 0.1, 0x2A1C1E, 0.28 * s, 2.4 * s, 0.66 * s)); g.add(box(0.16 * s, 0.16 * s, 0.5 * s, 0xF28C28, 0, 2.15 * s, 0.85 * s));
+    g.add(box(1.4 * s, 0.3 * s, 1.4 * s, 0xC8473B, 0, 1.62 * s, 0)); g.add(box(1.1 * s, 0.7 * s, 1.1 * s, 0x22222E, 0, 3.15 * s, 0)); g.add(box(1.5 * s, 0.12 * s, 1.5 * s, 0x22222E, 0, 2.82 * s, 0));
+    scene.add(g); obstacles.push({ x: x, z: z, r: 1.3 * s }); return g;
+  }
+  function buildExpand() {
+    // 남쪽 입구 길을 더 길게 + 큰 대문 (솟을대문)
+    scene.add(box(PATH * 2 + 1, 0.1, 40, 0xD9C8AE, 0, 0.05, 84));
+    var gt = new T.Group(); gt.position.set(0, 0, 70);
+    [-1, 1].forEach(function (sx) { gt.add(box(0.9, 6.6, 0.9, 0xA8322C, sx * 4.6, 3.3, 0)); gt.add(box(1.3, 0.5, 1.3, 0x5A3E3F, sx * 4.6, 0.25, 0)); obstacles.push({ x: sx * 4.6, z: 70, r: 0.8 }); });
+    gt.add(box(10.6, 0.7, 1.1, 0x7A2E26, 0, 6.3, 0)); gt.add(box(12.4, 0.5, 3, 0x2E3742, 0, 7.2, 0)); gt.add(box(11.2, 0.5, 2.4, 0x3E4A56, 0, 7.65, 0)); gt.add(box(13.2, 0.3, 0.5, 0x2E3742, 0, 7.05, 1.5)); gt.add(box(13.2, 0.3, 0.5, 0x2E3742, 0, 7.05, -1.5));
+    for (var k = 0; k < 6; k++) gt.add(box(1.4, 0.5, 0.2, BULB[k % 5], -4.2 + k * 1.68, 5.6, 0.6, true));
+    var gs = new T.Mesh(new T.PlaneGeometry(5.4, 1.4), new T.MeshBasicMaterial({ map: canvasTex(400, 104, function (c, W, H) { c.fillStyle = '#FFF4DC'; c.fillRect(0, 0, W, H); c.strokeStyle = '#C8473B'; c.lineWidth = 10; c.strokeRect(5, 5, W - 10, H - 10); c.fillStyle = '#3E2C2E'; c.font = 'bold 50px "Gmarket Sans", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('🐑 설날 마을', W / 2, H / 2 + 3); }), side: T.DoubleSide }));
+    gs.material.map.minFilter = T.LinearFilter; gs.position.set(0, 6.3, 0.62); gt.add(gs); scene.add(gt);
+    // 입구 길 청사초롱
+    var lt = glowTex('255,200,120'), la = [], lb2 = [];
+    [62, 76, 90].forEach(function (lz) { [-1, 1].forEach(function (sg) { var x = sg * (PATH + 1.2); scene.add(box(0.35, 4.4, 0.35, 0x3E2C2E, x, 2.2, lz)); scene.add(box(0.9, 0.5, 0.9, 0xE5484D, x, 4.9, lz, true)); scene.add(box(0.9, 0.45, 0.9, 0x3F6FC0, x, 4.42, lz, true)); var gl = new T.Sprite(new T.SpriteMaterial({ map: lt, transparent: true, depthWrite: false, blending: T.AdditiveBlending })); gl.position.set(x, 4.7, lz); gl.scale.set(5, 5, 1); scene.add(gl); obstacles.push({ x: x, z: lz, r: 0.6 }); lampSpots.push([x, lz]); }); bulbLine([-(PATH + 1.2), 5.3, lz], [PATH + 1.2, 5.3, lz], 0.7, 0.55, la, lb2, lz); });
+    addBulbs(scene, la, lb2, 0.3);
+    mapMarks.push({ x: 0, z: 70, s: 5, c: '#A8322C', t: '대문' });
+    // 풍물놀이 행렬 (꽹과리 · 장구 · 북 · 징 · 소고, 입구 길을 오르내림)
+    var BAND = [[0xFFFFFF, 0xC8473B, 'kk'], [0xFFFFFF, 0x3F6FC0, 'jg'], [0xFFFFFF, 0xF7C948, 'buk'], [0xFFFFFF, 0x3FA66B, 'jing'], [0xFFFFFF, 0xF48FB1, 'sogo']], hats = [];
+    BAND.forEach(function (b, i) {
+      var P = person({ coat: b[0], hair: 0x2A1C1E, scarf: b[1], s: 0.95 }); scene.add(P.g);
+      var hat = new T.Group(); hat.position.set(0, 3.2, 0); hat.add(box(0.9, 0.36, 0.9, 0x22222E)); var rib = new T.Group(); rib.position.y = 0.4; rib.add(box(0.08, 0.08, 2.4, 0xFFFFFF, 0, 0, 1.2)); hat.add(rib); P.g.add(hat); hats.push(rib);
+      if (b[2] === 'jg') { P.g.add(box(0.9, 0.5, 0.5, 0xC8473B, 0, 1.6, 0.6)); P.g.add(box(0.3, 0.3, 0.3, 0xF7C948, 0, 1.6, 0.6)); }
+      else if (b[2] === 'buk') { var dr = new T.Mesh(new T.CylinderGeometry(0.55, 0.55, 0.6, 12), new T.MeshLambertMaterial({ color: 0xC8473B })); dr.rotation.x = Math.PI / 2; dr.position.set(0, 1.6, 0.7); P.g.add(dr); }
+      else if (b[2] === 'jing' || b[2] === 'kk') { var ds = new T.Mesh(new T.CylinderGeometry(b[2] === 'jing' ? 0.6 : 0.36, b[2] === 'jing' ? 0.6 : 0.36, 0.08, 14), new T.MeshLambertMaterial({ color: 0xE8B23A })); ds.rotation.x = Math.PI / 2; ds.position.set(0.3, 1.9, 0.55); P.g.add(ds); }
+      else P.g.add(box(0.5, 0.5, 0.2, 0xF7C948, 0.3, 1.8, 0.55));
+      life.push({ kind: 'line', P: P, a: [-1.6, 98 - i * 2.2], b: [-1.6, 50 - i * 2.2], u: 0, dir: 1, spd: 1.8, ph: i * 0.9, holding: 1 });
+    });
+    funs.push(function (dt, tt) { hats.forEach(function (r, i) { r.rotation.y = tt * 6 + i; }); });
+    // 기념사진 자리 (포토존)
+    var ph = new T.Group(); ph.position.set(14, 0, 82);
+    [-1, 1].forEach(function (sx) { ph.add(box(0.5, 4.8, 0.5, 0xC8473B, sx * 2.3, 2.4, 0)); obstacles.push({ x: 14 + sx * 2.3, z: 82, r: 0.5 }); });
+    ph.add(box(5.2, 0.5, 0.5, 0xC8473B, 0, 4.9, 0)); for (var f = 0; f < 5; f++) ph.add(box(0.6, 0.6, 0.6, BULB[f], -2 + f, 5.4, 0, true));
+    var phs = new T.Mesh(new T.PlaneGeometry(4.6, 1.1), new T.MeshBasicMaterial({ map: canvasTex(400, 96, function (c, W, H) { c.fillStyle = '#F7C948'; c.fillRect(0, 0, W, H); c.fillStyle = '#3E2C2E'; c.font = 'bold 44px "Gmarket Sans", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('2027 정미년 📸', W / 2, H / 2 + 3); }), side: T.DoubleSide }));
+    phs.material.map.minFilter = T.LinearFilter; phs.position.set(0, 4.25, 0.3); ph.add(phs); scene.add(ph);
+    mapMarks.push({ x: 14, z: 82, s: 3, c: '#F7C948', t: '놀이' });
+    // 서쪽 설날 장터 거리
+    scene.add(box(10, 0.1, 58, 0xD9C8AE, -58, 0.05, 20));
+    var SH = [['호떡', 0xE8902A, [0xC98A3E, 0x8A5A3A, 0xC98A3E]], ['붕어빵 🐟', 0xC8473B, [0xD9A35A, 0xD9A35A, 0xD9A35A]], ['엿 · 강정', 0xF7C948, [0xFFF4DC, 0xE8B23A, 0xFFF4DC]], ['연 가게 🪁', 0x4F86D9, [0xE5484D, 0x4F86D9, 0x3FA66B]],
+      ['복조리', 0x3FA66B, [0xC9A24A, 0xC9A24A, 0xC9A24A]], ['한복 대여', 0xF48FB1, [0xE5484D, 0xF48FB1, 0x8E5CC8]], ['수정과', 0x8A5A3A, [0x8A3A2A, 0xC98A3E, 0x8A3A2A]], ['어묵 · 떡볶이', 0xE5484D, [0xE5484D, 0xF3E2C0, 0xE5484D]]];
+    SH.forEach(function (S2, i) { var west = i % 2 === 0, z = 2 + Math.floor(i / 2) * 11; stall(west ? -63.6 : -52.4, z, west ? Math.PI / 2 : -Math.PI / 2, S2[1], S2[0], S2[2], 20 + i); });
+    var ma = [], mb = []; [-3, 8, 19, 30, 41].forEach(function (z, i) { [-1, 1].forEach(function (sg) { scene.add(box(0.3, 5, 0.3, 0x3E2C2E, -58 + sg * 4.2, 2.5, z)); obstacles.push({ x: -58 + sg * 4.2, z: z, r: 0.5 }); }); bulbLine([-62.2, 5, z], [-53.8, 5, z], 0.8, 0.55, ma, mb, i); }); addBulbs(scene, ma, mb, 0.3);
+    zoneSign('🏮 설날 장터 거리', '#C8473B', -58, 46); zoneSign('🏮 설날 장터 거리', '#C8473B', -58, -6);
+    var SHOP = [{ coat: 0xE87C8A, hair: 0x5A3A2E, longHair: 1, muff: 0xFFFFFF }, { coat: 0x3E6FB0, hair: 0x2A1C1E, hat: 0x2E7D5B }, { coat: 0xF2C94C, hair: 0x6B4A3A, saek: 1 }, { coat: 0x8E6CC8, hair: 0x2A1C1E, longHair: 1, scarf: 0xFF8AD8 }, { coat: 0x2E7D5B, hair: 0x3A2A22, hat: 0xD62B35 }, { coat: 0xFFFFFF, hair: 0x5A3A2E, longHair: 1, scarf: 0xD62B35, skirt: 0xE5484D }];
+    SHOP.forEach(function (o, i) { var P = person(o); scene.add(P.g); var xx = -59.6 + (i % 3) * 1.6; life.push({ kind: 'line', P: P, a: [xx, -2 + (i * 7) % 12], b: [xx, 44 - (i * 5) % 10], u: (i * 0.29) % 1, dir: i % 2 ? 1 : -1, spd: 1.6 + (i % 3) * 0.35, ph: i, holding: i % 2 }); });
+    mapMarks.push({ x: -58, z: 20, s: 6, c: '#C8473B', t: '장터' });
+    // 동쪽 얼음 썰매장 (밟으면 미끄러져요)
+    var ice = new T.Mesh(new T.CylinderGeometry(ICE.r, ICE.r, 0.1, 40), new T.MeshLambertMaterial({ color: 0xCFE8F4 })); ice.position.set(ICE.x, 0.06, ICE.z); scene.add(ice);
+    var shine = []; for (var sh2 = 0; sh2 < 26; sh2++) { var sa = sh2 * 2.4, sr = 2 + (sh2 * 37 % 9); shine.push([ICE.x + Math.cos(sa) * sr, 0.13, ICE.z + Math.sin(sa) * sr, 0xFFFFFF, 1.4, 0.04, 0.3]); } scene.add(voxels(shine, 1, true));
+    var bank = []; for (var bk = 0; bk < 48; bk++) { var ba = bk / 48 * Math.PI * 2; if (Math.abs(ba - Math.PI * 0.8) < 0.25) continue; bank.push([ICE.x + Math.cos(ba) * (ICE.r + 0.8), 0.35, ICE.z + Math.sin(ba) * (ICE.r + 0.8), bk % 2 ? 0xFFFFFF : 0xF1ECE4, 1.6, 0.7, 1.6]); } scene.add(voxels(bank, 1));
+    var pond = new T.Group(); pond.position.set(ICE.x, 0.1, ICE.z); scene.add(pond);
+    [[5, 0.2, 1], [8, 1.9, -1], [3.4, 3.6, 1], [9.4, 4.8, -1]].forEach(function (sk, i) { var P = person(hb(i, i % 2 ? 1 : 0.85)); pond.add(P.g); P.g.rotation.z = 0.1; life.push({ kind: 'walk', P: P, r: sk[0], ang: sk[1], dir: sk[2], spd: 3.2 + i * 0.4, ph: i * 1.3, wave: i === 2 }); });
+    snowman(ICE.x + 15.5, ICE.z - 6, 1); snowman(ICE.x + 14, ICE.z + 8, 0.8); snowman(ICE.x - 15, ICE.z + 10, 0.9);
+    zoneSign('⛸ 얼음 썰매장', '#4F86D9', ICE.x - 15, ICE.z + 4);
+    mapMarks.push({ x: ICE.x, z: ICE.z, s: 4, c: '#9FD0EA', t: '썰매장' });
+    // 마을 곳곳 숨은 복주머니 (12개 · 다 찾으면 축하)
+    try { huntDone = JSON.parse(localStorage.getItem('leesh_ny_pouch') || '{}') || {}; } catch (e) { huntDone = {}; }
+    [[-58, 40], [58, 40], [0, 96], [20, 88], [72, 8], [-74, -2], [42, 62], [-42, 62], [-36, -52], [36, -52], [-14, 17], [8, -27]].forEach(function (pp, i) {
+      for (var tr = 0; tr < 40 && blocked(pp[0], pp[1]); tr++) { var ta = tr * 2.4, td = 1 + tr * 0.35, h1 = groundY(pp[0], pp[1]), nx = pp[0] + Math.cos(ta) * td, nz = pp[1] + Math.sin(ta) * td; if (Math.abs(groundY(nx, nz) - h1) < 0.3 && !blocked(nx, nz)) { pp = [nx, nz]; break; } } // 물건 안에 숨지 않게
+      var g3 = new T.Group(), y = groundY(pp[0], pp[1]); g3.position.set(pp[0], y + 1.3, pp[1]);
+      var pc = pouchMesh(0.9, [0xE5484D, 0xF7C948, 0x8E5CC8, 0x3F6FC0][i % 4]); scene.remove(pc); pc.position.set(0, 0, 0); g3.add(pc);
+      var gl2 = new T.Sprite(new T.SpriteMaterial({ map: glowTex('255,214,110'), transparent: true, depthWrite: false, blending: T.AdditiveBlending })); gl2.scale.set(3.6, 3.6, 1); g3.add(gl2);
+      g3.visible = !huntDone[i]; scene.add(g3); POUCH.push({ g: g3, x: pp[0], z: pp[1], y: y, i: i });
+    });
+  }
+  function huntCount() { var n = 0; for (var k in huntDone) if (huntDone[k]) n++; return n; }
+  function huntShow() { var el = q('.n3__hunt'), n = huntCount(); el.querySelector('b').textContent = n; el.classList.toggle('is-all', n >= POUCH.length && POUCH.length > 0); }
+  function huntTick(tt) {
+    var gy = groundY(pos.x, pos.z);
+    for (var i = 0; i < POUCH.length; i++) {
+      var P2 = POUCH[i]; if (huntDone[P2.i]) continue;
+      P2.g.rotation.y = tt * 1.6 + i; P2.g.position.y = P2.y + 1.3 + Math.sin(tt * 2.4 + i) * 0.25;
+      if (Math.hypot(pos.x - P2.x, pos.z - P2.z) < 2.6 && Math.abs(gy - P2.y) < 1.5) {
+        huntDone[P2.i] = 1; P2.g.visible = false; try { localStorage.setItem('leesh_ny_pouch', JSON.stringify(huntDone)); } catch (e) {}
+        burst(new T.Vector3(P2.x, P2.y + 1.5, P2.z)); var n = huntCount(); huntShow();
+        toast(n >= POUCH.length ? '🎉 숨은 복주머니 12개를 다 찾았어요!<br>2027년 복이 가득할 거예요 🐑' : '👛 복주머니를 찾았어요! <b>' + n + ' / ' + POUCH.length + '</b>');
+      }
+    }
+  }
+  function takePhoto() {
+    var fl = document.createElement('div'); fl.className = 'n3__flash'; root.appendChild(fl); setTimeout(function () { fl.remove(); }, 600);
+    var url = '';
+    try {
+      R.render(scene, cam); var src = R.domElement, w = Math.min(960, src.width), h = Math.round(w * src.height / src.width), c = document.createElement('canvas'); c.width = w; c.height = h + 70;
+      var g = c.getContext('2d'); g.fillStyle = '#FFF8EE'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingEnabled = false; g.drawImage(src, 0, 0, w, h);
+      g.fillStyle = '#C8473B'; g.fillRect(0, h, w, 6); g.fillStyle = '#3E2C2E'; g.font = 'bold 30px "Gmarket Sans", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🐑 2027 정미년 · 설날 마을에서 · 이송희보컬레슨', w / 2, h + 38);
+      url = c.toDataURL('image/png');
+    } catch (e) { url = ''; }
+    if (!url) { toast('📸 찰칵! 새해 복 많이 받으세요'); return; }
+    var sh = q('.n3__shot'); sh.querySelector('img').src = url; sh.querySelector('.n3__save').href = url; sh.hidden = false;
+  }
   function buildLife() {
     // 상점 (입구 길 양옆)
     stall(-6.6, 27.5, Math.PI / 2, 0xE5484D, '떡국 🍲', [0xFFFFFF, 0xF4EEE2, 0xFFFFFF, 0xF4EEE2], 1);
@@ -383,8 +486,9 @@
       var C = catMesh(c[0], c[1]); scene.add(C.g); cats.push({ C: C, cx: c[2], cz: c[3], cy: c[4], r: 4 + (i % 3) * 0.7, rt: 5, ang: i * 1.6, dir: i % 2 ? 1 : -1, spd: 3 + (i % 3) * 0.6, tm: 1 + i, rmin: c[4] === 9 ? 4.2 : 3.2, rmax: c[4] === 9 ? 6 : 6.5 });
     });
     buildFun();
+    buildExpand();
     // 직접 해 보는 설날 놀이 자리 (js/nygames.js)
-    GSPOTS = [{ k: 'tteok', x: -16, z: 31, r: 2.8, t: '🍡 떡메치기' }, { k: 'yut', x: -11, z: 12, r: 3.3, t: '🎲 윷놀이' }, { k: 'yut', x: 11, z: 12, r: 3.3, t: '🎲 윷놀이' }, { k: 'tuho', x: 16, z: 42.5, r: 2.6, t: '🏺 투호' }, { k: 'jegi', x: 14, z: 6.6, r: 2.6, t: '🪶 제기차기' }];
+    GSPOTS = [{ k: 'tteok', x: -16, z: 31, r: 2.8, t: '🍡 떡메치기' }, { k: 'yut', x: -11, z: 12, r: 3.3, t: '🎲 윷놀이' }, { k: 'yut', x: 11, z: 12, r: 3.3, t: '🎲 윷놀이' }, { k: 'tuho', x: 16, z: 42.5, r: 2.6, t: '🏺 투호' }, { k: 'jegi', x: 14, z: 6.6, r: 2.6, t: '🪶 제기차기' }, { k: 'photo', x: 14, z: 82, r: 1.6, t: '📸 기념사진' }];
     // 하늘을 도는 큰 방패연
     var sl = new T.Group(), kt = new T.Mesh(new T.PlaneGeometry(4.2, 5.4), new T.MeshBasicMaterial({ map: kiteTex(0, false), transparent: true, side: T.DoubleSide, fog: false }));
     kt.position.y = 1; sl.add(kt); sl.scale.setScalar(1.4); scene.add(sl); sleigh = sl;
@@ -568,7 +672,7 @@
   }
 
   // ---------- 작은 지도 (위가 학원 쪽 · 내 위치 · 보는 방향 · 산타) ----------
-  var mapCv, mapCx, mapBase, MK = 1.62;
+  var mapCv, mapCx, mapBase, MK = 1.0;
   function mxy(x, z) { return [120 + x * MK, 112 + z * MK]; }
   function hexOf(c) { return typeof c === 'number' ? '#' + c.toString(16).padStart(6, '0') : c; }
   function pxTree(g, cx, cy, u) {
@@ -599,9 +703,9 @@
     // 눈 쌓인 바닥 무늬
     var rr = rnd(77); g.fillStyle = 'rgba(210,190,160,.35)'; for (var i = 0; i < 60; i++) g.fillRect(Math.floor(rr() * 60) * 4, Math.floor(rr() * 60) * 4, 4, 4);
     // 바깥 전나무
-    g.fillStyle = 'rgba(46,125,79,.5)'; for (var j = 0; j < 26; j++) { var an = j / 26 * 6.283 + rr() * 0.2, rd = 104 + rr() * 14; var px2 = 120 + Math.cos(an) * rd, py2 = 112 + Math.sin(an) * rd; g.fillRect(px2 - 3, py2 - 6, 6, 4); g.fillRect(px2 - 5, py2 - 2, 10, 5); }
+    g.fillStyle = 'rgba(46,125,79,.5)'; for (var j = 0; j < 26; j++) { var an = j / 26 * 6.283 + rr() * 0.2, rd = 108 + rr() * 10; var px2 = 120 + Math.cos(an) * rd, py2 = 112 + Math.sin(an) * rd; g.fillRect(px2 - 3, py2 - 6, 6, 4); g.fillRect(px2 - 5, py2 - 2, 10, 5); }
     // 입구 길 · 층층 언덕 (위로 갈수록 진하게)
-    g.fillStyle = '#E6D3B4'; var e0 = mxy(-PATH, 20), e1 = mxy(PATH, 66); g.fillRect(e0[0], e0[1], e1[0] - e0[0], e1[1] - e0[1]);
+    g.fillStyle = '#E6D3B4'; var e0 = mxy(-PATH, 20), e1 = mxy(PATH, 100); g.fillRect(e0[0], e0[1], e1[0] - e0[0], e1[1] - e0[1]);
     ['#E8DCC6', '#DCCAA8', '#CDB58A'].forEach(function (col, i) { var t = TER[i], a0 = mxy(-t[0], t[2]), a1 = mxy(t[0], t[1]); g.fillStyle = col; g.fillRect(a0[0], a0[1], a1[0] - a0[0], a1[1] - a0[1]); g.strokeStyle = '#9C8A6A'; g.lineWidth = 2; g.strokeRect(a0[0], a0[1], a1[0] - a0[0], a1[1] - a0[1]); });
     var p0 = mxy(-PATH, -38), p1 = mxy(PATH, 24); g.fillStyle = '#F6E9D0'; g.fillRect(p0[0], p0[1], p1[0] - p0[0], p1[1] - p0[1]);
     g.fillStyle = '#9C8A6A'; TER.forEach(function (t) { for (var k = 0; k < 4; k++) { var s0 = mxy(-PATH, t[1] + k); g.fillRect(s0[0], s0[1], PATH * 2 * MK, 1); } });
@@ -659,17 +763,17 @@
     scene = new T.Scene();
     scene.background = canvasTex(4, 256, function (g, w, h) { var gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#3E5C9A'); gr.addColorStop(0.42, '#8FA3CF'); gr.addColorStop(0.72, '#F6C9A0'); gr.addColorStop(1, '#FFB27A'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
     scene.background.magFilter = T.LinearFilter;
-    scene.fog = new T.Fog(0xF3C9A6, 60, 160);
-    cam = new T.PerspectiveCamera(50, 1, 0.5, 400);
+    scene.fog = new T.Fog(0xF3C9A6, 90, 240);
+    cam = new T.PerspectiveCamera(50, 1, 0.5, 500);
     scene.add(new T.HemisphereLight(0xFFF1E0, 0x9C8A7A, 1.0)); scene.add(new T.AmbientLight(0xFFE6CC, 0.12));
     var moonL = new T.DirectionalLight(0xFFD2A0, 0.55); moonL.position.set(10, 30, -80); scene.add(moonL);
 
     // 땅 (아래 평지) · 입구 길
-    var ground = new T.Mesh(new T.PlaneGeometry(260, 260), new T.MeshLambertMaterial({ color: 0xEEE7DC })); ground.rotation.x = -Math.PI / 2; ground.name = 'ground'; scene.add(ground); groundHits.push(ground);
+    var ground = new T.Mesh(new T.PlaneGeometry(420, 420), new T.MeshLambertMaterial({ color: 0xEEE7DC })); ground.rotation.x = -Math.PI / 2; ground.name = 'ground'; scene.add(ground); groundHits.push(ground);
     scene.add(box(PATH * 2 + 1, 0.1, 40, 0xD9C8AE, 0, 0.05, 44));
     // 쌓인 눈 더미 (평지에만)
     var rr = rnd(7), lumps = [];
-    for (var i = 0; i < 160; i++) { var a = rr() * Math.PI * 2, d = 20 + rr() * 60, x = Math.cos(a) * d, z = Math.sin(a) * d; if ((Math.abs(x) < 34 && z < 24 && z > -46) || (Math.abs(x) < 10 && z > 20)) continue; lumps.push([x, 0.25, z, rr() < 0.5 ? 0xF7F2EA : 0xEEE7DC, 1 + rr() * 2.5, 0.5 + rr() * 0.6, 1 + rr() * 2.5]); }
+    for (var i = 0; i < 300; i++) { var a = rr() * Math.PI * 2, d = 20 + rr() * 100, x = Math.cos(a) * d, z = Math.sin(a) * d; if ((Math.abs(x) < 34 && z < 24 && z > -46) || (Math.abs(x) < 10 && z > 20) || inZone(x, z, 2)) continue; lumps.push([x, 0.25, z, rr() < 0.5 ? 0xF7F2EA : 0xEEE7DC, 1 + rr() * 2.5, 0.5 + rr() * 0.6, 1 + rr() * 2.5]); }
     scene.add(voxels(lumps, 1));
 
     // 층층 언덕 (돌 축대 + 위는 눈) · 가운데 돌계단
@@ -795,10 +899,10 @@
       obstacles.push({ x: b[0], z: b[1], r: 1.6 });
     });
     // 바깥 전나무 (평지 · 언덕과 기획사 자리는 비움)
-    var rp = rnd(11), pines = [], CO = [[60, 0], [-49, -34], [49, -34], [-56, 15], [-38.6, 46]];
-    for (var p = 0; p < 70; p++) {
-      var a3 = rp() * Math.PI * 2, d3 = 36 + rp() * 44, px = Math.cos(a3) * d3, pz = Math.sin(a3) * d3, s3 = 0.8 + rp() * 0.7;
-      if ((Math.abs(px) < 35 && pz < 26 && pz > -47) || (Math.abs(px) < 12 && pz > 20)) continue;
+    var rp = rnd(11), pines = [], CO = [[100, 0], [-82, -57], [82, -57], [-95, 25], [-64, 77]];
+    for (var p = 0; p < 170; p++) {
+      var a3 = rp() * Math.PI * 2, d3 = 36 + rp() * 84, px = Math.cos(a3) * d3, pz = Math.sin(a3) * d3, s3 = 0.8 + rp() * 0.7;
+      if ((Math.abs(px) < 35 && pz < 26 && pz > -47) || (Math.abs(px) < 12 && pz > 20) || inZone(px, pz, 4)) continue;
       if (CO.some(function (c5) { return Math.hypot(px - c5[0], pz - c5[1]) < 15; })) continue;
       pines.push([px, 1 * s3, pz, 0x4A2E24, 0.8 * s3, 2 * s3, 0.8 * s3]);
       [[3.6, 2], [2.7, 3.6], [1.7, 5]].forEach(function (L, j) {
@@ -989,19 +1093,66 @@
   function stepMove(vx, vz, dt) {
     var nx = pos.x + vx * dt, nz = pos.z + vz * dt, hit = blocked(nx, nz);
     if (hit) { nx = hit.o.x + hit.dx * (hit.o.r + 0.56); nz = hit.o.z + hit.dz * (hit.o.r + 0.56); if (blocked(nx, nz)) return false; }
-    nx = Math.max(-75, Math.min(75, nx)); nz = Math.max(-75, Math.min(75, nz));
+    nx = Math.max(-118, Math.min(118, nx)); nz = Math.max(-118, Math.min(118, nz));
     if (Math.abs(groundY(nx, nz) - groundY(pos.x, pos.z)) > 1.2) return false; // 축대는 못 오름 (가운데 계단으로)
     var moved = Math.hypot(nx - pos.x, nz - pos.z);
     pos.x = nx; pos.z = nz; return moved > 0.002;
   }
   // 다른 층으로 갈 땐 가운데 계단길로 돌아감
   var route = [];
+  // 길찾기: 마을이 넓어져서 (2026-12-19) 1칸 격자 A* — 물건 · 축대를 피하고 계단으로 오르내림
+  var GN = 240, G0 = -120, gridB = null, gridH = null;
+  function gridBuild() {
+    gridB = new Uint8Array(GN * GN); gridH = new Float32Array(GN * GN);
+    for (var j = 0; j < GN; j++) for (var i = 0; i < GN; i++) {
+      var x = G0 + i + 0.5, z = G0 + j + 0.5, h0 = groundY(x, z), lo = h0, hi = h0;
+      [[-0.75, -0.75], [0.75, -0.75], [-0.75, 0.75], [0.75, 0.75]].forEach(function (d) { var h2 = groundY(x + d[0], z + d[1]); if (h2 < lo) lo = h2; if (h2 > hi) hi = h2; });
+      gridH[j * GN + i] = h0; if (hi - lo > 1.2) gridB[j * GN + i] = 1; // 축대 가장자리
+    }
+    obstacles.forEach(function (o) {
+      var rr = o.r + 0.6, i0 = Math.max(0, Math.floor(o.x - rr - G0)), i1 = Math.min(GN - 1, Math.floor(o.x + rr - G0)), j0 = Math.max(0, Math.floor(o.z - rr - G0)), j1 = Math.min(GN - 1, Math.floor(o.z + rr - G0));
+      for (var j = j0; j <= j1; j++) for (var i = i0; i <= i1; i++) if (Math.hypot(G0 + i + 0.5 - o.x, G0 + j + 0.5 - o.z) < rr) gridB[j * GN + i] = 1;
+    });
+  }
+  function cellOf(x, z) { return [Math.max(0, Math.min(GN - 1, Math.floor(x - G0))), Math.max(0, Math.min(GN - 1, Math.floor(z - G0)))]; }
+  function freeNear(c) {
+    if (!gridB[c[1] * GN + c[0]]) return c;
+    for (var r = 1; r < 8; r++) for (var dj = -r; dj <= r; dj++) for (var di = -r; di <= r; di++) { var i = c[0] + di, j = c[1] + dj; if (i >= 0 && j >= 0 && i < GN && j < GN && !gridB[j * GN + i]) return [i, j]; }
+    return c;
+  }
+  function aStar(a, b) {
+    var N = GN * GN, gs = new Float32Array(N).fill(1e9), from = new Int32Array(N).fill(-1), shut = new Uint8Array(N), heap = [], s0 = a[1] * GN + a[0], t0 = b[1] * GN + b[0], it = 0;
+    function h(k) { var dx = Math.abs(k % GN - b[0]), dz = Math.abs((k / GN | 0) - b[1]); return Math.max(dx, dz) + 0.414 * Math.min(dx, dz); }
+    function push(k, f) { heap.push([f, k]); var n = heap.length - 1; while (n > 0) { var pi = (n - 1) >> 1; if (heap[pi][0] <= heap[n][0]) break; var t = heap[pi]; heap[pi] = heap[n]; heap[n] = t; n = pi; } }
+    function pop() { var top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; var n = 0; for (;;) { var l = 2 * n + 1, r = l + 1, m = n; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === n) break; var t = heap[m]; heap[m] = heap[n]; heap[n] = t; n = m; } } return top; }
+    gs[s0] = 0; push(s0, h(s0));
+    while (heap.length && it++ < 400000) {
+      var k = pop()[1]; if (shut[k]) continue; shut[k] = 1; if (k === t0) break;
+      var ci = k % GN, cj = k / GN | 0;
+      for (var dj = -1; dj <= 1; dj++) for (var di = -1; di <= 1; di++) {
+        if (!di && !dj) continue; var ni = ci + di, nj = cj + dj; if (ni < 0 || nj < 0 || ni >= GN || nj >= GN) continue;
+        var nk = nj * GN + ni; if (shut[nk] || gridB[nk] || Math.abs(gridH[nk] - gridH[k]) > 1.2) continue;
+        if (di && dj && (gridB[cj * GN + ni] || gridB[nj * GN + ci])) continue;
+        var g2 = gs[k] + (di && dj ? 1.414 : 1); if (g2 < gs[nk]) { gs[nk] = g2; from[nk] = k; push(nk, g2 + h(nk)); }
+      }
+    }
+    if (from[t0] < 0 && t0 !== s0) return null;
+    var path = [], k2 = t0; while (k2 !== s0 && k2 >= 0) { path.push(k2); k2 = from[k2]; } return path.reverse();
+  }
+  function clearLine(x0, z0, x1, z1) {
+    var d = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.ceil(d / 0.5)), py = groundY(x0, z0);
+    for (var i = 1; i <= n; i++) { var t = i / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t, c = cellOf(x, z), y = groundY(x, z); if (gridB[c[1] * GN + c[0]] || Math.abs(y - py) > 1.2) return false; py = y; }
+    return true;
+  }
   function routeTo(x, z) {
-    route = [];
-    if (Math.abs(groundY(x, z) - groundY(pos.x, pos.z)) > 0.5 || Math.abs(x) > PATH && Math.abs(pos.x) > PATH && Math.sign(x) !== Math.sign(pos.x) && Math.abs(z - pos.z) > 3) {
-      if (Math.abs(pos.x) > 0.8) route.push({ x: 0, z: pos.z });
-      route.push({ x: 0, z: z }); if (Math.abs(x) > 0.8) route.push({ x: x, z: z });
-    } else route.push({ x: x, z: z });
+    route = []; goal = null;
+    if (!gridB) gridBuild();
+    var a = freeNear(cellOf(pos.x, pos.z)), b = freeNear(cellOf(x, z)), path = aStar(a, b);
+    if (!path || !path.length) { route.push({ x: x, z: z }); goal = route.shift(); return; }
+    var pts = path.map(function (k) { return { x: G0 + k % GN + 0.5, z: G0 + (k / GN | 0) + 0.5 }; });
+    if (!gridB[cellOf(x, z)[1] * GN + cellOf(x, z)[0]]) pts[pts.length - 1] = { x: x, z: z };
+    var cur = { x: pos.x, z: pos.z }, i = 0;
+    while (i < pts.length) { var j = pts.length - 1; while (j > i && !clearLine(cur.x, cur.z, pts[j].x, pts[j].z)) j--; route.push(pts[j]); cur = pts[j]; i = j + 1; }
     goal = route.shift();
   }
   function walkToTree(wish) { routeTo(0, TREE.z + 9); autoWish = !!wish; autoGame = null; }
@@ -1031,6 +1182,7 @@
   }
   function openGame(sp) {
     if (gameOn || root.hidden) return;
+    if (sp.k === 'photo') return takePhoto();
     function go() {
       if (!window.LeeshNYGames || root.hidden) return;
       gameOn = true; keys = {}; goal = null; route = []; cancelAnimationFrame(raf); raf = 0; hidePop();
@@ -1058,7 +1210,7 @@
     var dt = Math.min(0.05, (t - (last || t)) / 1000); last = t;
     var tt = t / 1000;
     // 키보드 이동 (카메라 기준)
-    var kx = (keys.r ? 1 : 0) - (keys.l ? 1 : 0), kz = (keys.u ? 1 : 0) - (keys.d ? 1 : 0), vx = 0, vz = 0, SPEED = 7.5;
+    var kx = (keys.r ? 1 : 0) - (keys.l ? 1 : 0), kz = (keys.u ? 1 : 0) - (keys.d ? 1 : 0), vx = 0, vz = 0, SPEED = onIce() ? 12 : 9;
     if (kx || kz) {
       goal = null; route = []; autoWish = false; autoGame = null;
       var fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw), len = Math.hypot(kx, kz);
@@ -1068,16 +1220,20 @@
       if (gd < 0.25) { goal = route.length ? route.shift() : null; if (!goal && autoWish) { autoWish = false; if (near) setTimeout(openModal, 250); } if (!goal && autoGame) { var ag = autoGame; autoGame = null; if (nearSpot() === ag) setTimeout(function () { openGame(ag); }, 200); } }
       else { vx = gx / gd * SPEED; vz = gz / gd * SPEED; }
     }
-    var walking = false;
+    var walking = false, ice = onIce();
+    // 얼음 위에서는 미끄러짐 (속도가 천천히 바뀜)
+    var kv = Math.min(1, dt * (ice ? 1.8 : 60)); glide.x += (vx - glide.x) * kv; glide.z += (vz - glide.z) * kv;
+    if (ice && !iceSeen) { iceSeen = true; toast('⛸ 얼음판이에요! 미끄러지듯 달려 봐요'); }
+    if (ice && (Math.abs(glide.x) + Math.abs(glide.z) > 0.3)) { vx = glide.x; vz = glide.z; }
     if (vx || vz) {
       face = Math.atan2(vx, vz);
       walking = stepMove(vx, vz, dt);
       if (!walking && goal) { stuckT += dt; if (stuckT > 0.4) { var ag2 = autoGame; goal = null; route = []; autoWish = false; autoGame = null; stuckT = 0; if (ag2 && nearSpot() === ag2) setTimeout(function () { openGame(ag2); }, 200); } } else stuckT = 0;
     }
     if (!walking && near && !goal) face = Math.atan2(TREE.x - pos.x, TREE.z - pos.z);
-    var gyMe = groundY(pos.x, pos.z) + 0.15; me.position.set(pos.x, gyMe + (walking ? Math.abs(Math.sin(tt * 12)) * 0.12 : 0), pos.z);
+    var gyMe = groundY(pos.x, pos.z) + 0.15; me.position.set(pos.x, gyMe + (walking && !ice ? Math.abs(Math.sin(tt * 12)) * 0.12 : 0), pos.z); huntTick(tt);
     var dr = ((face - me.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI; me.rotation.y += dr * Math.min(1, dt * 12);
-    var sw = walking ? Math.sin(tt * 12) * 0.7 : 0;
+    var sw = walking && !ice ? Math.sin(tt * 12) * 0.7 : 0; if (ice && walking) { me.rotation.z = Math.sin(tt * 3) * 0.08; } else me.rotation.z = 0;
     legL.rotation.x = sw; legR.rotation.x = -sw; armL.rotation.x = -sw * 0.8; armR.rotation.x = micUp ? -0.9 : sw * 0.8;
     var n2 = Math.hypot(pos.x - TREE.x, pos.z - TREE.z) < 11 && gyMe > TER[2][3] - 0.5; if (n2 !== near) setNear(n2);
     var ns = nearSpot(); if (ns !== nearGame) { nearGame = ns; playBtn.hidden = !ns; if (ns) playBtn.textContent = '▶ ' + ns.t + ' 해 보기'; }
@@ -1183,7 +1339,7 @@
   var KM = { ArrowLeft: 'l', a: 'l', A: 'l', ArrowRight: 'r', d: 'r', D: 'r', ArrowUp: 'u', w: 'u', W: 'u', ArrowDown: 'd', s: 'd', S: 'd' };
   addEventListener('keydown', function (e) {
     if (root.hidden || gameOn) return;
-    if (e.key === 'Escape') { if (!modal.hidden) closeModal(); else if (!panel.hidden) panel.hidden = true; else if (!pop.hidden) hidePop(); else close(); return; }
+    if (e.key === 'Escape') { if (!q('.n3__shot').hidden) { q('.n3__shot').hidden = true; return; } if (!modal.hidden) closeModal(); else if (!panel.hidden) panel.hidden = true; else if (!pop.hidden) hidePop(); else close(); return; }
     if (!modal.hidden || e.target === ta) return;
     if ((e.key === 'Enter' || e.key === ' ') && near && document.activeElement !== goBtn) { openModal(); e.preventDefault(); return; }
     if ((e.key === 'Enter' || e.key === ' ') && nearGame && !near && document.activeElement !== playBtn) { openGame(nearGame); e.preventDefault(); return; }
@@ -1202,7 +1358,7 @@
     loadThree(function () {
       try { if (!built) build(); } catch (err) { console.error(err); close(); if (window.LeeshNewYear) window.LeeshNewYear.open('g'); return; }
       pos = { x: 0, z: 44 }; face = Math.PI; route = []; yaw = 0; pitch = 0.22; dist = 18; goal = null; keys = {}; setNear(false); nearGame = null; playBtn.hidden = true; autoGame = null;
-      drawTags(); drawList(); resize();
+      drawTags(); drawList(); resize(); huntShow();
       D.refresh().then(function () { if (!root.hidden) { drawTags(); drawList(); } });
       requestAnimationFrame(function () {
         root.classList.add('is-open'); loadEl.hidden = true; titleEl.classList.remove('is-fold'); clearTimeout(foldT); if (root.clientWidth < 700) foldT = setTimeout(function () { titleEl.classList.add('is-fold'); }, 9000);
@@ -1212,6 +1368,7 @@
   }
   function close() { if (gameOn && window.LeeshNYGames) window.LeeshNYGames.close(); gameOn = false; autoGame = null; root.hidden = true; root.classList.remove('is-open'); document.documentElement.style.overflow = ''; keys = {}; goal = null; }
   q('.n3__x').addEventListener('click', close);
+  q('.n3__shot .n3__no').addEventListener('click', function () { q('.n3__shot').hidden = true; });
   var titleEl = q('.n3__title'), foldT = 0;
   q('.n3__fold').addEventListener('click', function () { titleEl.classList.toggle('is-fold'); clearTimeout(foldT); });
   window.LeeshNewYear3D = { open: open, close: close, _info: function () { return R && R.info.render; }, _santa: function () { var p2 = santaL.P.g.position; return [p2.x, p2.z]; }, _spots: function () { var v = new T.Vector3(), b = cv.getBoundingClientRect(); return GSPOTS.map(function (sp) { v.set(sp.x, groundY(sp.x, sp.z) + 1.2, sp.z).project(cam); return { k: sp.k, x: (v.x + 1) / 2 * b.width + b.left, y: (1 - v.y) / 2 * b.height + b.top, z: v.z }; }); }, _pos: function () { return [pos.x, pos.z, gameOn]; }, _view: function (a, b, c, x, z) { yaw = a; pitch = b; dist = c; if (x != null) { pos.x = x; pos.z = z; } } };
@@ -1282,11 +1439,13 @@
     '.n3__paper textarea{width:100%;box-sizing:border-box;border:2px dashed #E2CFA8;background:#fff;color:#3E2C2E;font:16px/1.6 "Gmarket Sans",sans-serif;padding:8px;resize:none;outline:none}' +
     '.n3__paper textarea:focus{border-color:#C8473B}.n3__cnt{position:absolute;right:12px;bottom:5px;font-size:11px;color:#A88E8A}' +
     '.n3__play{position:absolute;left:50%;bottom:calc(max(22px,env(safe-area-inset-bottom)) + 66px);transform:translateX(-50%);min-height:50px;padding:0 22px;border:0;cursor:pointer;white-space:nowrap;font:700 clamp(15px,2.2vw,18px) "Gmarket Sans",sans-serif;background:#F7C948;color:#3E2C2E;box-shadow:'+PX('#5A3E3F',3)+',5px 5px 0 3px rgba(0,0,0,.3);animation:n3glow 1.2s steps(2) infinite}.n3__play[hidden]{display:none}.n3__play:disabled{opacity:.6}' +
+    '.n3__hunt{margin:6px 0 0;padding:4px 4px;font-size:11px;white-space:nowrap;font-weight:700;text-align:center;color:#7A2E26;background:#FFF3DA;box-shadow:' + PX('#E8B04A', 2) + '}.n3__hunt b{color:#C8473B}.n3__hunt.is-all{background:#F7C948}' +
+    '.n3__shot{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(20,10,14,.6)}.n3__shot[hidden]{display:none}.n3__shotin{max-width:min(560px,100%);padding:12px 12px 14px;background:#FFF8EE;box-shadow:' + PX('#5A3E3F', 3) + ',8px 8px 0 4px rgba(0,0,0,.35);text-align:center;color:#3E2C2E}.n3__shotin img{display:block;width:100%;border:6px solid #FFFFFF;box-shadow:0 0 0 2px #E8B04A}.n3__shotin p{margin:10px 0 0;font-size:14px;font-weight:700}.n3__shotin .n3__row{margin-top:10px}.n3__flash{position:absolute;inset:0;z-index:19;background:#FFFFFF;pointer-events:none;animation:n3flash .5s ease-out forwards}@keyframes n3flash{to{opacity:0}}' +
     '.n3__lock{margin:12px 0 0;font-size:12.5px;line-height:1.5;text-align:center;color:#6E5652}.n3__lock b{color:#C8473B}' +
     '.n3__row{display:flex;gap:10px;margin-top:14px}.n3__row button{flex:1;min-height:48px;border:0;cursor:pointer;font:700 16px "Gmarket Sans",sans-serif}' +
     '.n3__no{flex:0 0 36%!important;background:#EEE6D6;color:#4A3A2E;box-shadow:3px 3px 0 #CDBFA6}.n3__ok{background:#C8473B;color:#fff;box-shadow:3px 3px 0 #8E2A22}' +
     '@media (max-width:760px){.n3__duo{flex-direction:column;justify-content:flex-start;gap:18px}.n3__side{height:auto;max-height:none}.n3__list--side{overflow:visible}}' +
-    '@media (max-width:600px){.n3__tags{gap:4px;flex-wrap:nowrap}.n3__tag{padding:0 7px;font-size:12.5px;min-height:34px}.n3__mapw{width:100px;top:72px;padding:6px 6px 4px}.n3__map{width:100px;height:100px}.n3__maplab{font-size:10px;margin-top:4px}.n3__title{width:calc(100vw - 140px)}.n3__msg{font-size:12px;line-height:1.55}.n3__rib{font-size:12px}.n3__title{padding:18px 12px 10px}.n3__go{bottom:84px}.n3__play{bottom:146px}.n3__lb{left:12px;right:12px;bottom:max(16px,env(safe-area-inset-bottom))}.n3__panel{left:8px;right:8px;width:auto;top:80px;bottom:76px}}' +
+    '@media (max-width:600px){.n3__tags{gap:4px;flex-wrap:nowrap}.n3__tag{padding:0 7px;font-size:12.5px;min-height:34px}.n3__mapw{width:100px;top:72px;padding:6px 6px 4px}.n3__map{width:100px;height:100px}.n3__maplab{font-size:10px;margin-top:4px}.n3__title{width:calc(100vw - 140px)}.n3__msg{font-size:12px;line-height:1.55}.n3__rib{font-size:12px}.n3__title{padding:18px 12px 10px}.n3__go{bottom:84px}.n3__play{bottom:146px}.n3__hunt{font-size:10px;white-space:normal;line-height:1.3}.n3__lb{left:12px;right:12px;bottom:max(16px,env(safe-area-inset-bottom))}.n3__panel{left:8px;right:8px;width:auto;top:80px;bottom:76px}}' +
     '@media (prefers-reduced-motion:reduce){#n3.is-open{transition:none}}';
   document.head.appendChild(css);
 })();

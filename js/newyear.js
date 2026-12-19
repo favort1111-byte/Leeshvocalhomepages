@@ -721,5 +721,104 @@
       api().rpc('goal_delete', { p_id: +dl.getAttribute('data-del') }).then(function (r) { if (r && r.ok) loadGoals(); else fail((r && r.error) || '지우지 못했어요.'); });
     }
   });
+
+  /* ---------- 첫 화면 가운데 "새해 소원 연 날리기" (원장님 2026-12-19 "첫 화면에서 가운데 소원을 넣어서 연을 날릴 수 있도록") ----------
+     소원 = 새해 창 · 설날 마을과 같은 목표(goal_* · 익명 · 쓰기는 학원생 · 선생님). 날린 연은 화면 위 하늘에 떠 있고 설날 마을 하늘에도 뜸. */
+  if (home) (function () {
+    var HUE = { '보컬': 0, '오디션': 200, '입시': 110, '생활': 45 }, wtag = '보컬', wbusy = false, sky = [];
+    var st = document.createElement('style');
+    st.textContent =
+      '.ny-wish{position:fixed;z-index:8998;left:50%;top:292px;transform:translateX(-50%);width:330px;box-sizing:border-box;padding:12px 12px 10px;background:#FFF8EC;color:#4A3A36;border:3px solid #4A3A36;box-shadow:5px 5px 0 #4A3A36;font-family:"Gmarket Sans",sans-serif;text-align:center}' +
+      '.ny-wish__t{display:block;width:100%;margin:0 0 8px;padding:0;border:0;background:none;font:700 15px "Gmarket Sans",sans-serif;color:#A3261F;cursor:default}.ny-wish__t span{display:block;margin-top:3px;font-size:11px;font-weight:500;color:#8A6A5A}' +
+      '.ny-wish__x{position:absolute;right:4px;top:4px;width:30px;height:30px;border:0;background:none;color:#8A6A5A;font:700 15px sans-serif;cursor:pointer}' +
+      '.ny-wish.is-fold{width:260px;padding:0;animation:nywishbob 2.4s ease-in-out infinite alternate}.ny-wish.is-fold .ny-wish__body,.ny-wish.is-fold .ny-wish__x,.ny-wish.is-fold .ny-wish__t span{display:none}.ny-wish.is-fold .ny-wish__t{margin:0;padding:9px 8px;cursor:pointer;font-size:14px}.ny-wish.is-fold .ny-wish__t:hover{background:#FFF0D2}' +
+      '@keyframes nywishbob{to{transform:translateX(-50%) translateY(4px)}}' +
+      '.ny-wish__tags{display:flex;gap:4px;margin-bottom:6px}.ny-wish__tag{flex:1;min-height:30px;padding:0 2px;border:2px solid #4A3A36;background:#FFF;color:#4A3A36;font:700 11.5px "Gmarket Sans",sans-serif;cursor:pointer}.ny-wish__tag.is-on{background:#E5484D;color:#fff}' +
+      '.ny-wish__row{display:flex;gap:6px}.ny-wish__in{flex:1;min-width:0;height:42px;box-sizing:border-box;padding:0 10px;border:2px solid #4A3A36;background:#FFFDF6;color:#3A1F1C;font:500 14px "Gmarket Sans",sans-serif;border-radius:0}' +
+      '.ny-wish__go{flex:none;height:42px;padding:0 12px;border:0;background:#C8473B;color:#fff;font:700 14px "Gmarket Sans",sans-serif;cursor:pointer;box-shadow:0 3px 0 #7E2A22}.ny-wish__go:active{transform:translateY(2px);box-shadow:none}.ny-wish__go:disabled{opacity:.6}' +
+      '.ny-wish__msg{margin:7px 0 0;font-size:12px;line-height:1.5;color:#5A3E3F}.ny-wish__msg[hidden]{display:none}.ny-wish__msg.is-err{color:#C8473B}.ny-wish__msg button{margin-left:4px;padding:3px 8px;border:0;background:#FEE500;color:#3A1F1C;font:700 11.5px "Gmarket Sans",sans-serif;cursor:pointer}' +
+      '.ny-wish__fly{position:fixed;z-index:9001;width:44px;height:60px;pointer-events:none}.ny-wish__fly svg,.ny-skykite svg{display:block;width:100%;height:100%;image-rendering:pixelated}' +
+      '.ny-skykite{position:fixed;z-index:8997;width:28px;height:38px;padding:0;border:0;background:none;cursor:pointer;animation:nykite 5s ease-in-out infinite alternate}' +
+      '.ny-skykite i{position:absolute;left:50%;top:100%;width:1px;height:60px;background:linear-gradient(rgba(74,58,54,.55),rgba(74,58,54,0));transform-origin:0 0;transform:rotate(14deg)}' +
+      '.ny-skykite.is-mine{filter:drop-shadow(0 0 6px #FFE27A)}@keyframes nykite{0%{transform:translate(0,0) rotate(-6deg)}100%{transform:translate(10px,-8px) rotate(7deg)}}' +
+      '.ny-skysay{position:fixed;z-index:9002;max-width:220px;padding:7px 10px;background:#FFF8EC;color:#3A1F1C;border:2px solid #4A3A36;box-shadow:3px 3px 0 #4A3A36;font:500 12.5px/1.5 "Gmarket Sans",sans-serif;pointer-events:none;transform:translate(-50%,-100%)}' +
+      '@media (max-width:999px),(max-height:620px){.ny-wish,.ny-wish.is-fold{position:relative;left:auto;top:auto;transform:none;width:min(360px,calc(100% - 28px));margin:14px auto 10px;padding:12px 12px 10px;animation:none}.ny-wish.is-fold .ny-wish__body,.ny-wish.is-fold .ny-wish__t span{display:block}.ny-wish.is-fold .ny-wish__t{margin:0 0 8px;padding:0;cursor:default}.ny-wish__x{display:none!important}}' +
+      'html.scene-lock .ny-wish,html.scene-lock .ny-skykite,html.scene-lock .ny-skysay,html.scene-lock .ny-wish__fly,html.ny-off .ny-skykite{display:none!important}' +
+      '@media (prefers-reduced-motion:reduce){.ny-skykite{animation:none}}';
+    document.head.appendChild(st);
+    var card = document.createElement('div'); card.className = 'ny-wish';
+    card.innerHTML = '<button type="button" class="ny-wish__t">🪁 새해 소원 연 날리기 ✍️<span>소원을 적어 연에 실어 하늘로! (이름 없이 · 60자)</span></button><button type="button" class="ny-wish__x" aria-label="접기">✕</button><div class="ny-wish__body">' +
+      '<div class="ny-wish__tags">' + TAGS.map(function (t, i) { return '<button type="button" class="ny-wish__tag' + (i ? '' : ' is-on') + '" data-tag="' + t[0] + '">' + t[1] + ' ' + t[0] + '</button>'; }).join('') + '</div>' +
+      '<div class="ny-wish__row"><input class="ny-wish__in" maxlength="60" placeholder="예) 오디션 1차 합격! · 고음 시원하게" aria-label="새해 소원"><button type="button" class="ny-wish__go">🪁 날리기</button></div>' +
+      '<p class="ny-wish__msg" hidden></p></div>';
+    // 컴퓨터 첫 화면은 아이콘이 많아서 처음엔 접힌 띠 (누르면 펼쳐짐) · 휴대폰은 늘 펼쳐 둠
+    card.classList.add('is-fold');
+    function wide() { return innerWidth >= 1000 && innerHeight > 620; }
+    card.querySelector('.ny-wish__t').addEventListener('click', function () { if (card.classList.contains('is-fold')) { card.classList.remove('is-fold'); if (wide()) setTimeout(function () { inp.focus(); }, 30); } });
+    card.querySelector('.ny-wish__x').addEventListener('click', function () { card.classList.add('is-fold'); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !card.classList.contains('is-fold') && wide()) card.classList.add('is-fold'); });
+    var icons = document.querySelector('.icons');
+    if (icons && icons.parentNode) icons.parentNode.insertBefore(card, icons.nextSibling); else document.body.appendChild(card);
+    var inp = card.querySelector('.ny-wish__in'), go = card.querySelector('.ny-wish__go'), msg = card.querySelector('.ny-wish__msg');
+    function say(html, bad) { msg.innerHTML = html; msg.classList.toggle('is-err', !!bad); msg.hidden = false; }
+    card.querySelector('.ny-wish__tags').addEventListener('click', function (e) { var b = e.target.closest('[data-tag]'); if (!b) return; wtag = b.getAttribute('data-tag'); card.querySelectorAll('.ny-wish__tag').forEach(function (x) { x.classList.toggle('is-on', x === b); }); });
+    msg.addEventListener('click', function (e) {
+      if (e.target.closest('.ny-wish__login')) { var a = document.querySelector('[data-scene="scene-me"]'); if (a) a.click(); }
+      if (e.target.closest('.ny-wish__village') && window.LeeshNewYear3D) window.LeeshNewYear3D.open(card.getBoundingClientRect());
+    });
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); send(); } });
+    go.addEventListener('click', send);
+    function kiteSvg() { return KITE; }
+    function fly(text, tag, done) {
+      var r = go.getBoundingClientRect(), el = document.createElement('div'); el.className = 'ny-wish__fly'; el.innerHTML = kiteSvg(); el.style.filter = 'hue-rotate(' + (HUE[tag] || 0) + 'deg)';
+      el.style.left = (r.left + r.width / 2 - 22) + 'px'; el.style.top = (r.top - 30) + 'px'; document.body.appendChild(el);
+      var dx = (Math.random() < 0.5 ? -1 : 1) * (80 + Math.random() * 140), up = Math.max(160, r.top + 20);
+      if (reduce || !el.animate) { el.remove(); done(); return; }
+      var an = el.animate([{ transform: 'translate(0,0) rotate(0deg) scale(1)' }, { transform: 'translate(' + dx * 0.3 + 'px,' + (-up * 0.35) + 'px) rotate(-14deg) scale(.95)', offset: 0.35 }, { transform: 'translate(' + dx * 0.7 + 'px,' + (-up * 0.7) + 'px) rotate(12deg) scale(.8)', offset: 0.7 }, { transform: 'translate(' + dx + 'px,' + (-up) + 'px) rotate(-6deg) scale(.6)' }], { duration: 2600, easing: 'cubic-bezier(.3,.55,.45,1)' });
+      an.onfinish = function () { el.remove(); done(); };
+    }
+    function send() {
+      var v = inp.value.trim();
+      if (wbusy) return;
+      if (!v) { say('소원을 한 줄이라도 적어 주세요 🐑', true); inp.focus(); return; }
+      if (!api()) { say('잠시 뒤에 다시 해 주세요.', true); return; }
+      wbusy = true; go.disabled = true;
+      api().rpc('goal_add', { p_text: v, p_tag: wtag }).then(function (r) {
+        wbusy = false; go.disabled = false;
+        if (r && r.ok) {
+          inp.value = ''; var tg = wtag;
+          fly(v, tg, function () { addSky({ id: r.id || ('n' + Date.now()), text: v, tag: tg, mine: true }, true); });
+          if (wide()) setTimeout(function () { if (!inp.value) card.classList.add('is-fold'); }, 6500);
+          say('🎉 소원 연이 하늘 높이 날아갔어요! 해돋이 언덕의 <b>설날 마을</b> 하늘에도 떠 있어요.' + (window.LeeshNewYear3D ? '<button type="button" class="ny-wish__village">마을 가 보기</button>' : ''));
+        } else if (r && /로그인|학원생|선생님/.test(r.error || '')) say(esc(r.error) + '<button type="button" class="ny-wish__login">카카오 로그인</button>', true);
+        else say(esc((r && r.error) || '날리지 못했어요. 다시 눌러 주세요.'), true);
+      }, function () { wbusy = false; go.disabled = false; say('인터넷 연결이 잠깐 끊겼어요. 다시 눌러 주세요.', true); });
+    }
+    // 하늘에 떠 있는 모두의 연 (최근 것 몇 개 · 누르면 소원이 보여요)
+    var tip = null;
+    function addSky(g, fresh) {
+      var max = innerWidth < 700 ? 4 : 7; if (sky.length >= max) { var old = sky.shift(); old.remove(); }
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'ny-skykite' + (g.mine ? ' is-mine' : ''); b.setAttribute('aria-label', '모두의 소원 연: ' + g.text);
+      b.innerHTML = KITE + '<i aria-hidden="true"></i>'; b.querySelector('svg').style.filter = 'hue-rotate(' + (HUE[g.tag] || 0) + 'deg)';
+      var lane = sky.length, w = innerWidth;
+      b.style.left = Math.round(w * (0.08 + ((lane * 0.37 + (fresh ? 0.5 : 0)) % 0.84))) + 'px'; b.style.top = Math.round(104 + (lane % 3) * 14 + Math.random() * 10) + 'px';
+      b.style.animationDelay = (-Math.random() * 5) + 's';
+      b.addEventListener('click', function (e) {
+        e.stopPropagation(); if (tip) tip.remove();
+        var r = b.getBoundingClientRect(); tip = document.createElement('div'); tip.className = 'ny-skysay'; tip.innerHTML = tagIcon(g.tag) + ' ' + esc(g.text);
+        tip.style.left = Math.min(innerWidth - 120, Math.max(120, r.left + r.width / 2)) + 'px'; tip.style.top = (r.top - 6) + 'px'; document.body.appendChild(tip);
+        var t2 = tip; setTimeout(function () { t2.remove(); if (tip === t2) tip = null; }, 3200);
+      });
+      document.body.appendChild(b); sky.push(b);
+    }
+    function loadSky() {
+      if (!api()) return;
+      api().rpc('goal_list', {}, undefined, { retry: 1 }).then(function (r) {
+        if (!(r && r.ok)) return;
+        (r.items || []).slice(0, innerWidth < 700 ? 4 : 7).reverse().forEach(function (g) { addSky(g, false); });
+      }, function () {});
+    }
+    setTimeout(loadSky, 1200);
+  })();
   window.LeeshNewYear = { open: open, close: close };
 })();
