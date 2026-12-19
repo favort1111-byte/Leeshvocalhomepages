@@ -62,7 +62,7 @@
       '<button type="button" class="n3__fold" aria-label="안내 접기">▴</button></div>' +
       '<button type="button" class="n3__x">✕ 나가기</button></div>' +
     '<button type="button" class="n3__go"></button><button type="button" class="n3__play" hidden></button>' +
-    '<div class="n3__mapw"><span class="n3__mapbow" aria-hidden="true"></span><canvas class="n3__map" width="240" height="240" aria-label="마을 지도 · 누르면 그곳으로 걸어가요"></canvas><p class="n3__maplab">✦ 설날 마을 지도 ✦</p><p class="n3__hunt">👛 숨은 복주머니 <b>0</b> / 12</p><p class="n3__hunt n3__coll"></p></div>' +
+    '<div class="n3__mapw"><span class="n3__mapbow" aria-hidden="true"></span><canvas class="n3__map" width="240" height="240" aria-label="마을 지도 · 누르면 그곳으로 걸어가요"></canvas><p class="n3__maplab">✦ 설날 마을 지도 ✦</p><p class="n3__hunt">👛 숨은 복주머니 <b>0</b> / 12</p><p class="n3__hunt n3__coll" style="white-space:normal;line-height:1.35"></p></div>' +
     '<button type="button" class="n3__lb">🪁 모두의 목표 <b></b></button>' +
     '<aside class="n3__panel" hidden><div class="n3__ph"><b>🪁 모두의 목표</b><span>작성자는 익명으로 보여요</span><button type="button" class="n3__pc" aria-label="닫기">✕</button></div><ul class="n3__list"></ul>' +
       '<p class="n3__demo"></p></aside>' +
@@ -354,7 +354,7 @@
     return (x > -68 - pad && x < -48 + pad && z > -10 - pad && z < 50 + pad) || Math.hypot(x - ICE.x, z - ICE.z) < ICE.r + 4 + pad || (Math.abs(x) < 9 + pad && z > 60 && z < 104) || Math.hypot(x - 14, z - 82) < 4 + pad;
   }
   // 넓어진 땅을 채우는 동네 (원장님 2026-12-19 "넓어진 만큼 다 채워져야 되는데 다 맨땅이야") [x, z, 반지름]
-  var ZONES = [[-54, -27, 17], [54, -27, 17], [0, -80, 15], [-28, 82, 14], [-52, 100, 11], [42, 86, 12], [26, 102, 5], [62, 70, 8], [86, 42, 10], [-86, 48, 10], [0, -100, 8]];
+  var ZONES = [[-54, -27, 17], [54, -27, 17], [0, -80, 15], [-28, 82, 14], [-52, 100, 11], [42, 86, 12], [26, 102, 5], [62, 70, 8], [86, 42, 10], [-86, 48, 10], [0, -100, 8], [0, -50, 6]];
   function onIce() { return Math.hypot(pos.x - ICE.x, pos.z - ICE.z) < ICE.r - 0.4; }
   function zoneSign(text, col, x, z, h) { var sg = sign2(text, col, 5.6); sg.position.set(x, (h || 0) + 6.2, z); scene.add(sg); }
   function snowman(x, z, s) {
@@ -558,7 +558,7 @@
     tug(-86, 48, 5); zoneSign('💪 줄다리기 마당', '#E8902A', -86, 53);
     mapMarks.push({ x: 86, z: 42, s: 3, c: '#E8902A', t: '놀이' }); mapMarks.push({ x: -86, z: 48, s: 3, c: '#E8902A', t: '놀이' });
     // 동네와 동네 사이 오가는 사람들
-    var WALK2 = [[[-34, -44], [-34, 44]], [[34, 44], [34, -44]], [[-80, 47], [80, 47]], [[-30, -49], [30, -49]], [[0, 64], [0, 100]], [[-90, 20], [-70, -10]], [[70, 10], [92, 26]], [[20, 70], [56, 84]]];
+    var WALK2 = [[[-34, -44], [-34, 44]], [[34, 44], [34, -44]], [[-80, 47], [80, 47]], [[-30, -58], [30, -58]], [[0, 64], [0, 100]], [[-90, 20], [-70, -10]], [[70, 10], [92, 26]], [[20, 70], [56, 84]]];
     WALK2.forEach(function (L, i) { var P = person(hb(i + 6, i % 3 ? 1 : 0.85)); scene.add(P.g); life.push({ kind: 'line', P: P, a: L[0], b: L[1], u: (i * 0.41) % 1, dir: i % 2 ? 1 : -1, spd: 2 + (i % 3) * 0.3, ph: i * 1.1, holding: i % 2 }); });
     // 아기 양 몇 마리 더 (동네마다)
     [[-54, -27], [54, -27], [-28, 82], [42, 74], [0, -88]].forEach(function (c, i) { var C = catMesh(0xFFF8EE, 0xFFFFFF); scene.add(C.g); cats.push({ C: C, cx: c[0], cz: c[1], cy: 0, r: 4, rt: 5, ang: i * 1.3, dir: i % 2 ? 1 : -1, spd: 3, tm: 2 + i, rmin: 3, rmax: 6 }); });
@@ -921,7 +921,7 @@
     // 입구 길 · 층층 언덕 (위로 갈수록 진하게)
     g.fillStyle = '#E6D3B4'; var e0 = mxy(-PATH, 20), e1 = mxy(PATH, 100); g.fillRect(e0[0], e0[1], e1[0] - e0[0], e1[1] - e0[1]);
     ['#E8DCC6', '#DCCAA8', '#CDB58A'].forEach(function (col, i) { var t = TER[i], a0 = mxy(-t[0], t[2]), a1 = mxy(t[0], t[1]); g.fillStyle = col; g.fillRect(a0[0], a0[1], a1[0] - a0[0], a1[1] - a0[1]); g.strokeStyle = '#9C8A6A'; g.lineWidth = 2; g.strokeRect(a0[0], a0[1], a1[0] - a0[0], a1[1] - a0[1]); });
-    var p0 = mxy(-PATH, -38), p1 = mxy(PATH, 24); g.fillStyle = '#F6E9D0'; g.fillRect(p0[0], p0[1], p1[0] - p0[0], p1[1] - p0[1]);
+    var p0 = mxy(-PATH, -42 - BACK), p1 = mxy(PATH, 24); g.fillStyle = '#F6E9D0'; g.fillRect(p0[0], p0[1], p1[0] - p0[0], p1[1] - p0[1]);
     g.fillStyle = '#9C8A6A'; TER.forEach(function (t) { for (var k = 0; k < 4; k++) { var s0 = mxy(-PATH, t[1] + k); g.fillRect(s0[0], s0[1], PATH * 2 * MK, 1); } });
     var c0 = mxy(TREE.x, TREE.z);
     mapMarks.forEach(function (m) {
@@ -963,11 +963,13 @@
   // 오르막 해돋이 마을 (원장님 2026-12-08 "크리스마스처럼 둥근 광장 말고 다른 모양" → 고름 "오르막 해돋이 마을")
   // 아래 입구 장터(높이 0) → 1층 한옥 · 윷놀이(3) → 2층 학원 · 세배(6) → 꼭대기 연 날리는 곳(9). 가운데 돌계단으로만 오르내림
   // [x 반너비, 앞(남쪽) z, 뒤(북쪽) z, 높이]
-  var TER = [[30, 20, -42, 3], [21, 4, -42, 6], [14, -12, -42, 9]], PATH = 2.6, STEP = 4;
+  var TER = [[30, 20, -42, 3], [21, 4, -42, 6], [14, -12, -42, 9]], PATH = 2.6, STEP = 4, BACK = 12;
   function groundY(x, z) {
     var y = 0, i, t;
     for (i = 0; i < TER.length; i++) { t = TER[i]; if (Math.abs(x) <= t[0] && z <= t[1] && z >= t[2]) y = t[3]; }
     if (Math.abs(x) <= PATH) for (i = 0; i < TER.length; i++) { t = TER[i]; var lo = i ? TER[i - 1][3] : 0; if (z > t[1] && z <= t[1] + STEP) y = Math.max(y, lo + (t[3] - lo) * (1 - (z - t[1]) / STEP)); }
+    // 뒤쪽 돌계단 (꼭대기 → 언덕 뒤 평지 · 원장님 2026-12-20)
+    var tb = TER[TER.length - 1]; if (Math.abs(x) <= PATH && z < tb[2] && z >= tb[2] - BACK) y = Math.max(y, tb[3] * (1 - (tb[2] - z) / BACK));
     return y;
   }
   var groundHits = [], lampSpots = [];
@@ -1003,13 +1005,21 @@
       // 앞 가장자리 눈 · 풀
       for (var ex = -t[0]; ex < t[0]; ex += 1.5) if (Math.abs(ex) > PATH + 0.5 && rst() < 0.5) stones.push([ex + 0.7, t[3] + 0.25, t[1] - 0.5, rst() < 0.6 ? 0xFFFFFF : 0x5E9C62, 1.2, 0.4, 0.8]);
       // 길 (계단 위부터 다음 층 계단까지)
-      var nz = i < TER.length - 1 ? TER[i + 1][1] + STEP : t[2] + 4;
+      var nz = i < TER.length - 1 ? TER[i + 1][1] + STEP : t[2];
       scene.add(box(PATH * 2, 0.06, t[1] - nz, 0xD9C8AE, 0, t[3] + 0.17, (t[1] + nz) / 2));
       // 돌계단 (이 층 앞, 아래층 위)
       var n = 8;
       for (var k = 0; k < n; k++) { var hgt = (t[3] - lo) * (k + 1) / n, dz2 = STEP / n; var st = box(PATH * 2, hgt, dz2, k % 2 ? 0xB8AFA2 : 0xC4BCB0, 0, lo + hgt / 2, t[1] + STEP - (k + 0.5) * dz2); scene.add(st); groundHits.push(st); }
       [-1, 1].forEach(function (sg) { scene.add(box(0.5, (t[3] - lo) + 0.6, STEP, 0x8C8274, sg * (PATH + 0.25), lo + (t[3] - lo) / 2 + 0.3, t[1] + STEP / 2)); });
     });
+    // 뒤쪽 돌계단: 꼭대기 뒤 가장자리에서 언덕 뒤 평지로 내려감
+    (function () {
+      var tb = TER[TER.length - 1], n = 16, dz = BACK / n;
+      for (var k = 0; k < n; k++) { var hgt = tb[3] * (n - k) / n; var st = box(PATH * 2, hgt, dz, k % 2 ? 0xB8AFA2 : 0xC4BCB0, 0, hgt / 2, tb[2] - (k + 0.5) * dz); scene.add(st); groundHits.push(st); stones.push([0, hgt + 0.08, tb[2] - (k + 0.5) * dz, 0xF7F3F7, PATH * 2 - 0.4, 0.12, dz * 0.55]); }
+      [-1, 1].forEach(function (sg) { for (var k2 = 0; k2 < n; k2++) { var h2 = tb[3] * (n - k2) / n; stones.push([sg * (PATH + 0.25), h2 / 2 + 0.3, tb[2] - (k2 + 0.5) * dz, STONE[k2 % 4], 0.5, h2 + 0.6, dz]); } });
+      scene.add(box(PATH * 2, 0.06, 8, 0xD9C8AE, 0, 0.05, tb[2] - BACK - 4));
+      [-1, 1].forEach(function (sg) { var x = sg * (PATH + 1.2), z = tb[2] - BACK - 1.5; scene.add(box(0.35, 4.4, 0.35, 0x3E2C2E, x, 2.2, z)); scene.add(box(0.9, 0.5, 0.9, 0xE5484D, x, 4.9, z, true)); scene.add(box(0.9, 0.45, 0.9, 0x3F6FC0, x, 4.42, z, true)); obstacles.push({ x: x, z: z, r: 0.6 }); lampSpots.push([x, z]); });
+    })();
     scene.add(voxels(stones, 1));
 
     // 꼭대기: 깃대 (연 줄이 모이는 곳) + 얼레 든 아이 + 연 받침대
