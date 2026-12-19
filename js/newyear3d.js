@@ -6,6 +6,7 @@
   var now0 = Date.now();
   if (!((now0 >= Date.parse('2027-01-01T00:00:00+09:00') && now0 < Date.parse('2027-02-01T00:00:00+09:00')) || window.LEESH_NY_PREVIEW)) return;
   var THREE_URL = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+  var SELF = (document.currentScript && document.currentScript.src) || '', GAMES_URL = SELF ? SELF.replace(/newyear3d\.js(\?.*)?$/, 'nygames.js') : 'js/nygames.js';
   // 목표 연 (goal_list · goal_add · goal_like · goal_delete)
   var TAGS = [['보컬', '🎤', 0xE5484D, '#E5484D'], ['오디션', '🎬', 0x4F86D9, '#4F86D9'], ['입시', '🎓', 0x3FA66B, '#3FA66B'], ['생활', '🌱', 0xF2B33D, '#E2A12A']];
   function tagIdx(t) { for (var i = 0; i < TAGS.length; i++) if (TAGS[i][0] === t) return i; return 0; }
@@ -57,10 +58,10 @@
     '<div class="n3__top"><div class="n3__title"><span class="n3__bow2" aria-hidden="true"></span><b>2027 설날 마을</b>' +
       '<p class="n3__rib">올해 목표를 연에 적어 날려 보세요 🪁</p>' +
       '<p class="n3__msg">새해 첫 달, 이루고 싶은 목표를<br>연에 적어 하늘 높이 날려 보세요.<br>모두의 연이 하늘에 함께 떠 있어요.<br>한 해 내내 쌤들이 응원할게요!🫶🏻</p>' +
-      '<span class="n3__how">' + (touch ? '땅을 누르면 걸어가요 · 끌어서 둘러보기 · 🐑 큰 양에게 가면 복 선물!' : '땅을 클릭하면 걸어가요 · 끌어서 둘러보기 · 방향키도 돼요 · 🐑 큰 양에게 가면 복 선물을 줘요') + '</span>' +
+      '<span class="n3__how">' + (touch ? '땅을 누르면 걸어가요 · 끌어서 둘러보기 · 🐑 큰 양에게 가면 복 선물!' : '땅을 클릭하면 걸어가요 · 끌어서 둘러보기 · 방향키도 돼요 · 🐑 큰 양에게 가면 복 선물을 줘요') + '<br>🎮 떡메치기 · 윷놀이 · 투호 · 제기차기 자리에 가면 직접 해 볼 수 있어요!</span>' +
       '<button type="button" class="n3__fold" aria-label="안내 접기">▴</button></div>' +
       '<button type="button" class="n3__x">✕ 나가기</button></div>' +
-    '<button type="button" class="n3__go"></button>' +
+    '<button type="button" class="n3__go"></button><button type="button" class="n3__play" hidden></button>' +
     '<div class="n3__mapw"><span class="n3__mapbow" aria-hidden="true"></span><canvas class="n3__map" width="240" height="240" aria-label="마을 지도 · 누르면 그곳으로 걸어가요"></canvas><p class="n3__maplab">✦ 설날 마을 지도 ✦</p></div>' +
     '<button type="button" class="n3__lb">🪁 모두의 목표 <b></b></button>' +
     '<aside class="n3__panel" hidden><div class="n3__ph"><b>🪁 모두의 목표</b><span>작성자는 익명으로 보여요</span><button type="button" class="n3__pc" aria-label="닫기">✕</button></div><ul class="n3__list"></ul>' +
@@ -79,7 +80,7 @@
     '</div></div>';
   document.body.appendChild(root);
   function q(s) { return root.querySelector(s); }
-  var sideList = q('.n3__list--side'), cv = q('.n3__cv'), goBtn = q('.n3__go'), lb = q('.n3__lb'), panel = q('.n3__panel'), list = q('.n3__list'), pop = q('.n3__pop');
+  var sideList = q('.n3__list--side'), cv = q('.n3__cv'), goBtn = q('.n3__go'), playBtn = q('.n3__play'), lb = q('.n3__lb'), panel = q('.n3__panel'), list = q('.n3__list'), pop = q('.n3__pop');
   var modal = q('.n3__modal'), ta = modal.querySelector('textarea'), cnt = q('.n3__cnt'), loadEl = q('.n3__load'), curTag = TAGS[0][0];
   modal.querySelectorAll('.n3__tag').forEach(function (b) { b.addEventListener('click', function () { curTag = b.dataset.tag; modal.querySelectorAll('.n3__tag').forEach(function (x) { x.classList.toggle('is-on', x === b); }); }); });
 
@@ -93,7 +94,7 @@
   var T, R, scene, cam, built = false, raf = 0, last = 0, tOpen = 0;
   var me, legL, legR, armL, armR, tagGroup, tagMeshes = [], treeHit = [], snow, bulbsA, bulbsB, starGlow, sparks = [], strings = null, yuts = [], sebae = null, sunDisc = null, ANCHOR = { x: 0, y: 12.6, z: -25 };
   var obstacles = [], TREE = { x: 0, z: -25 }; // TREE = 꼭대기 연 날리는 곳 (깃대)
-  var pos = { x: 0, z: 44 }, face = Math.PI, goal = null, autoWish = false, yaw = 0, pitch = 0.36, dist = 15, keys = {};
+  var pos = { x: 0, z: 44 }, face = Math.PI, goal = null, autoWish = false, autoGame = null, gameOn = false, GSPOTS = [], nearGame = null, yaw = 0, pitch = 0.36, dist = 15, keys = {};
   var near = false, popId = null, popObj = null;
 
   function rnd(seed) { return function () { seed = seed * 16807 % 2147483647; return (seed - 1) / 2147483646; }; }
@@ -382,6 +383,8 @@
       var C = catMesh(c[0], c[1]); scene.add(C.g); cats.push({ C: C, cx: c[2], cz: c[3], cy: c[4], r: 4 + (i % 3) * 0.7, rt: 5, ang: i * 1.6, dir: i % 2 ? 1 : -1, spd: 3 + (i % 3) * 0.6, tm: 1 + i, rmin: c[4] === 9 ? 4.2 : 3.2, rmax: c[4] === 9 ? 6 : 6.5 });
     });
     buildFun();
+    // 직접 해 보는 설날 놀이 자리 (js/nygames.js)
+    GSPOTS = [{ k: 'tteok', x: -16, z: 31, r: 2.8, t: '🍡 떡메치기' }, { k: 'yut', x: -11, z: 12, r: 3.3, t: '🎲 윷놀이' }, { k: 'yut', x: 11, z: 12, r: 3.3, t: '🎲 윷놀이' }, { k: 'tuho', x: 16, z: 42.5, r: 2.6, t: '🏺 투호' }, { k: 'jegi', x: 14, z: 6.6, r: 2.6, t: '🪶 제기차기' }];
     // 하늘을 도는 큰 방패연
     var sl = new T.Group(), kt = new T.Mesh(new T.PlaneGeometry(4.2, 5.4), new T.MeshBasicMaterial({ map: kiteTex(0, false), transparent: true, side: T.DoubleSide, fog: false }));
     kt.position.y = 1; sl.add(kt); sl.scale.setScalar(1.4); scene.add(sl); sleigh = sl;
@@ -1001,12 +1004,54 @@
     } else route.push({ x: x, z: z });
     goal = route.shift();
   }
-  function walkToTree(wish) { routeTo(0, TREE.z + 9); autoWish = !!wish; }
+  function walkToTree(wish) { routeTo(0, TREE.z + 9); autoWish = !!wish; autoGame = null; }
   function setNear(n) {
     near = n;
     goBtn.classList.toggle('is-near', n);
     goBtn.innerHTML = n ? '✏️ 목표 연 날리기 🪁' : '🪁 연 날리는 언덕으로 가기';
   }
+  // ---------- 설날 놀이 (떡메치기 · 윷놀이 · 투호 · 제기차기 = js/nygames.js) ----------
+  function nearSpot() {
+    var gy = groundY(pos.x, pos.z), best = null, bd = 1e9;
+    for (var i = 0; i < GSPOTS.length; i++) { var sp = GSPOTS[i], d = Math.hypot(pos.x - sp.x, pos.z - sp.z); if (d < sp.r + 3.2 && Math.abs(groundY(sp.x, sp.z) - gy) < 1 && d < bd) { bd = d; best = sp; } }
+    return best;
+  }
+  function walkToSpot(sp) {
+    // 놀이 자리 둘레에서 다른 물건에 안 걸리고 나와 가장 가까운 곳으로 (다른 층에서 오면 앞쪽(아래)을 먼저)
+    var k = sp.r + 1.6, gy = groundY(sp.x, sp.z), same = Math.abs(groundY(pos.x, pos.z) - gy) < 0.5, best = null, bd = 1e9;
+    for (var i = 0; i < 16; i++) {
+      var a = i / 16 * Math.PI * 2, ax = sp.x + Math.sin(a) * k, az = sp.z + Math.cos(a) * k, bad = Math.abs(groundY(ax, az) - gy) > 0.3;
+      for (var j = 0; j < obstacles.length && !bad; j++) { var ob = obstacles[j]; if (Math.hypot(ax - ob.x, az - ob.z) < ob.r + 0.6) bad = true; }
+      if (bad) continue;
+      var dd = same ? Math.hypot(ax - pos.x, az - pos.z) : Math.abs(a) + Math.abs(ax - sp.x) * 0.1;
+      if (dd < bd) { bd = dd; best = [ax, az]; }
+    }
+    if (!best) best = [sp.x, sp.z + k];
+    routeTo(best[0], best[1]); autoWish = false; autoGame = sp;
+  }
+  function openGame(sp) {
+    if (gameOn || root.hidden) return;
+    function go() {
+      if (!window.LeeshNYGames || root.hidden) return;
+      gameOn = true; keys = {}; goal = null; route = []; cancelAnimationFrame(raf); raf = 0; hidePop();
+      if (!window.LeeshNYGames.open(sp.k, root, function () { gameOn = false; keys = {}; if (!root.hidden) { last = 0; if (!raf) raf = requestAnimationFrame(loop); } })) { gameOn = false; last = 0; if (!raf) raf = requestAnimationFrame(loop); }
+    }
+    if (window.LeeshNYGames) return go();
+    playBtn.disabled = true;
+    var s2 = document.createElement('script'); s2.src = GAMES_URL; s2.onload = function () { playBtn.disabled = false; go(); }; s2.onerror = function () { playBtn.disabled = false; }; document.head.appendChild(s2);
+  }
+  function spotAt(e) { // 누른 곳 가까이의 놀이 자리 (화면 위치로)
+    var b = cv.getBoundingClientRect(), best = null, bd = 1e9, v = new T.Vector3();
+    for (var i = 0; i < GSPOTS.length; i++) {
+      var sp = GSPOTS[i]; v.set(sp.x, groundY(sp.x, sp.z) + 1.2, sp.z).project(cam);
+      if (v.z > 1) continue;
+      var sx = (v.x + 1) / 2 * b.width + b.left, sy = (1 - v.y) / 2 * b.height + b.top, dd = Math.hypot(e.clientX - sx, e.clientY - sy);
+      var lim = Math.max(26, Math.min(90, 900 / (cam.position.distanceTo(new T.Vector3(sp.x, 0, sp.z)) || 1) * sp.r / 2.6));
+      if (dd < lim && dd < bd) { bd = dd; best = sp; }
+    }
+    return best;
+  }
+  playBtn.addEventListener('click', function () { if (nearGame) openGame(nearGame); });
   var ray, mouse, stuckT = 0, mapTick = 0;
   function loop(t) {
     if (root.hidden) { raf = 0; return; }
@@ -1015,19 +1060,19 @@
     // 키보드 이동 (카메라 기준)
     var kx = (keys.r ? 1 : 0) - (keys.l ? 1 : 0), kz = (keys.u ? 1 : 0) - (keys.d ? 1 : 0), vx = 0, vz = 0, SPEED = 7.5;
     if (kx || kz) {
-      goal = null; route = []; autoWish = false;
+      goal = null; route = []; autoWish = false; autoGame = null;
       var fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw), len = Math.hypot(kx, kz);
       vx = (fx * kz + rx * kx) / len * SPEED; vz = (fz * kz + rz * kx) / len * SPEED;
     } else if (goal) {
       var gx = goal.x - pos.x, gz = goal.z - pos.z, gd = Math.hypot(gx, gz);
-      if (gd < 0.25) { goal = route.length ? route.shift() : null; if (!goal && autoWish) { autoWish = false; if (near) setTimeout(openModal, 250); } }
+      if (gd < 0.25) { goal = route.length ? route.shift() : null; if (!goal && autoWish) { autoWish = false; if (near) setTimeout(openModal, 250); } if (!goal && autoGame) { var ag = autoGame; autoGame = null; if (nearSpot() === ag) setTimeout(function () { openGame(ag); }, 200); } }
       else { vx = gx / gd * SPEED; vz = gz / gd * SPEED; }
     }
     var walking = false;
     if (vx || vz) {
       face = Math.atan2(vx, vz);
       walking = stepMove(vx, vz, dt);
-      if (!walking && goal) { stuckT += dt; if (stuckT > 0.4) { goal = null; route = []; autoWish = false; stuckT = 0; } } else stuckT = 0;
+      if (!walking && goal) { stuckT += dt; if (stuckT > 0.4) { var ag2 = autoGame; goal = null; route = []; autoWish = false; autoGame = null; stuckT = 0; if (ag2 && nearSpot() === ag2) setTimeout(function () { openGame(ag2); }, 200); } } else stuckT = 0;
     }
     if (!walking && near && !goal) face = Math.atan2(TREE.x - pos.x, TREE.z - pos.z);
     var gyMe = groundY(pos.x, pos.z) + 0.15; me.position.set(pos.x, gyMe + (walking ? Math.abs(Math.sin(tt * 12)) * 0.12 : 0), pos.z);
@@ -1035,6 +1080,7 @@
     var sw = walking ? Math.sin(tt * 12) * 0.7 : 0;
     legL.rotation.x = sw; legR.rotation.x = -sw; armL.rotation.x = -sw * 0.8; armR.rotation.x = micUp ? -0.9 : sw * 0.8;
     var n2 = Math.hypot(pos.x - TREE.x, pos.z - TREE.z) < 11 && gyMe > TER[2][3] - 0.5; if (n2 !== near) setNear(n2);
+    var ns = nearSpot(); if (ns !== nearGame) { nearGame = ns; playBtn.hidden = !ns; if (ns) playBtn.textContent = '▶ ' + ns.t + ' 해 보기'; }
     // 카메라: 처음엔 하늘에서 내려옴 (줌인)
     var tgt = new T.Vector3(pos.x, gyMe + 5.2, pos.z);
     if (near) tgt.lerp(new T.Vector3(TREE.x, TER[2][3] + 9, TREE.z), 0.45);
@@ -1120,8 +1166,9 @@
     if (hit && hit.object.userData.id) { showPop(hit.object.userData.id); return; }
     hidePop();
     if (ray.intersectObjects(treeHit, false)[0]) { if (near) openModal(); else walkToTree(true); return; }
+    var gsp = spotAt(e); if (gsp) { if (nearSpot() === gsp) openGame(gsp); else walkToSpot(gsp); return; }
     var gr = ray.intersectObjects(groundHits, false)[0];
-    if (gr) { routeTo(gr.point.x, gr.point.z); autoWish = false; }
+    if (gr) { routeTo(gr.point.x, gr.point.z); autoWish = false; autoGame = null; }
   }
   // iOS 사파리가 화면 전체를 확대하지 않게
   ['gesturestart', 'gesturechange'].forEach(function (ev) { root.addEventListener(ev, function (e) { e.preventDefault(); }, { passive: false }); });
@@ -1129,16 +1176,17 @@
   // 지도를 누르면 그곳으로 걸어감
   q('.n3__map').addEventListener('click', function (e) {
     var b = e.currentTarget.getBoundingClientRect(), mx = (e.clientX - b.left) / b.width * 240, my = (e.clientY - b.top) / b.height * 240;
-    routeTo((mx - 120) / MK, (my - 112) / MK); autoWish = false; hidePop();
+    routeTo((mx - 120) / MK, (my - 112) / MK); autoWish = false; autoGame = null; hidePop();
   });
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('wheel', function (e) { e.preventDefault(); zoomTo(dist * (e.deltaY > 0 ? 1.1 : 0.9)); }, { passive: false });
   var KM = { ArrowLeft: 'l', a: 'l', A: 'l', ArrowRight: 'r', d: 'r', D: 'r', ArrowUp: 'u', w: 'u', W: 'u', ArrowDown: 'd', s: 'd', S: 'd' };
   addEventListener('keydown', function (e) {
-    if (root.hidden) return;
+    if (root.hidden || gameOn) return;
     if (e.key === 'Escape') { if (!modal.hidden) closeModal(); else if (!panel.hidden) panel.hidden = true; else if (!pop.hidden) hidePop(); else close(); return; }
     if (!modal.hidden || e.target === ta) return;
     if ((e.key === 'Enter' || e.key === ' ') && near && document.activeElement !== goBtn) { openModal(); e.preventDefault(); return; }
+    if ((e.key === 'Enter' || e.key === ' ') && nearGame && !near && document.activeElement !== playBtn) { openGame(nearGame); e.preventDefault(); return; }
     var k = KM[e.key]; if (k) { keys[k] = 1; e.preventDefault(); }
   });
   addEventListener('keyup', function (e) { var k = KM[e.key]; if (k) keys[k] = 0; });
@@ -1153,7 +1201,7 @@
     loadEl.hidden = false; panel.hidden = true; hidePop(); modal.hidden = true;
     loadThree(function () {
       try { if (!built) build(); } catch (err) { console.error(err); close(); if (window.LeeshNewYear) window.LeeshNewYear.open('g'); return; }
-      pos = { x: 0, z: 44 }; face = Math.PI; route = []; yaw = 0; pitch = 0.22; dist = 18; goal = null; keys = {}; setNear(false);
+      pos = { x: 0, z: 44 }; face = Math.PI; route = []; yaw = 0; pitch = 0.22; dist = 18; goal = null; keys = {}; setNear(false); nearGame = null; playBtn.hidden = true; autoGame = null;
       drawTags(); drawList(); resize();
       D.refresh().then(function () { if (!root.hidden) { drawTags(); drawList(); } });
       requestAnimationFrame(function () {
@@ -1162,11 +1210,11 @@
       });
     }, function () { close(); if (window.LeeshNewYear) window.LeeshNewYear.open('g'); });
   }
-  function close() { root.hidden = true; root.classList.remove('is-open'); document.documentElement.style.overflow = ''; keys = {}; goal = null; }
+  function close() { if (gameOn && window.LeeshNYGames) window.LeeshNYGames.close(); gameOn = false; autoGame = null; root.hidden = true; root.classList.remove('is-open'); document.documentElement.style.overflow = ''; keys = {}; goal = null; }
   q('.n3__x').addEventListener('click', close);
   var titleEl = q('.n3__title'), foldT = 0;
   q('.n3__fold').addEventListener('click', function () { titleEl.classList.toggle('is-fold'); clearTimeout(foldT); });
-  window.LeeshNewYear3D = { open: open, close: close, _info: function () { return R && R.info.render; }, _santa: function () { var p2 = santaL.P.g.position; return [p2.x, p2.z]; }, _view: function (a, b, c, x, z) { yaw = a; pitch = b; dist = c; if (x != null) { pos.x = x; pos.z = z; } } };
+  window.LeeshNewYear3D = { open: open, close: close, _info: function () { return R && R.info.render; }, _santa: function () { var p2 = santaL.P.g.position; return [p2.x, p2.z]; }, _spots: function () { var v = new T.Vector3(), b = cv.getBoundingClientRect(); return GSPOTS.map(function (sp) { v.set(sp.x, groundY(sp.x, sp.z) + 1.2, sp.z).project(cam); return { k: sp.k, x: (v.x + 1) / 2 * b.width + b.left, y: (1 - v.y) / 2 * b.height + b.top, z: v.z }; }); }, _pos: function () { return [pos.x, pos.z, gameOn]; }, _view: function (a, b, c, x, z) { yaw = a; pitch = b; dist = c; if (x != null) { pos.x = x; pos.z = z; } } };
 
   // ---------- 모양 ----------
   var css = document.createElement('style');
@@ -1233,11 +1281,12 @@
     '.n3__paper{position:relative;background:#fff;padding:10px 10px 22px;box-shadow:' + PX('#E8C7C0', 3) + '}' +
     '.n3__paper textarea{width:100%;box-sizing:border-box;border:2px dashed #E2CFA8;background:#fff;color:#3E2C2E;font:16px/1.6 "Gmarket Sans",sans-serif;padding:8px;resize:none;outline:none}' +
     '.n3__paper textarea:focus{border-color:#C8473B}.n3__cnt{position:absolute;right:12px;bottom:5px;font-size:11px;color:#A88E8A}' +
+    '.n3__play{position:absolute;left:50%;bottom:calc(max(22px,env(safe-area-inset-bottom)) + 66px);transform:translateX(-50%);min-height:50px;padding:0 22px;border:0;cursor:pointer;white-space:nowrap;font:700 clamp(15px,2.2vw,18px) "Gmarket Sans",sans-serif;background:#F7C948;color:#3E2C2E;box-shadow:'+PX('#5A3E3F',3)+',5px 5px 0 3px rgba(0,0,0,.3);animation:n3glow 1.2s steps(2) infinite}.n3__play[hidden]{display:none}.n3__play:disabled{opacity:.6}' +
     '.n3__lock{margin:12px 0 0;font-size:12.5px;line-height:1.5;text-align:center;color:#6E5652}.n3__lock b{color:#C8473B}' +
     '.n3__row{display:flex;gap:10px;margin-top:14px}.n3__row button{flex:1;min-height:48px;border:0;cursor:pointer;font:700 16px "Gmarket Sans",sans-serif}' +
     '.n3__no{flex:0 0 36%!important;background:#EEE6D6;color:#4A3A2E;box-shadow:3px 3px 0 #CDBFA6}.n3__ok{background:#C8473B;color:#fff;box-shadow:3px 3px 0 #8E2A22}' +
     '@media (max-width:760px){.n3__duo{flex-direction:column;justify-content:flex-start;gap:18px}.n3__side{height:auto;max-height:none}.n3__list--side{overflow:visible}}' +
-    '@media (max-width:600px){.n3__tags{gap:4px;flex-wrap:nowrap}.n3__tag{padding:0 7px;font-size:12.5px;min-height:34px}.n3__mapw{width:100px;top:72px;padding:6px 6px 4px}.n3__map{width:100px;height:100px}.n3__maplab{font-size:10px;margin-top:4px}.n3__title{width:calc(100vw - 140px)}.n3__msg{font-size:12px;line-height:1.55}.n3__rib{font-size:12px}.n3__title{padding:18px 12px 10px}.n3__go{bottom:84px}.n3__lb{left:12px;right:12px;bottom:max(16px,env(safe-area-inset-bottom))}.n3__panel{left:8px;right:8px;width:auto;top:80px;bottom:76px}}' +
+    '@media (max-width:600px){.n3__tags{gap:4px;flex-wrap:nowrap}.n3__tag{padding:0 7px;font-size:12.5px;min-height:34px}.n3__mapw{width:100px;top:72px;padding:6px 6px 4px}.n3__map{width:100px;height:100px}.n3__maplab{font-size:10px;margin-top:4px}.n3__title{width:calc(100vw - 140px)}.n3__msg{font-size:12px;line-height:1.55}.n3__rib{font-size:12px}.n3__title{padding:18px 12px 10px}.n3__go{bottom:84px}.n3__play{bottom:146px}.n3__lb{left:12px;right:12px;bottom:max(16px,env(safe-area-inset-bottom))}.n3__panel{left:8px;right:8px;width:auto;top:80px;bottom:76px}}' +
     '@media (prefers-reduced-motion:reduce){#n3.is-open{transition:none}}';
   document.head.appendChild(css);
 })();
