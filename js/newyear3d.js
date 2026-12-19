@@ -439,10 +439,56 @@
     wg.add(box(2.2, 1.0, 2.2, 0x8C8274, 0, 0.5, 0)); wg.add(box(1.6, 0.1, 1.6, 0x3A5A7A, 0, 1.0, 0)); [-1, 1].forEach(function (sx) { wg.add(box(0.2, 2.4, 0.2, 0x7A4E30, sx * 1.0, 1.2, 0)); }); wg.add(box(2.4, 0.5, 1.4, 0x3E4A56, 0, 2.6, 0)); wg.add(box(2.6, 0.2, 1.5, 0xF7F3F7, 0, 2.9, 0));
     scene.add(wg); obstacles.push({ x: wg.position.x, z: wg.position.z, r: 1.4 });
   }
+  // 한옥 동네 안 풍경 (원장님 2026-12-19 "동네 안에 왜 집밖에 없어"): 화로 · 딱지치기 · 술래잡기 · 빨랫줄 · 평상 · 감나무 · 장작 · 굴뚝 연기 · 오가는 사람
+  function townLife(cx, cz, sd) {
+    function at(dx, dz) { return [cx + dx, cz + dz]; }
+    // 마당 흙바닥
+    scene.add(box(34, 0.08, 7, 0xD8C3A0, cx, 0.04, cz));
+    // 화로 + 손 녹이는 사람들
+    var b0 = at(-6, 0), fire = new T.Group(); fire.position.set(b0[0], 0, b0[1]);
+    fire.add(box(1.2, 0.8, 1.2, 0x4A4E5A, 0, 0.4, 0)); fire.add(box(0.9, 0.2, 0.9, 0xF28C28, 0, 0.85, 0, true)); fire.add(box(0.5, 0.25, 0.5, 0xFFD23F, 0, 1.0, 0, true));
+    var fg = new T.Sprite(new T.SpriteMaterial({ map: glowTex('255,150,60'), transparent: true, depthWrite: false, blending: T.AdditiveBlending })); fg.position.y = 1.2; fg.scale.set(3.4, 3.4, 1); fire.add(fg);
+    [[0, 1.5, Math.PI], [1.4, -0.6, -Math.PI * 0.6], [-1.4, -0.6, Math.PI * 0.6]].forEach(function (pp, i) { var P = person(hb(i + sd, i === 2 ? 0.8 : 1)); P.g.position.set(pp[0], 0, pp[1]); P.g.rotation.y = pp[2]; P.armL.rotation.x = P.armR.rotation.x = -1.2; fire.add(P.g); life.push({ kind: 'idle', P: P, ph: i + sd }); });
+    scene.add(fire); obstacles.push({ x: b0[0], z: b0[1], r: 2.1 });
+    funs.push(function (dt, tt) { fg.scale.setScalar(3.2 + Math.sin(tt * 9 + sd) * 0.4); });
+    // 딱지치기 (한 아이가 내려치면 딱지가 뒤집힘)
+    var b1 = at(6, 0), dk = new T.Group(); dk.position.set(b1[0], 0, b1[1]);
+    var k1 = person(hb(sd + 3, 0.75)), k2 = person(hb(sd + 4, 0.75)); k1.g.position.set(-1, 0, 0); k1.g.rotation.y = Math.PI / 2; k2.g.position.set(1.1, 0, 0); k2.g.rotation.y = -Math.PI / 2; dk.add(k1.g); dk.add(k2.g);
+    var dd = new T.Group(); dd.position.set(0, 0.08, 0); dd.add(box(0.6, 0.06, 0.6, 0x4F86D9)); dd.add(box(0.6, 0.06, 0.6, 0xE5484D, 0, -0.06, 0)); dk.add(dd); scene.add(dk); obstacles.push({ x: b1[0], z: b1[1], r: 1.8 });
+    funs.push(function (dt, tt) { var u = (tt * 0.8 + sd) % 2, who = u < 1 ? k1 : k2, other = u < 1 ? k2 : k1, f = u % 1; who.armR.rotation.x = f < 0.4 ? -2.6 + f * 6 : -0.2; other.armR.rotation.x = 0; who.legL.rotation.x = who.legR.rotation.x = -0.8; other.legL.rotation.x = other.legR.rotation.x = -0.8; dd.rotation.z = f > 0.4 && f < 0.6 ? (f - 0.4) * Math.PI * 5 : (f >= 0.6 ? Math.PI * (Math.floor(u) % 2 ? 0 : 1) : dd.rotation.z); dd.position.y = f > 0.4 && f < 0.6 ? 0.08 + Math.sin((f - 0.4) * Math.PI * 5) * 0.6 : 0.08; });
+    // 우물 둘레 술래잡기 (아이 둘이 빙글빙글)
+    var tg = new T.Group(); tg.position.set(cx, 0, cz); scene.add(tg);
+    [0, 1].forEach(function (i) { var P = person(hb(sd + 5 + i, 0.72)); tg.add(P.g); life.push({ kind: 'walk', P: P, r: 2.7, ang: i * 2.4, dir: 1, spd: 3.4 + i * 0.3, ph: i, wave: i === 0 }); });
+    // 빨랫줄 (색동 옷이 바람에 흔들)
+    var cl = new T.Group(), c0 = at(-18.5, 0); cl.position.set(c0[0], 0, c0[1]);
+    [-4, 4].forEach(function (zz) { cl.add(box(0.2, 3.2, 0.2, 0x7A4E30, 0, 1.6, zz)); obstacles.push({ x: c0[0], z: c0[1] + zz, r: 0.4 }); }); cl.add(box(0.05, 0.05, 8, 0xEDE3D6, 0, 3.0, 0));
+    var cloths = [];
+    [0xE5484D, 0xF7C948, 0x3FA66B, 0x4F86D9, 0xFFFFFF, 0xF48FB1].forEach(function (c, i) { var w = new T.Group(); w.position.set(0, 3.0, -3 + i * 1.2); w.add(box(0.12, 1.0, 0.9, c, 0, -0.5, 0)); cl.add(w); cloths.push(w); });
+    scene.add(cl); funs.push(function (dt, tt) { cloths.forEach(function (w, i) { w.rotation.z = Math.sin(tt * 2.2 + i * 0.7 + sd) * 0.25; }); });
+    // 평상 + 이야기 나누는 할머니 · 할아버지
+    var pb = at(19.5, 2), ps = new T.Group(); ps.position.set(pb[0], 0, pb[1]);
+    ps.add(box(3.4, 0.25, 2.4, 0xA8784E, 0, 0.75, 0)); [[-1.5, -1], [1.5, -1], [-1.5, 1], [1.5, 1]].forEach(function (q) { ps.add(box(0.2, 0.75, 0.2, 0x7A4E30, q[0], 0.37, q[1])); }); ps.add(box(0.8, 0.1, 0.8, 0xC8473B, 0, 0.92, 0)); ps.add(box(0.3, 0.25, 0.3, 0xFFF4DC, 0, 1.08, 0));
+    [[-0.9, 0, Math.PI / 2, { coat: 0x8E5CC8, hair: 0xD9D4CC, skin: 0xF0CDB0, s: 0.95 }], [0.9, 0, -Math.PI / 2, { coat: 0x2E7D5B, hair: 0xD9D4CC, hat: 0x22222E, s: 0.95 }]].forEach(function (c, i) { var P = person(c[3]); P.g.position.set(c[0], 0.85, c[1]); P.g.rotation.y = c[2]; sitP(P); ps.add(P.g); life.push({ kind: 'sit', P: P, ph: i + sd }); });
+    scene.add(ps); obstacles.push({ x: pb[0], z: pb[1], r: 2.1 });
+    // 감나무 (까치밥 감이 주렁주렁)
+    [at(-19, 11), at(19, -11.5)].forEach(function (tp, i) {
+      var t = new T.Group(); t.position.set(tp[0], 0, tp[1]); t.add(box(0.6, 3, 0.6, 0x5A3A2E, 0, 1.5, 0));
+      [[-1, 3.2, 0, 2.6], [1, 3.4, 0.5, 2.4], [0, 4.2, -0.4, 2.8]].forEach(function (b) { var br = box(0.25, b[3], 0.25, 0x5A3A2E, b[0] * 0.6, b[1], b[2]); br.rotation.z = -b[0] * 0.5; t.add(br); });
+      for (var k = 0; k < 9; k++) t.add(box(0.32, 0.32, 0.32, 0xF28C28, Math.cos(k * 2.1) * (1 + (k % 3) * 0.5), 4 + (k % 3) * 0.6, Math.sin(k * 2.1) * (0.8 + (k % 2) * 0.5), true));
+      t.add(box(2.6, 0.2, 1.6, 0xF7F3F7, 0, 5.1, 0)); scene.add(t); obstacles.push({ x: tp[0], z: tp[1], r: 1 });
+    });
+    // 장작더미
+    var wp = at(16, -12), wg = new T.Group(); wg.position.set(wp[0], 0, wp[1]); for (var y = 0; y < 3; y++) for (var x = 0; x < 4 - y; x++) { var lg = new T.Mesh(new T.CylinderGeometry(0.25, 0.25, 2, 6), new T.MeshLambertMaterial({ color: y % 2 ? 0x8A5A3A : 0x9C6A44 })); lg.rotation.x = Math.PI / 2; lg.position.set(-0.75 + x * 0.5 + y * 0.25, 0.25 + y * 0.45, 0); wg.add(lg); } wg.add(box(2.2, 0.15, 2.2, 0xF7F3F7, 0, 1.45, 0)); scene.add(wg); obstacles.push({ x: wp[0], z: wp[1], r: 1.4 });
+    // 굴뚝 연기
+    var smokes = [[-11, -9], [0, 3.5], [11, -9]].map(function (o, i) { var sp = new T.Sprite(new T.SpriteMaterial({ map: glowTex('245,240,235'), transparent: true, depthWrite: false, opacity: 0.5 })); sp.position.set(cx + o[0] + 2, 7, cz + o[1]); sp.scale.set(2, 2, 1); scene.add(sp); return sp; });
+    funs.push(function (dt, tt) { smokes.forEach(function (sp, i) { var u = (tt * 0.35 + i * 0.33) % 1; sp.position.y = 7 + u * 4; sp.material.opacity = 0.55 * (1 - u); sp.scale.setScalar(1.6 + u * 2.4); }); });
+    // 동네를 오가는 사람 (마당 · 앞길)
+    [[[cx - 15, cz + 1.8], [cx + 15, cz + 1.8]], [[cx - 16, cz + 13.5], [cx + 16, cz + 13.5]], [[cx - 16, cz - 13.5], [cx + 14, cz - 13.5]]].forEach(function (L, i) { var P = person(hb(sd + i + 9, i ? 1 : 0.9)); scene.add(P.g); life.push({ kind: 'line', P: P, a: L[0], b: L[1], u: (i * 0.37 + sd * 0.1) % 1, dir: i % 2 ? -1 : 1, spd: 1.6 + i * 0.3, ph: i + sd, holding: i === 1 }); });
+  }
   function kiteSprite(i) { var k = new T.Sprite(new T.SpriteMaterial({ map: kiteTex(i % 4, false), transparent: true, fog: false })); k.scale.set(1.6, 2.1, 1); scene.add(k); return k; }
   function buildFill() {
     // 서쪽 · 동쪽 한옥 동네 (언덕 뒤쪽 양옆)
-    hanokTown(-54, -27, 3, 2, 11, 13, 301); hanokTown(54, -27, 3, 2, 11, 13, 302);
+    hanokTown(-54, -27, 3, 2, 11, 13, 301); hanokTown(54, -27, 3, 2, 11, 13, 302); townLife(-54, -27, 0); townLife(54, -27, 7);
     zoneSign('🏡 서쪽 한옥 동네', '#7A4A2A', -54, -14); zoneSign('🏡 동쪽 한옥 동네', '#7A4A2A', 54, -14);
     mapMarks.push({ x: -54, z: -40, s: 4, c: '#F6EEDF', t: '' }); mapMarks.push({ x: 54, z: -40, s: 4, c: '#F6EEDF', t: '' });
     // 북쪽: 제야의 종 (누르면 직접 칠 수 있어요) · 해맞이 전망대
