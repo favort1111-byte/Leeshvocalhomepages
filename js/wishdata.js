@@ -1,4 +1,4 @@
-/* 연말 소원나무 소원 (원장님 2026-12-04, 12/25까지): 서버 표 public.wishes.
+/* 연말 소원나무 소원 (원장님 2026-12-04, 12/26까지): 서버 표 public.wishes.
    보기는 누구나 · 쓰기 · 응원(♡)은 카카오로 로그인한 학원생(재원 · 외부)과 선생님만. 작성자는 화면에 안 나옴(관리자만 앎). */
 (function () {
   var items = [], info = { can_write: false, open: true, login: false }, busy = null;

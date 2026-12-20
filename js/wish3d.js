@@ -3,7 +3,7 @@
    땅을 누르면 걸어가고, 끌면 둘러보기 → 나무 앞에서 "소원 빌기" → 나무에 쪽지가 걸리고 "모두의 소원"에 익명으로.
    소원은 서버(js/wishdata.js · public.wishes)에 · 보기는 누구나, 쓰기 · ♡는 로그인한 학원생 · 선생님. three.js r128 (cdnjs). WebGL이 안 되면 2D 소원나무로. */
 (function () {
-  if (Date.now() >= Date.parse('2026-12-26T00:00:00+09:00')) return; // 크리스마스까지만
+  if (Date.now() >= Date.parse('2026-12-27T00:00:00+09:00')) return; // 크리스마스까지만
   var THREE_URL = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
   var D = window.LeeshWishData;
   function all() { return D.items(); }
@@ -33,7 +33,7 @@
       '<div class="w3__bow" aria-hidden="true"></div><p class="w3__mt" id="w3T">✏️ 소원 남기기</p>' +
       '<p class="w3__note"><b>익명</b>으로 남겨지는 연말 소원 메모 ♡<br><span>✓ 작성자 정보는 공개되지 않아요!</span></p>' +
       '<div class="w3__paper"><textarea maxlength="100" rows="4" placeholder="올해의 소원을 남겨 주세요. ♡"></textarea><span class="w3__cnt">0 / 100</span></div>' +
-      '<p class="w3__lock">🔒 소원 메모는 모두에게 공개되지만 작성자는 <b>익명</b>으로 표시돼요. (12월 25일까지)</p>' +
+      '<p class="w3__lock">🔒 소원 메모는 모두에게 공개되지만 작성자는 <b>익명</b>으로 표시돼요. (12월 26일까지)</p>' +
       '<p class="w3__err" hidden></p><button type="button" class="w3__login" hidden>💛 카카오로 로그인하러 가기</button>' +
       '<div class="w3__row"><button type="button" class="w3__no">취소</button><button type="button" class="w3__ok">✦ 남기기 ♡ ✦</button></div></div>' +
       // 소원 쓰는 창 옆: 다른 친구들이 남긴 익명 소원
@@ -710,7 +710,7 @@
         '<button type="button" class="w3__like' + (w.liked ? ' is-on' : '') + '" aria-label="응원하기">' + (w.liked ? '♥' : '♡') + ' ' + likes(w) + '</button></li>';
     }).join('') || '<li class="w3__empty">아직 걸린 소원이 없어요. 첫 소원을 걸어 주세요 ♡</li>';
     var inf = D.info();
-    q('.w3__demo').textContent = inf.can_write ? '내 소원은 노란 쪽지로 걸려요 · 하루 3개까지 · 12월 25일까지' : (inf.open ? '✏️ 소원 쓰기 · ♡ 응원은 학원생이 카카오로 로그인하면 할 수 있어요' : '소원나무는 크리스마스까지만 열려 있었어요 ♡');
+    q('.w3__demo').textContent = inf.can_write ? '내 소원은 노란 쪽지로 걸려요 · 하루 3개까지 · 12월 26일까지' : (inf.open ? '✏️ 소원 쓰기 · ♡ 응원은 학원생이 카카오로 로그인하면 할 수 있어요' : '소원나무는 크리스마스까지만 열려 있었어요 ♡');
   }
   function find(id) { return D.find(id); }
   function toggle(id) {
