@@ -704,7 +704,7 @@
       save(); return { ok: true, liked: i < 0, likes: x.likes.length };
     },
     admin_wishes: function () {
-      return { ok: true, ends: '2026-12-25T15:00:00Z', items: wishDb().items.slice().sort(function (x, y) { return x.at < y.at ? 1 : -1; }).map(function (x) {
+      return { ok: true, ends: '2026-12-26T15:00:00Z', items: wishDb().items.slice().sort(function (x, y) { return x.at < y.at ? 1 : -1; }).map(function (x) {
         return { id: x.id, text: x.text, at: x.at, hidden: x.hidden, likes: x.likes.length, who: x.who.indexOf('t:') === 0 ? x.who.slice(2) + ' 선생님' : x.who };
       }) };
     },

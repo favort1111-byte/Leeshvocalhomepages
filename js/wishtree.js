@@ -1,8 +1,8 @@
 /* 연말 소원나무 (WebGL이 안 될 때 2D): 나무를 누르면 펼쳐지는 8비트 소원나무 화면
    캐릭터를 걸어서 나무 앞까지 → 소원 남기기 → 나무에 쪽지가 걸리고 "모두의 소원"에 익명으로 올라감
-   소원은 서버(js/wishdata.js)에 · 쓰기 · ♡는 로그인한 학원생 · 선생님만 · 12/25까지 */
+   소원은 서버(js/wishdata.js)에 · 쓰기 · ♡는 로그인한 학원생 · 선생님만 · 12/26까지 */
 (function () {
-  if (Date.now() >= Date.parse('2026-12-26T00:00:00+09:00')) return; // 크리스마스까지만
+  if (Date.now() >= Date.parse('2026-12-27T00:00:00+09:00')) return; // 크리스마스까지만
   var D = window.LeeshWishData;
   function all() { return D.items(); }
   function likes(w) { return w.likes || 0; }
@@ -52,7 +52,7 @@
       '</div>' +
       '<div class="wt__info">' +
         '<div><b>🎄 연말 소원나무</b><span>소원을 익명으로 적어 소원나무에 걸어 보세요. 친구 소원에 ♡로 응원할 수 있어요.</span></div>' +
-        '<div><b>🌱 기간</b><span>12월 25일(금) 크리스마스까지</span></div>' +
+        '<div><b>🌱 기간</b><span>12월 26일(토)까지</span></div>' +
         '<div><b>💛 참여</b><span>학원생은 카카오로 로그인하면 소원을 쓰고 응원할 수 있어요 (하루 3개)</span></div>' +
       '</div>' +
       '<p class="wt__demo"></p>' +
