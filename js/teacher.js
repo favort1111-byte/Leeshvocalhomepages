@@ -667,6 +667,80 @@
   var RV_KINDS = [["내방", "🏫 학원 내방 오디션"], ["본사", "🏢 본사 오디션 (기획사)"], ["공개", "📣 공개 오디션 (기획사)"], ["외부", "🌍 외부 오디션"]];
   var RV_KIND = {}; RV_KINDS.forEach(function (k) { RV_KIND[k[0]] = k[1]; });
   var RV_KCLS = { "내방": "visit", "공개": "open", "외부": "ext" };
+  // 대외비 안내 (원장님 2026-12-21 문구 그대로)
+  function rvSecret() {
+    var b = el("div", "rv__secret");
+    b.setAttribute("role", "note");
+    b.appendChild(el("b", "rv__secret-h", "⚠ 대외비 및 보안 안내"));
+    b.appendChild(el("p", null, "본 게시판의 모든 자료는 이송희 보컬레슨 소속 강사진 전용 대외비 자료이며, 학생 지도 및 레슨 목적으로만 활용 가능합니다."));
+    b.appendChild(el("p", null, "학원의 사전 승인 없이 캡처, 복제, 학생 및 외부인에게 공유, 유출, 배포, 판매하는 행위를 엄격히 금지합니다."));
+    b.appendChild(el("p", null, "위반 시 학원 내부 규정에 따른 조치 및 법적 책임이 발생할 수 있으니 철저한 보안 준수 부탁드립니다."));
+    return b;
+  }
+  var RV_PHOTO_NOTE = "📎 기획사 관계자분께 받은 준비사항 안내 캡처본이 있다면 첨부해 주세요! (예: 오디션 일정 · 준비물 · 지정곡 · 복장 안내 문자 / 카톡 캡처, 대기실 안내문 사진) · 후기 하나에 10장까지 · 선생님들과 학원만 봐요";
+  var rvPhotoUrls = {};
+  function rvPhotoUrl(path) {
+    if (/^blob:/.test(path)) return Promise.resolve(path);
+    if (!rvPhotoUrls[path]) {
+      rvPhotoUrls[path] = LeeshAPI.kakao.token().then(function (t) { return LeeshAPI.storage.reviewPhoto(path, t); });
+      rvPhotoUrls[path].then(function (u) { if (!u) delete rvPhotoUrls[path]; });
+    }
+    return rvPhotoUrls[path];
+  }
+  /** 사진 하나 올리기: 줄이기 → 보관함 → 서버에 기록 */
+  function rvUpload(member, reviewId, file) {
+    return LeeshPhotos.shrink(file).then(function (sm) {
+      var path = member + "/" + reviewId + "/" + uid().replace(/[^a-z0-9]/g, "").slice(0, 30) + "." + sm.ext;
+      return LeeshAPI.kakao.token().then(function (t) { return LeeshAPI.storage.uploadReviewPhoto(path, sm.blob, t); }).then(function (ok) {
+        if (!ok) throw new Error("인터넷 연결을 확인해 주세요.");
+        return LeeshAPI.rpc("teacher_review_photo_add", { p_review: reviewId, p_path: path, p_w: sm.w, p_h: sm.h }, undefined, { retry: 2 });
+      }).then(function (res) {
+        if (!res.ok) throw new Error(res.error);
+        rvPhotoUrls[path] = Promise.resolve(URL.createObjectURL(sm.blob));
+        return { id: res.id, path: path, w: sm.w, h: sm.h };
+      });
+    });
+  }
+  /** 후기 쓰기 칸의 사진 줄. 새 후기는 저장할 때 같이 올려요 (pending) */
+  function rvPhotoField(r, getMember) {
+    var wrap = el("div", "rv__photos");
+    wrap.appendChild(el("p", "rv__photo-tip", RV_PHOTO_NOTE));
+    if (!window.LeeshPhotos) return { node: wrap, pending: function () { return []; } };
+    var items = (r && r.photos ? r.photos.slice() : []), pending = [];
+    var strip = LeeshPhotos.strip({
+      items: items, canEdit: true, load: rvPhotoUrl, empty: "준비사항 안내 캡처 · 안내문 사진을 붙일 수 있어요 (휴대폰은 바로 찍기)",
+      onAdd: function (files) {
+        var left = 10 - items.length - pending.length;
+        if (left <= 0) { strip.busy("후기 하나에 사진은 10장까지예요.", "error"); return; }
+        var list = files.slice(0, left);
+        if (!r) { // 새 후기: 미리 보기만 해 두고 저장할 때 올림
+          list.forEach(function (f) { pending.push({ file: f, path: URL.createObjectURL(f), pending: true }); });
+          strip.set(items.concat(pending));
+          strip.busy(list.length + "장 골랐어요 · 후기를 저장하면 같이 올라가요", "ok");
+          return;
+        }
+        var done = 0, failed = 0, why = "";
+        strip.busy("사진 올리는 중… 0 / " + list.length);
+        list.reduce(function (chain, f) {
+          return chain.then(function () {
+            return rvUpload(r.member, r.id, f).then(function (p) { items.push(p); r.photos = items.slice(); done++; strip.set(items); strip.busy("사진 올리는 중… " + done + " / " + list.length); })
+              .catch(function (e) { failed++; why = (e && e.message) || ""; });
+          });
+        }, Promise.resolve()).then(function () { strip.busy(failed ? done + "장 올렸어요 · " + failed + "장은 못 올렸어요. " + why : done + "장 올렸어요.", failed ? "error" : "ok"); });
+      },
+      onDelete: function (it) {
+        if (it.pending) { pending = pending.filter(function (p) { return p !== it; }); strip.set(items.concat(pending)); return; }
+        LeeshAPI.rpc("teacher_review_photo_delete", { p_id: it.id }).then(function (res) {
+          if (!res.ok) { strip.busy(res.error, "error"); return; }
+          items = items.filter(function (p) { return p.id !== it.id; }); if (r) r.photos = items.slice();
+          strip.set(items); strip.busy("사진을 지웠어요.", "ok");
+          LeeshAPI.kakao.token().then(function (t) { LeeshAPI.storage.removeReviewPhotos([it.path], t); });
+        });
+      }
+    });
+    wrap.appendChild(strip.node);
+    return { node: wrap, pending: function () { return pending.map(function (p) { return p.file; }); }, strip: strip };
+  }
   function reviewCard(r) {
     var c = el("article", "rv tch__rv");
     var h = el("p", "rv__head");
@@ -689,12 +763,17 @@
       c.appendChild(el("p", "rv__label", f[1]));
       c.appendChild(el("p", "rv__text", r[f[0]]));
     });
+    if (r.photos && r.photos.length && window.LeeshPhotos) {
+      c.appendChild(el("p", "rv__label", "📷 첨부 사진 · 준비사항 안내 캡처 (" + r.photos.length + "장)"));
+      c.appendChild(LeeshPhotos.strip({ items: r.photos, canEdit: false, load: rvPhotoUrl }).node);
+    }
     return c;
   }
   function rvField(label, node) { var l = el("label", "sys-field"); l.appendChild(el("span", null, label)); l.appendChild(node); return l; }
   /** 후기 쓰기 · 고치기 칸. r = 고칠 후기(없으면 새로), ctx = { students, items }, done(saved) */
   function reviewForm(r, ctx, done) {
     var f = el("form", "sys rv__form tch__rvform");
+    f.appendChild(rvSecret());
     var today = todayKst();
     var who = el("select");
     who.required = true;
@@ -765,6 +844,9 @@
       boxes[x[0]] = ta;
       f.appendChild(rvField(x[1], ta));
     });
+    f.appendChild(el("p", "rv__label", "📷 사진 첨부 (선택)"));
+    var photos = rvPhotoField(r);
+    f.appendChild(photos.node);
     var btns = el("div", "sys-row rv__btns");
     var save = el("button", "sys-btn", r ? "고친 내용 저장" : "후기 저장");
     save.type = "submit";
@@ -786,10 +868,20 @@
       Object.keys(boxes).forEach(function (k) { data[k] = boxes[k].value; });
       save.disabled = true;
       say(note, "저장하는 중…");
+      var member = r ? r.member : who.value;
       LeeshAPI.rpc("teacher_review_save", { p_review: r ? r.id : null, p_member: r ? null : who.value, p_data: data }, undefined, { retry: 1 }).then(function (res) {
-        save.disabled = false;
-        if (!res.ok) return say(note, res.error, "error");
-        done(true);
+        if (!res.ok) { save.disabled = false; return say(note, res.error, "error"); }
+        var files = photos.pending();
+        if (!files.length || !res.id || !member) return done(true);
+        var ok = 0, bad = 0;
+        say(note, "후기를 저장했어요 · 사진 올리는 중… 0 / " + files.length);
+        files.reduce(function (chain, file) {
+          return chain.then(function () { return rvUpload(member, res.id, file).then(function () { ok++; say(note, "후기를 저장했어요 · 사진 올리는 중… " + ok + " / " + files.length); }, function () { bad++; }); });
+        }, Promise.resolve()).then(function () {
+          save.disabled = false;
+          if (bad) { say(note, "후기는 저장했어요 · 사진 " + bad + "장은 못 올렸어요. '고치기'에서 다시 붙여 주세요.", "error"); setTimeout(function () { done(true); }, 2500); }
+          else done(true);
+        });
       });
     });
     return f;
@@ -803,6 +895,7 @@
       box.id = "tchReviews";
       box.open = !!openIt;
       box.appendChild(el("summary", "tch__rvsum", "📝 오디션 후기 쓰기 · 보기 (" + items.length + "개)"));
+      box.appendChild(rvSecret());
       box.appendChild(el("p", "sys-note", "학생이 오디션을 보고 오면 담당 선생님이 여기에 후기를 적어요. 선생님들과 학원만 보고, 학생 · 학부모에게는 보이지 않아요." +
         (res.month_count != null ? " · 이번 달 내가 쓴 후기 " + res.month_count + "개" : "")));
       var msg = el("p", "sys-msg" + (flash ? " sys-msg--ok" : ""), flash || "");

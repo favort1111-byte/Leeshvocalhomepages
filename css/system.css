@@ -1430,3 +1430,10 @@ textarea.ip__in{resize:vertical;line-height:1.6}
 .dr__meter--text .dr__read{margin-top:2px;}
 .dr__pichead{margin:10px 0 0;font-size:13px;font-weight:700;color:var(--sys-muted);}
 .dr__result .dr__roll{margin-top:6px;}
+
+/* 오디션 후기: 대외비 안내 · 사진 첨부 (원장님 2026-12-21) */
+.rv__secret{margin:10px 0 12px;padding:12px 14px;border:2px solid #C5221F;border-radius:10px;background:#FDECEA;color:#5F1A17;font-size:13.5px;line-height:1.6}
+.rv__secret-h{display:block;margin-bottom:4px;font-size:15px;color:#C5221F}
+.rv__secret p{margin:2px 0}
+.rv__photos{margin:2px 0 12px}
+.rv__photo-tip{margin:0 0 8px;padding:9px 12px;border-radius:8px;background:#FFF6D6;border:1px dashed #E0B400;color:#5A4500;font-size:13px;line-height:1.55}

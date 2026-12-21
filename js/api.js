@@ -335,6 +335,18 @@
     removePhotos: function (paths, token) {
       return fetch(base + "/storage/v1/object/lesson-photos", { method: "DELETE", headers: headers(token), body: JSON.stringify({ prefixes: paths }) })
         .then(function (r) { return r.ok; }, function () { return false; });
+    },
+    /* 오디션 후기 사진: private bucket "review-photos", <수강 ID>/<후기 번호>/<file> — 후기를 쓴 선생님이 올리고, 선생님들 · 관리자만 봐요 (2026-12-21) */
+    uploadReviewPhoto: function (path, blob, token) { return put("review-photos", path, blob, token); },
+    reviewPhoto: function (path, token) {
+      var h = headers(token);
+      delete h["Content-Type"];
+      return fetch(base + "/storage/v1/object/authenticated/review-photos/" + path, { headers: h })
+        .then(function (r) { return r.ok ? r.blob().then(function (b) { return URL.createObjectURL(b); }) : null; }, function () { return null; });
+    },
+    removeReviewPhotos: function (paths, token) {
+      return fetch(base + "/storage/v1/object/review-photos", { method: "DELETE", headers: headers(token), body: JSON.stringify({ prefixes: paths }) })
+        .then(function (r) { return r.ok; }, function () { return false; });
     }
   };
 

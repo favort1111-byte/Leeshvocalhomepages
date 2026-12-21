@@ -993,6 +993,21 @@
         ["10/14 화요일 19시", "김시우 (09) / 유정쌤", "09년생 / 고2", "26.01 부터 수강\n약 9개월", "방향성 체크 · 선곡 상담\n메인곡 · 서브곡 정하기"],
         ["", "", "(시트 아래쪽에 붙여 둔 가사 한 줄)", "", ""]] };
     },
+    teacher_review_photo_add: function (a, uid) {
+      var t = myTeacher(uid), r = (db.audition_reviews || []).filter(function (x) { return x.id === a.p_review; })[0];
+      if (!t) return fail("선생님으로 연결된 계정만 올릴 수 있어요.");
+      if (!r || r.written_by !== t.id) return fail("내가 쓴 후기에만 사진을 붙일 수 있어요.");
+      db.review_photos = db.review_photos || [];
+      if (rvPhotos(r.id).length >= 10) return fail("후기 하나에 사진은 10장까지예요.");
+      var id = db.review_photos.reduce(function (m, x) { return Math.max(m, x.id); }, 500) + 1;
+      db.review_photos.push({ id: id, review_id: r.id, path: a.p_path, w: a.p_w, h: a.p_h });
+      save();
+      return { ok: true, id: id };
+    },
+    teacher_review_photo_delete: function (a) {
+      db.review_photos = (db.review_photos || []).filter(function (x) { return x.id !== a.p_id; }); save();
+      return { ok: true };
+    },
     teacher_reviews: function (a, uid) {
       var t = myTeacher(uid);
       if (!t) return fail("선생님으로 연결된 계정만 볼 수 있어요.");
@@ -1005,7 +1020,7 @@
         items: (db.audition_reviews || []).slice().sort(rvSort).map(function (r) {
           var m = db.members.filter(function (x) { return x.id === r.member_id; })[0] || {};
           var o = rvJson(r); o.name = m.name; o.teacher = tOf(m); o.mine = teaches(t, r.member_id); o.own = r.written_by === t.id;
-          o.member = boss || o.mine ? r.member_id : null; return o;
+          o.member = boss || o.mine || o.own ? r.member_id : null; o.photos = rvPhotos(r.id); return o;
         }) };
     },
     // 선생님이 후기 쓰기 · 고치기 · 지우기 (원장님 2026-12-08, 서버와 같은 규칙)
@@ -1444,7 +1459,7 @@
       });
       return { ok: true, counts: Object.keys(cnt).map(function (k) { return { month: k.split("|")[0], teacher: k.split("|")[1], n: cnt[k] }; }), items: (db.audition_reviews || []).slice().sort(rvSort).map(function (r) {
         var m = db.members.filter(function (x) { return x.id === r.member_id; })[0] || {};
-        var o = rvJson(r); o.member = r.member_id; o.name = m.name; o.teacher = ((m.memo || "").match(/담당\s*([^\s·,]+)/) || [])[1] || null; return o;
+        var o = rvJson(r); o.member = r.member_id; o.name = m.name; o.teacher = ((m.memo || "").match(/담당\s*([^\s·,]+)/) || [])[1] || null; o.photos = rvPhotos(r.id); return o;
       }) };
     },
     // CCTV 동의 (관리자 탭 체험): 다른 가짜 학생 몇 명은 미리 답해 둠, 김시우는 직접 해 보게 비워 둠
@@ -2481,6 +2496,7 @@
   };
 
   function rvSort(x, y) { return x.audition_date < y.audition_date ? 1 : x.audition_date > y.audition_date ? -1 : y.id - x.id; }
+  function rvPhotos(id) { return (db.review_photos || []).filter(function (p) { return p.review_id === id; }).map(function (p) { return { id: p.id, path: p.path, w: p.w, h: p.h }; }); }
   function rvJson(r) { return { id: r.id, date: r.audition_date, company: r.company, kind: r.kind || null, gender: r.gender, birth: r.birth, height: r.height, weight: r.weight, songVocal: r.song_vocal, songDance: r.song_dance, songVocal2: r.song_vocal2 || null, songDance2: r.song_dance2 || null, asked: r.asked, tip: r.tip, process: r.process, note: r.note, at: r.created_at, updated: r.updated_at,
     by: r.written_by ? ((db.teachers.filter(function (x) { return x.id === r.written_by; })[0] || {}).name || null) : null }; }
   /* 레슨실 예약 (체험, 원장님 2026-11-24): 서버 lesson_room_* 와 같은 규칙. 정규 = 매주, 보강 = 한 번, 10분 단위, 24시간. */
@@ -2907,6 +2923,9 @@
     st.uploadPhoto = function (path, blob) { pictures["photo/" + path] = URL.createObjectURL(blob); return Promise.resolve(true); };
     st.photo = function (path) { return Promise.resolve(pictures["photo/" + path] || samplePhoto()); };
     st.removePhotos = function (paths) { paths.forEach(function (x) { delete pictures["photo/" + x]; }); return Promise.resolve(true); };
+    st.uploadReviewPhoto = function (path, blob) { pictures["rv/" + path] = URL.createObjectURL(blob); return Promise.resolve(true); };
+    st.reviewPhoto = function (path) { return Promise.resolve(pictures["rv/" + path] || samplePhoto()); };
+    st.removeReviewPhotos = function (paths) { paths.forEach(function (x) { delete pictures["rv/" + x]; }); return Promise.resolve(true); };
   }
   function samplePhoto() {
     var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600"><rect width="800" height="600" fill="#F6EBDD"/>' +

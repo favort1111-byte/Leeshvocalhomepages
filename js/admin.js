@@ -3017,6 +3017,15 @@
       loadFeedback();
     });
   });
+  // 오디션 후기 사진 (원장님 2026-12-21): 비공개 보관함 review-photos, 관리자 열쇠로 받아 보기
+  var reviewPhotoUrls = {};
+  function reviewPhotoUrl(path) {
+    if (!reviewPhotoUrls[path]) {
+      reviewPhotoUrls[path] = token().then(function (t) { return t ? LeeshAPI.storage.reviewPhoto(path, t) : null; });
+      reviewPhotoUrls[path].then(function (u) { if (!u) delete reviewPhotoUrls[path]; });
+    }
+    return reviewPhotoUrls[path];
+  }
   function loadReviews() {
     var list = $("#reviewList");
     list.textContent = "";
@@ -3090,6 +3099,10 @@
         li.appendChild(el("p", "rv__label", f[1]));
         li.appendChild(el("p", "rv__text", r[f[0]]));
       });
+      if (r.photos && r.photos.length && window.LeeshPhotos) {
+        li.appendChild(el("p", "rv__label", "📷 첨부 사진 · 준비사항 안내 캡처 (" + r.photos.length + "장)"));
+        li.appendChild(LeeshPhotos.strip({ items: r.photos, canEdit: false, load: reviewPhotoUrl }).node);
+      }
       li.appendChild(el("p", "sys-note", "쓴 때 " + String(r.at).slice(0, 16).replace("T", " ") + (r.updated && r.updated.slice(0, 16) !== String(r.at).slice(0, 16) ? " · 고친 때 " + r.updated.slice(0, 16).replace("T", " ") : "")));
       list.appendChild(li);
     });

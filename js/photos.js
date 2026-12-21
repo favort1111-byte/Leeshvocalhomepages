@@ -135,7 +135,7 @@
       items = list || [];
       row.textContent = "";
       cnt.textContent = items.length ? items.length + "장" : "";
-      if (!items.length) { row.appendChild(el("span", "lp__empty", o.canEdit ? "악보 · 가사 · 자세 사진을 붙일 수 있어요 (휴대폰은 바로 찍기)" : "")); row.hidden = !o.canEdit; wrap.hidden = !o.canEdit; return; }
+      if (!items.length) { row.appendChild(el("span", "lp__empty", o.canEdit ? (o.empty || "악보 · 가사 · 자세 사진을 붙일 수 있어요 (휴대폰은 바로 찍기)") : "")); row.hidden = !o.canEdit; wrap.hidden = !o.canEdit; return; }
       row.hidden = false; wrap.hidden = false;
       items.forEach(function (it, i) {
         var b = el("button", "lp__thumb");
