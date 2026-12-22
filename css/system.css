@@ -520,6 +520,11 @@
 .rv__kinds{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px;}
 .rv__kindtab{min-height:40px;padding:6px 14px;border:1px solid #CDBFAF;border-radius:999px;background:#fff;font:inherit;font-size:14px;color:#3C2A21;cursor:pointer;}
 .rv__kindtab.is-on{background:#1D4948;border-color:#1D4948;color:#fff;}
+.rv__co{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px;padding:10px 12px;border-radius:12px;background:#F3EFE6;}
+.rv__co[hidden]{display:none;}
+.rv__co-h{flex:1 1 100%;font-size:13.5px;color:#5A4A3A;}
+.rv__cotab{min-height:40px;padding:6px 13px;border:1px solid #CDBFAF;border-radius:10px;background:#fff;font:inherit;font-size:14px;font-weight:600;color:#3C2A21;cursor:pointer;}
+.rv__cotab.is-on{background:#F5C518;border-color:#C99B00;}
 .rv__kindset{margin:0 0 12px;}
 .rv__fixed input[readonly]{background:#F3EFE6;color:#5A4A3A;}
 

@@ -3069,6 +3069,7 @@
     chips.appendChild(el("span", "rv__counts-chip rv__counts-chip--sum", "합계 " + total + "건"));
     box.appendChild(chips);
   }
+  var reviewCo = ""; // 고른 회사 (원장님 2026-12-22, js/reviewco.js)
   function drawReviews() {
     var list = $("#reviewList"), q = $("#reviewFind").value.trim(), t = $("#reviewTeacher").value, kd = $("#reviewKind") ? $("#reviewKind").value : "", by = $("#reviewBy") ? $("#reviewBy").value : "";
     var KIND = { "내방": "🏫 학원 내방 오디션", "본사": "🏢 본사 오디션 (기획사)", "공개": "📣 공개 오디션 (기획사)", "외부": "🌍 외부 오디션" }; // 원장님 2026-11-18 · 외부 2026-12-08
@@ -3078,6 +3079,8 @@
       if (by && (by === "teacher" ? !r.by : !!r.by)) return false;
       return !q || [r.company, r.name, r.songVocal, r.songDance, r.songVocal2, r.songDance2, r.member].some(function (v) { return v && String(v).indexOf(q) !== -1; });
     });
+    reviewCo = LeeshReviewCo.draw($("#reviewCos"), hit, reviewCo, function (k) { reviewCo = k; drawReviews(); });
+    if (reviewCo) hit = hit.filter(function (r) { return LeeshReviewCo.key(r.company) === reviewCo; });
     $("#reviewCount").textContent = "후기 " + reviewItems.length + "개" + (hit.length !== reviewItems.length ? " 중 " + hit.length + "개" : "");
     list.textContent = "";
     if (!hit.length) { list.appendChild(el("li", "sys-empty", reviewItems.length ? "찾는 후기가 없어요." : "아직 오디션 후기가 없어요.")); return; }
@@ -3114,7 +3117,7 @@
   }
   $("#reviewFind").addEventListener("input", drawReviews);
   $("#reviewTeacher").addEventListener("change", drawReviews);
-  if ($("#reviewKind")) $("#reviewKind").addEventListener("change", drawReviews);
+  if ($("#reviewKind")) $("#reviewKind").addEventListener("change", function () { reviewCo = ""; drawReviews(); });
   if ($("#reviewBy")) $("#reviewBy").addEventListener("change", drawReviews);
 
   /* ---------------- CCTV 동의 (원장님 2026-11-13): 누가 동의 · 동의 안 함 · 아직인지 (rpc admin_cctv) ---------------- */
