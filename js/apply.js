@@ -62,6 +62,35 @@
     });
     return box;
   }
+  /** 곡 한 칸 = 가수명 + 제목, 서버에는 "가수명 / 제목"으로 */
+  function songBox(label, help, value, ph1, ph2) {
+    var box = el("fieldset", "apply__set apply__song");
+    box.appendChild(el("legend", null, label + " (필수)"));
+    if (help) box.appendChild(el("small", "apply__help", help));
+    var row = el("div", "apply__songrow"), cut = String(value || "").indexOf(" / ");
+    function cell(name, v, ph) {
+      var i = el("input");
+      i.maxLength = 70; i.value = v; i.placeholder = ph;
+      i.setAttribute("aria-label", label + " " + name);
+      var l = el("label", "sys-field");
+      l.appendChild(el("span", null, name));
+      l.appendChild(i);
+      row.appendChild(l);
+      return i;
+    }
+    var artist = cell("가수명", cut > 0 ? value.slice(0, cut) : "", ph1), title = cell("제목", cut > 0 ? value.slice(cut + 3) : value || "", ph2);
+    box.appendChild(row);
+    return {
+      node: box,
+      show: function (on) { box.hidden = !on; },
+      focus: function () { (artist.value.trim() ? title : artist).focus(); },
+      value: function () {
+        if (box.hidden) return null;
+        var a = artist.value.trim().replace(/\s+\/\s+/g, "/"), t = title.value.trim();
+        return a && t ? a + " / " + t : null;
+      }
+    };
+  }
   function pickedAll(form, name) {
     return Array.prototype.map.call(form.querySelectorAll("[name=" + name + "]:checked"), function (r) { return r.value; });
   }
@@ -199,9 +228,25 @@
     }
     f.appendChild(fs);
 
+    // 월말평가: 고른 분야의 곡(가수명 / 제목)을 꼭 적어야 신청 (원장님 2026-12-22). 신청 마감 전까지는 다시 열어 고칠 수 있어요
+    var songV = null, songD = null;
+    if (isEval) {
+      songV = songBox("보컬 곡", "랩이면 랩 곡을 적어주세요.", mine && mine.song_vocal, "예) 아이유", "예) 밤편지");
+      songD = songBox("댄스곡", "", mine && mine.song_dance, "예) aespa", "예) Supernova");
+      f.appendChild(songV.node);
+      f.appendChild(songD.node);
+      var syncSongs = function () {
+        var on = pickedAll(f, "field");
+        songV.show(!on.length || on.indexOf("보컬") !== -1 || on.indexOf("랩") !== -1);
+        songD.show(!on.length || on.indexOf("댄스") !== -1);
+      };
+      fs.addEventListener("change", syncSongs);
+      syncSongs();
+    }
+
     // 특이사항 before 댄스음원 (원장님 2026-10-28: 이름 · 성별 · 출생년도/나이 · 키/몸무게 · 지원분야 · 특이사항 · 댄스음원)
     var note = el("textarea"); note.name = "note"; note.rows = 3; note.maxLength = 1000; note.value = mine && mine.note || "";
-    f.appendChild(isEval ? field("비고", note, "전달할 내용이 있으면 적어주세요. ex) 순서 조정 · 준비한 곡")
+    f.appendChild(isEval ? field("비고", note, "전달할 내용이 있으면 적어주세요. ex) 순서 조정")
       : field("특이사항", note, "순서 조정이 필요한 경우 작성해주세요! ex) 학교가 늦게 끝나서 뒷순서로 배정 부탁드립니다(7시 이후) · 지방에 살아서 7시에는 학원에서 나가야 해서 앞순서로 배정 부탁드립니다."));
 
     // 댄스음원 (always shown, like the Google Form): required for 댄스 (MP3); a big file goes to 실장님 on KakaoTalk
@@ -274,6 +319,8 @@
       if (pick === "2" && flds.length > 2) { say(msg, "지원분야는 2개까지 고를 수 있어요.", "error"); return; }
       if (pick === "vd" && flds.length > 2) { say(msg, "지원분야는 2개까지 고를 수 있어요.", "error"); return; }
       if (pick === "vd" && flds.indexOf("보컬") !== -1 && flds.indexOf("랩") !== -1) { say(msg, "이 오디션은 보컬과 랩을 같이 고를 수 없어요. 보컬 + 댄스 또는 랩 + 댄스로 골라 주세요.", "error"); return; }
+      if (isEval && (flds.indexOf("보컬") !== -1 || flds.indexOf("랩") !== -1) && !songV.value()) { say(msg, "보컬 곡의 가수명과 제목을 모두 적어주세요. (랩이면 랩 곡)", "error"); songV.focus(); return; }
+      if (isEval && flds.indexOf("댄스") !== -1 && !songD.value()) { say(msg, "댄스곡의 가수명과 제목을 모두 적어주세요.", "error"); songD.focus(); return; }
       if (!isEval && flds.indexOf("댄스") !== -1 && !file && !(mine && mine.music) && !bk.checked) {
         say(msg, "댄스 지원자는 음원을 올려주세요. 용량이 크면 \"음원은 실장님께 카톡으로 보낼게요\"를 체크해주세요.", "error");
         return;
@@ -297,7 +344,8 @@
         return LeeshAPI.rpc("member_visit_apply", {
           p_id: who.id, p_pin: who.key, p_news: a.id, p_name: nm.value.trim(), p_gender: gender,
           p_birth: birth.value.trim() || null, p_size: size.value.trim() || null, p_field: fld,
-          p_music: m, p_note: (extra + note.value.trim()).trim() || null, p_class: clsv
+          p_music: m, p_note: (extra + note.value.trim()).trim() || null, p_class: clsv,
+          p_song_vocal: songV ? songV.value() : null, p_song_dance: songD ? songD.value() : null
         });
       }).then(function (res) {
         btn.disabled = false;

@@ -287,3 +287,12 @@ button.vsheet__edit:hover,button.vsheet__edit:focus-visible{background:#F3F7F6;b
 .pay__alert b{font-size:16px;}
 .pay__alert p{margin:4px 0 6px;font-size:14px;}
 .pay__alert ul{margin:0;padding-left:18px;font-size:14px;font-weight:700;}
+
+/* 특강 접수 (js/specialadmin.js, 2026-12-22) */
+.spa{margin-top:12px;}
+.spa__tag{padding:2px 9px;border-radius:999px;background:#E3EFEA;color:#1D4948;font-size:12.5px;font-weight:700;}
+.spa__tag.is-full{background:#1D4948;color:#fff;}
+.spa__tag.is-off{background:#EEE;color:#666;}
+.spa__table td,.spa__table th{white-space:nowrap;}
+.spa__table .is-dead td{color:#999;text-decoration:line-through;}
+.spa__copy{width:100%;margin-top:8px;font:inherit;font-size:14px;}

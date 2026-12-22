@@ -484,6 +484,13 @@ html.scene-lock #nyfall,html.scene-lock #nybtn,html.scene-lock .ny-kite,html.sce
 .lsheets__item{min-width:0;}
 .lsheets__btn{width:100%;padding:8px 10px;border:1px solid rgba(110,59,40,.2);border-radius:8px;background:#fff;font:inherit;text-align:left;cursor:pointer;}
 .lsheets__btn.is-open{background:#F1E1B9;}
+/* 맨 위에 고정 (2026-12-22) */
+.lsheets__line{display:flex;gap:6px;align-items:stretch;min-width:0;}
+.lsheets__line .lsheets__btn{flex:1 1 auto;width:auto;min-width:0;overflow-wrap:anywhere;}
+.lsheets__pin{flex:none;min-height:40px;padding:0 10px;border:1px solid rgba(110,59,40,.25);border-radius:8px;background:#fff;color:#7A6656;font:inherit;font-size:13px;white-space:nowrap;cursor:pointer;}
+.lsheets__pin[aria-pressed="true"]{background:#F5C518;border-color:#C99B00;color:#3A2F25;font-weight:700;}
+.lsheets--pin{background:#FFF6D6;border-color:rgba(160,120,20,.45);}
+.lsheets__pinh{margin:0;font-weight:700;}
 .lnote__hint{margin-top:4px !important;font-size:12px;color:#8A7564;text-align:center;}
 .lnote__practice{
   font-family:var(--f-sans);font-size:24px;color:var(--brown);white-space:pre-wrap;
@@ -1204,6 +1211,21 @@ body:has(.scene:not([hidden])) .wall--live .icon{animation-play-state:paused;}
 .room__wifitable th,.room__wifitable td{padding:4px 12px 4px 0;text-align:left;border-bottom:1px solid rgba(90,60,40,.12);}
 .room__wifitable th{font-weight:600;}
 .room__wifitable td{font-family:ui-monospace,Menlo,Consolas,monospace;user-select:all;}
+.apply__songrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.apply__songrow .sys-field{margin:0;min-width:0;}
+.apply__songrow input{width:100%;min-width:0;}
+.apply__song[hidden]{display:none;}
+/* 특강 선착순 접수 (special.html) */
+.sp{display:grid;gap:8px;margin:14px 0 0;padding:16px;border:1px solid rgba(90,60,40,.18);border-radius:12px;background:#FFFDF8;}
+.sp__open{margin:0;font-size:14px;color:#7A6656;}
+.sp__state{margin:6px 0 0;padding:10px 12px;border-radius:10px;background:#FFF6D6;font-weight:700;font-variant-numeric:tabular-nums;}
+.sp__state.is-mine{background:#E6F3EA;color:#1D4A30;}
+.sp__btn{min-height:56px;font-size:18px;}
+.sp__listh{margin:12px 0 0;font-size:16px;}
+.sp__list{list-style:none;margin:0;padding:0;border-top:1px solid rgba(90,60,40,.15);}
+.sp__list li{display:grid;grid-template-columns:32px 1fr auto;gap:8px;padding:8px 6px;border-bottom:1px solid rgba(90,60,40,.15);font-size:15px;}
+.sp__list time{font-variant-numeric:tabular-nums;color:#5B4A3A;}
+.sp__list .is-me{background:#FFF0B8;font-weight:700;}
 .apply__agree{font-weight:600;}
 .apply__music{padding:10px 12px;border:1px dashed rgba(110,59,40,.35);border-radius:8px;}
 /* 선생님 화면 (teacher.html, js/teacher.js) */
@@ -1215,6 +1237,8 @@ body:has(.scene:not([hidden])) .wall--live .icon{animation-play-state:paused;}
 .tch__student{width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border:1px solid rgba(62,42,30,.25);border-radius:10px;background:#FFFDF8;font:inherit;text-align:left;cursor:pointer;}
 .tch__student:hover{border-color:var(--brown);}
 .tch__student b{font-weight:500;font-size:16px;}
+.tch__birth{font-size:13.5px;font-weight:600;color:#1D4948;}
+.tch__birth.is-none{font-weight:400;color:#A08E80;}
 .tch__last{font-size:12.5px;color:#7A6656;}
 .tch__back{margin:4px 0;}
 .tch__name{margin:6px 0 10px;font-size:20px;font-weight:500;}

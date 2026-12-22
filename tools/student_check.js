@@ -504,6 +504,43 @@ async function passConsent(page, wait) {
     await page.close();
   }
 
+  // 15. 곡·자료 고정 · 특강 선착순 · 월말평가 곡 필수 (원장님 2026-12-22)
+  console.log('\n15. 곡·자료 고정 · 특강 접수 · 월말평가 곡');
+  {
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage();
+    const errs = []; page.on('pageerror', (e) => errs.push(e.message));
+    const wait = (ms) => page.waitForTimeout(ms);
+    const wide = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    await enter(page, base, wait); await passConsent(page, wait);
+    await page.locator('[data-book-tab="notes"]').click(); await wait(600);
+    await page.evaluate(() => { document.querySelector('details.lsheets').open = true; });
+    const names = await page.$$eval('.lsheets__btn', (a) => a.map((x) => x.textContent));
+    check('오디션 플래닝 · OT는 학생에게 안 보임', names.length > 0 && !names.some((x) => /플래닝|^OT/.test(x)), names.join(' / '));
+    await page.locator('.lsheets__pin').last().click(); await wait(500);
+    check('📌 누르면 맨 위 상자로', await page.locator('.lsheets--pin .lsheets__btn').isVisible());
+    await page.reload({ waitUntil: 'networkidle' }); await wait(500);
+    await page.evaluate(() => { location.hash = '#notes'; }); await wait(1500);
+    check('다시 열어도 고정됨', (await page.locator('.lsheets--pin .lsheets__btn').count()) === 1);
+    await page.goto(base + 'special.html', { waitUntil: 'networkidle' }); await wait(1200);
+    check('접수 시작 전 특강은 못 누름', await page.locator('.sp__btn').nth(1).isDisabled());
+    await page.locator('.sp__btn').first().click(); await wait(800);
+    const list = await page.$$eval('.sp__list', (a) => a[0].innerText.replace(/\n/g, ' '));
+    check('특강 접수 → 순서 · 시각 · 성만', /○○ \(나\)/.test(String(list)) && /\d{2}:\d{2}:\d{2}/.test(String(list)) && !/김시우|이하늘/.test(String(list)), String(list).slice(-40));
+    check('360px 가로 넘침 없음 (특강)', (await wide()) <= 1);
+    await page.goto(base + 'apply.html?news=46', { waitUntil: 'networkidle' }); await wait(1200);
+    await page.locator('[name=cls]').first().check(); await page.locator('[name=gender]').first().check();
+    await page.locator('[name=field][value="보컬"]').check(); await page.locator('[name=field][value="댄스"]').uncheck();
+    check('댄스를 안 고르면 댄스곡 칸 없음', await page.locator('.apply__song').nth(1).isHidden());
+    const send = async () => { await page.locator('.apply__form button[type=submit]').click(); await wait(500); return page.locator('.apply__form > .sys-msg').first().textContent(); };
+    check('보컬 곡이 비면 신청 안 됨', /보컬 곡의 가수명/.test(await send()));
+    await page.locator('.apply__song input').nth(0).fill('아이유'); await page.locator('.apply__song input').nth(1).fill('밤편지');
+    check('곡을 적으면 신청됨', /신청했어요|고쳤어요/.test(await send()));
+    check('360px 가로 넘침 없음 (월말평가)', (await wide()) <= 1);
+    check('자바스크립트 오류 없음', !errs.length, errs.slice(0, 3).join(' | '));
+    await page.close();
+  }
+
   await browser.close();
   srv.close();
   const bad = results.filter((r) => !r.ok);

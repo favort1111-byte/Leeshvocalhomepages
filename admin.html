@@ -11,8 +11,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/system.css?v=1f8c2a82">
-<link rel="stylesheet" href="css/admin.css?v=20fd15bc">
+<link rel="stylesheet" href="css/system.css?v=33250cda">
+<link rel="stylesheet" href="css/admin.css?v=9e50431c">
 </head>
 <body class="sys adm">
 
@@ -57,6 +57,7 @@
       <button type="button" role="tab" data-tab="records" aria-selected="false">수업 기록</button>
       <button type="button" role="tab" data-tab="news" aria-selected="false">오디션 소식 <span class="adm__badge" id="newsBadge" hidden></span></button>
       <button type="button" role="tab" data-tab="visits" aria-selected="false">내방 신청 <span class="adm__badge" id="visitBadge" hidden></span></button>
+      <button type="button" role="tab" data-tab="special" aria-selected="false">특강 접수</button>
       <button type="button" role="tab" data-tab="notices" aria-selected="false">일정·공지</button>
       <button type="button" role="tab" data-tab="messages" aria-selected="false">메시지 <span class="adm__badge" id="msgBadge" hidden></span></button>
       <button type="button" role="tab" data-tab="songrecs" aria-selected="false">노래 추천 <span class="adm__badge" id="recBadge" hidden></span></button>
@@ -346,6 +347,12 @@
       <p class="sys-note">학생이 홈페이지 신청서(오디션 소식 → 내방 오디션 신청하기)로 낸 신청이에요. 신청서는 <b>오디션 소식</b> 탭에서 "학원 내방 오디션"을 올리면 생겨요 (내용에 일시·장소·지원자격·지원분야를 적으면 신청서 위에 그대로 보여요). 마감일이 지나면 신청이 닫혀요. "표로 복사"를 누르면 구글시트에 그대로 붙여넣을 수 있어요.</p>
       <p class="sys-msg" id="visitMsg" role="status"></p>
       <div id="visitBox"></div>
+    </section>
+
+    <!-- 특강 선착순 접수 (js/specialadmin.js, 학생 화면 special.html · 원장님 2026-12-22) -->
+    <section class="sys-card" data-panel="special" hidden>
+      <p class="sys-note">특강을 올리면 학생이 홈페이지 <b>특강 접수</b> 화면에서 선착순으로 접수해요. 접수 시각은 서버가 초 단위까지 저절로 적고, 정원이 차면 바로 마감돼요. "단톡방에 올릴 글 복사"는 이름을 <b>김○○</b>처럼 성만 남겨요.</p>
+      <div id="specialBox"></div>
     </section>
 
     <!-- 노래 추천 (학생 "내 폴더 → 노래 추천") -->
@@ -820,9 +827,10 @@
 <script src="js/ipsireport.js?v=2fdc29b0"></script>
 <script src="js/attendance.js?v=6d568931"></script>
 <script src="js/payments.js?v=e44e2d89"></script>
-<script src="js/mystudents.js?v=a9a5f411"></script>
+<script src="js/mystudents.js?v=27e640c2"></script>
+<script src="js/specialadmin.js?v=298eb0f4"></script>
 <script src="js/consultnote.js?v=d28f71b0"></script>
 <script src="js/practicetools.js?v=6a487eaf"></script>
-<script src="js/admin.js?v=e8f498ec"></script>
+<script src="js/admin.js?v=f16f8cf9"></script>
 </body>
 </html>
