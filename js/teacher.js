@@ -941,13 +941,16 @@
         var b = el("button", "rv__kindtab" + (k[0] === kind ? " is-on" : ""), k[1] + " " + n);
         b.type = "button";
         b.addEventListener("click", function () {
-          kind = k[0];
+          kind = k[0]; co = "";
           Array.prototype.forEach.call(kinds.children, function (x) { x.classList.toggle("is-on", x === b); });
           shown = 10; draw();
         });
         kinds.appendChild(b);
       });
       box.appendChild(kinds);
+      // 회사 이름 버튼 (원장님 2026-12-22): 지금 고른 종류 안의 회사들, 누르면 그 회사 후기만
+      var co = "", coBox = el("div", "rv__co");
+      box.appendChild(coBox);
       var listEl = el("div", "tch__rvlist");
       box.appendChild(listEl);
       var more = el("button", "sys-btn sys-btn--ghost", "더 보기");
@@ -986,6 +989,8 @@
           if (!w) return true;
           return [r.company, r.name, r.songVocal, r.songDance, r.songVocal2, r.songDance2].some(function (v) { return v && String(v).indexOf(w) !== -1; });
         });
+        co = LeeshReviewCo.draw(coBox, hit, co, function (k) { co = k; shown = 10; draw(); });
+        if (co) hit = hit.filter(function (r) { return LeeshReviewCo.key(r.company) === co; });
         listEl.textContent = "";
         if (!hit.length) listEl.appendChild(el("p", "book__empty", "찾는 후기가 없어요."));
         hit.slice(0, shown).forEach(function (r) { listEl.appendChild(card(r)); });
