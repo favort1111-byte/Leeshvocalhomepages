@@ -290,6 +290,7 @@
       var li = el("li");
       var b = button("", "tch__student");
       b.appendChild(el("b", null, s.name));
+      b.appendChild(el("span", "tch__birth" + (s.birth ? "" : " is-none"), s.birth ? s.birth + "년생" : "출생연도 없음")); // 몇 년생 (원장님 2026-12-22)
       if (s.status !== "재원") b.appendChild(el("span", "fold__tag", s.status));
       b.appendChild(el("span", "tch__last", s.last ? (s.last === today ? "오늘 씀" : "마지막 " + dayLabel(s.last)) : "아직 일지 없음"));
       b.addEventListener("click", function () { open(s.id); });
@@ -1016,6 +1017,24 @@
     if (name) d.c["5,2"] = cellOf(name, { z: 20 });
     return d;
   }
+  /** 오디션 플래닝 탭 (원장님 2026-12-22 "OT 탭처럼 아예 앞으로 고정"): 모든 학생에게 늘 보이고, 처음 누를 때 이 양식으로 만들어요.
+      선생님 · 관리자만 (학생 화면에는 서버가 안 보냄, private.sheet_for_student). */
+  var PLAN = "오디션 플래닝";
+  var PLAN_ROWS = [[4, "이름"], [6, "포지션"], [8, "컨셉"], [10, "추구미 (추구하는 아이돌)"], [12, "도달 가능미 (현실 가능성 추구미)"]];
+  function planTemplate(name) {
+    var d = { v: 1, n: 100, w: { 0: 60, 1: 380, 2: 560 }, h: {}, c: {} };
+    for (var r = 0; r < 30; r++) d.c[r + ",2"] = { s: { z: 18 } };
+    d.c["2,1"] = cellOf(PLAN, { b: 1, z: 26 });
+    d.c["2,2"] = cellOf(todayKst(), { z: 18 });
+    PLAN_ROWS.forEach(function (x) { d.c[x[0] + ",1"] = cellOf(x[1], { b: 1, z: 20 }); });
+    if (name) d.c["4,2"] = cellOf(name, { z: 18 });
+    return d;
+  }
+  /** 늘 맨 앞에 고정하는 탭: OT → 오디션 플래닝 */
+  function fixedRank(kind, title) {
+    var t = String(title || "").trim();
+    return kind !== "s" ? 9 : /^(OT|오티)$/i.test(t) ? 0 : t === PLAN ? 1 : 9;
+  }
   var DRAFT = "leesh_draft:";
   function draftGet(k) { try { return JSON.parse(localStorage.getItem(DRAFT + k) || "null"); } catch (e) { return null; } }
   function draftSet(k, v) { try { localStorage.setItem(DRAFT + k, JSON.stringify(v)); return true; } catch (e) { return false; } }
@@ -1144,7 +1163,7 @@
     // 쓰던 일지는 저장하고 나가요 (인터넷이 약하면 이 기기에 보관한 채로)
     back.addEventListener("click", function () { leaveAll(book).then(function (ok) { if (ok !== false) start(); }); });
     app.appendChild(back);
-    app.appendChild(el("h3", "tch__name", s.name + (s.status !== "재원" ? " (" + s.status + ")" : "")));
+    app.appendChild(el("h3", "tch__name", s.name + (s.birth ? " · " + s.birth + "년생" : "") + (s.status !== "재원" ? " (" + s.status + ")" : "")));
     // 맨 위 한눈에 보기: 저번 시간 수업 내용 + 최근 연습 일지 + 레퍼토리 (원장님 2026-10-29: 수업하면서 한 화면에)
     app.appendChild(glance(res, book));
     var slot = el("div", "tch__slot");
@@ -1231,6 +1250,8 @@
     var list = book.notes.filter(function (n) { return n.mine && n.id; }).map(function (n) { return { kind: "n", id: n.id, obj: n }; })
       .concat(book.sheets.map(function (x) { return { kind: "s", id: x.id, obj: x }; }));
     return list.sort(function (a, b) {
+      var fa = fixedRank(a.kind, a.obj.title), fb = fixedRank(b.kind, b.obj.title);
+      if (fa !== fb) return fa - fb;
       var pa = a.obj.tabPos, pb = b.obj.tabPos;
       if (pa != null && pb != null) return pa - pb || (a.kind < b.kind ? -1 : 1);
       if (pa != null) return -1;
@@ -1248,10 +1269,15 @@
       return {
         kind: e.kind, label: isN ? noteLabel(e.obj) : e.obj.title, name: isN ? (e.obj.title || "") : e.obj.title,
         title: isN ? dayLabel(e.obj.date) + " 일지" + (e.obj.title || e.obj.srcTitle ? " · " + noteLabel(e.obj) : "") : "곡·자료 · " + e.obj.title,
-        active: cur.kind === e.kind && cur.id === e.id, entry: e, max: isN ? 60 : 100
+        active: cur.kind === e.kind && cur.id === e.id, entry: e, max: isN ? 60 : 100, fixed: fixedRank(e.kind, e.obj.title) < 9
       };
     });
-    if (cur.kind === "new") items.unshift({ kind: "n", label: cur.label, name: cur.name || "", title: "오늘의 수업 내용", active: true, entry: null, max: 60 });
+    var ots = items.filter(function (x) { return x.fixed && x.name.trim() !== PLAN; }).length;
+    if (!book.sheets.some(function (x) { return fixedRank("s", x.title) === 1; })) {
+      items.splice(ots, 0, { kind: "s", label: PLAN, name: PLAN, title: "오디션 플래닝 · 누르면 양식이 만들어져요", active: false, entry: null, make: true, fixed: true, max: 100 });
+    }
+    var head = items.filter(function (x) { return x.fixed; }).length; // 고정 탭 바로 뒤에 새 일지
+    if (cur.kind === "new") items.splice(head, 0, { kind: "n", label: cur.label, name: cur.name || "", title: "오늘의 수업 내용", active: true, entry: null, max: 60 });
     function sendOrder() {
       var ids = items.filter(function (x) { return x.entry; }).map(function (x) { return x.entry.kind + x.entry.id; });
       items.forEach(function (x, i) { if (x.entry) x.entry.obj.tabPos = i; });
@@ -1260,7 +1286,7 @@
       });
     }
     function move(from, to) {
-      if (to < 0 || to >= items.length || from === to) return;
+      if (to < 0 || to >= items.length || from === to || items[from].fixed || items[to].fixed) return; // 고정 탭은 그 자리에
       var it = items.splice(from, 1)[0];
       items.splice(to, 0, it);
       sendOrder();
@@ -1268,7 +1294,14 @@
     }
     return {
       items: items,
-      pick: function (i) { var e = items[i].entry; if (e) book.go(e); },
+      pick: function (i) {
+        var e = items[i].entry;
+        if (items[i].make) {
+          if (book.making) return; // 두 번 눌러도 한 장만
+          book.making = true;
+          newSheet(book, PLAN, planTemplate(book.s.name)).then(function () { book.making = false; });
+        } else if (e) book.go(e);
+      },
       addTitle: "새 시트 · 새 일지",
       addMenu: [
         ["새 일지 (오늘 수업)", function () { book.go({ kind: "new", fresh: true }); }],
@@ -1277,6 +1310,7 @@
       ],
       rename: function (i, v) {
         var it = items[i], e = it.entry;
+        if (it.make || (e && fixedRank(e.kind, e.obj.title) === 1)) { if (book.page) say(book.page.msg, "\"" + PLAN + "\" 탭은 맨 앞에 고정된 탭이라 이름을 바꿀 수 없어요.", "error"); return; }
         if (!e) { if (book.page && book.page.setName) book.page.setName(v); return; }
         if (e.kind === "n") {
           LeeshAPI.rpc("teacher_note_title", { p_note: e.id, p_title: v }, undefined, { retry: 2 }).then(function (r) {
@@ -1297,8 +1331,9 @@
       reorder: function (from, to) { move(from, to); },
       menu: function (i) {
         var it = items[i], e = it.entry, out = [];
-        if (i > 0) out.push(["← 왼쪽으로 옮기기", function () { move(i, i - 1); }]);
-        if (i < items.length - 1) out.push(["오른쪽으로 옮기기 →", function () { move(i, i + 1); }]);
+        if (it.make) return [["양식 만들고 열기", function () { tabsFor(book, cur).pick(i); }]];
+        if (i > 0 && !it.fixed && !items[i - 1].fixed) out.push(["← 왼쪽으로 옮기기", function () { move(i, i - 1); }]);
+        if (i < items.length - 1 && !it.fixed) out.push(["오른쪽으로 옮기기 →", function () { move(i, i + 1); }]);
         if (e && e.kind === "n" && e.obj.title) out.push(["이름을 날짜로 되돌리기", function () { tabsFor(book, cur).rename(i, ""); }]);
         if (e && !(e.kind === "s" && e.obj.staffOnly)) out.push(["복사본 만들기", function () { dupTab(book, e, it.label); }]);
         if (e && e.kind === "s" && !e.obj.src && !e.obj.staffOnly) out.push(null, ["이 시트 지우기", function () { delSheet(book, e.obj); }, true]);
@@ -1322,12 +1357,12 @@
     if (base === "시트") { var n = 1; while (names["시트" + n]) n++; title = "시트" + n; }
     else { var k = 2; while (names[title]) title = base + " " + k++; }
     var key = uid();
-    LeeshAPI.rpc("teacher_sheet_save", { p_member: book.s.id, p_title: title, p_sheet: data, p_key: key }, undefined, { retry: 2 }).then(function (r) {
+    return LeeshAPI.rpc("teacher_sheet_save", { p_member: book.s.id, p_title: title, p_sheet: data, p_key: key }, undefined, { retry: 2 }).then(function (r) {
       if (!r.ok) { if (book.page) say(book.page.msg, r.error, "error"); return; }
       var x = { id: r.id, title: title, src: false, siteEdited: true, pos: 0, tabPos: null, data: JSON.parse(JSON.stringify(data)) };
       book.sheets.push(x);
       toFront(book, "s", x.id);
-      book.go({ kind: "s", id: x.id, obj: x }).then(function (p) { if (p) say(p.msg, (dup ? "복사본을" : base === "OT" ? "OT 시트를" : "새 시트를") + " 맨 왼쪽에 만들었어요. 탭을 두 번 누르면 이름을 바꿔요.", "ok"); });
+      book.go({ kind: "s", id: x.id, obj: x }).then(function (p) { if (p) say(p.msg, (dup ? "복사본을" : base === "OT" ? "OT 시트를" : base === PLAN ? "오디션 플래닝 시트를" : "새 시트를") + (base === PLAN ? " 만들었어요. 맨 앞에 고정돼 있어요." : " 앞쪽에 만들었어요. 탭을 두 번 누르면 이름을 바꿔요."), "ok"); });
     });
   }
   /** 시트 통째로 복사본 (선생님 의견 2026-11-07 "시트 자체 복사가 안 돼요", 구글시트의 "복사본 만들기"처럼).
@@ -1692,6 +1727,7 @@
       x.data = res.sheet;
       if (res.src && !res.siteEdited) box.appendChild(el("p", "sys-note tch__src", "선생님 구글시트에서 가져온 탭이에요. 여기서 고치면 그 뒤로는 구글시트 내용으로 바뀌지 않아요."));
       if (x.staffOnly || res.staffOnly) box.appendChild(el("p", "sys-note tch__staff", "🔒 원장님이 옮겨 준 컨설팅 시트예요. 담당 선생님 · 관리자만 보고 학생에게는 안 보여요. 원장님이 리포트를 고치면 저절로 따라 바뀌는데, 여기서 직접 고치면 그 뒤로는 그대로 남아요."));
+      if (fixedRank("s", x.title) === 1) box.appendChild(el("p", "sys-note tch__staff", "🔒 선생님 · 관리자만 보는 시트예요. 학생에게는 안 보여요."));
       var kept = draftGet(s.id + ":s:" + x.id);
       grid = LeeshGrid.editor({ data: kept && kept.a ? kept.a.p_sheet : res.sheet, onInput: function () { sv.later(); }, tabs: tabsFor(book, { kind: "s", id: x.id }) });
       box.appendChild(sideBy(book, grid.node, x.id));

@@ -1075,6 +1075,15 @@ textarea.ip__in{resize:vertical;line-height:1.6}
 .ms__head{display:block;width:100%;padding:12px 0 2px;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;}
 .ms__top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;}
 .ms__name{font-size:16px;}
+.ms__birthbox{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:0 0 10px;padding-bottom:10px;border-bottom:1px dashed #C9D2CF;}
+.ms__birthbox .ms__f{margin:0;}
+.ms__birthbox input{display:block;width:130px;box-sizing:border-box;min-height:44px;padding:6px 10px;border:1px solid #C9D2CF;border-radius:8px;background:#fff;font:inherit;font-size:16px;}
+.ms__birthsave{min-height:44px;}
+.ms__birthbox .ms__msg{flex:1 1 100%;margin:0;}
+.ms__find{box-sizing:border-box;margin:0 0 12px;min-height:46px;font-size:16px;}
+.ms__birth{font-size:14px;font-weight:700;color:#1D4948;}
+.ms__birth.is-none{font-weight:400;color:#A08E80;}
+.ms__card[hidden],.ms__gone[hidden],.ms__miss[hidden]{display:none;}
 .ms__status{padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;background:#E3EFEA;color:#1D4948;}
 .ms__status--신규등록{background:#EAF2FF;color:#22508F;}
 .ms__status--휴원{background:#FFF0D6;color:#8A5A00;}

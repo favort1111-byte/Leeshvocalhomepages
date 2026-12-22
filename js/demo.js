@@ -13,7 +13,7 @@
   cfg.lessonRooms = true; // 레슨실 (실제와 같이 선생님은 보기만, 관리자 "선생님 예약 열기"를 누르면 체험에서도 열림)
   cfg.demoImages = true; // 내 폴더 shows the sample report pages even without a (fake) Kakao sign-in
   var KEY = "leesh_demo_db";
-  var VERSION = 42; // bump when the demo defaults change
+  var VERSION = 43; // bump when the demo defaults change
   var demoTg = { bot: null, chats: 0, bookings: false }; // 텔레그램 알림 (체험 모드, 새로고침하면 처음으로)
   var WD = ["일", "월", "화", "수", "목", "금", "토"];
 
@@ -43,6 +43,23 @@
   }
   function before(m) { return m % 60 === 0 ? m / 60 + "시간" : m + "분"; }
   function fail(msg) { return { ok: false, error: msg }; }
+  // 몇 년생 (체험): 번호로 만든 가짜 값, 끝자리 5·S004는 빈칸 예시
+  function demoBirth(id) { if (db.births && id in db.births) return db.births[id]; var n = Number(String(id).replace(/\D/g, "")); return n % 10 === 5 || n === 4 ? null : 2006 + n % 9; }
+  // 특강 선착순 (체험, 원장님 2026-12-22)
+  function maskSur(n) { return String(n || "○").charAt(0) + "○○"; }
+  function spDb() {
+    if (!db.special) {
+      var t = Date.now(), names = ["이하늘", "정다온", "박도윤", "최서아", "한지우", "강민재", "윤채원"];
+      db.special = [
+        { id: 1, title: "헤어 · 메이크업 특강 (체험)", day: addDays(nowKst().today, 5), time: "19:00", body: "강사 : 체험 원장님\n장소 : 3층 C hall\n준비물 : 거울 · 헤어롤", capacity: 20, published: true,
+          opens_at: new Date(t - 3600000).toISOString(), closes_at: null,
+          apps: names.map(function (n, i) { return { id: 100 + i, member: "S90" + i, name: n, teacher: "안유정", at: new Date(t - 3600000 + 2300 + i * 4100).toISOString(), status: "접수", cancelled_at: null }; }) },
+        { id: 2, title: "오디션 스피치 특강 (체험)", day: addDays(nowKst().today, 9), time: "18:00", body: null, capacity: 20, published: true,
+          opens_at: new Date(t + 90000).toISOString(), closes_at: null, apps: [] }
+      ];
+    }
+    return db.special;
+  }
 
   function seed() {
     var t = nowKst().today;
@@ -247,9 +264,9 @@
       // 내방 오디션 신청서 (apply.html): one sample application for the audition above
       visit_applications: [
         { id: 93, news_id: 46, audition: "월말평가 이번 달 월말평가 1부", member_id: "S002", name: "이하늘", teacher: "안유정", class: "입시반", gender: "여", birth: "09년/18살",
-          body_size: "163/47", field: "보컬", music: null, note: "(체험 모드 예시)", created_at: new Date(Date.now() - 5400000).toISOString(), updated_at: new Date(Date.now() - 5400000).toISOString() },
+          body_size: "163/47", field: "보컬", song_vocal: "태연 / 만약에", music: null, note: "(체험 모드 예시)", created_at: new Date(Date.now() - 5400000).toISOString(), updated_at: new Date(Date.now() - 5400000).toISOString() },
         { id: 94, news_id: 46, audition: "월말평가 이번 달 월말평가 1부", member_id: "S004", name: "정다온", teacher: "안유정", class: "오디션반", gender: "여", birth: "10년/17살",
-          body_size: "160/45", field: "보컬 + 댄스", music: null, note: null, created_at: new Date(Date.now() - 1800000).toISOString(), updated_at: new Date(Date.now() - 1800000).toISOString() },
+          body_size: "160/45", field: "보컬 + 댄스", song_vocal: "아이유 / 밤편지", song_dance: "aespa / Supernova", music: null, note: null, created_at: new Date(Date.now() - 1800000).toISOString(), updated_at: new Date(Date.now() - 1800000).toISOString() },
         { id: 92, news_id: 44, audition: "샘플 뮤직 학원 내방 오디션", member_id: "S001", name: "김시우", gender: "남", birth: "08년/19살",
           body_size: "178/63", field: "보컬", music: null, note: "자유곡 2곡 준비 (체험 모드 예시)",
           created_at: new Date(Date.now() - 7200000).toISOString(), updated_at: new Date(Date.now() - 7200000).toISOString() },
@@ -750,9 +767,59 @@
     member_sheets: function (a, uid) {
       var who = checkReady(a.p_id, a.p_pin, uid);
       if (!who.ok) return who;
-      var ok = function (x) { return !x.staff_only && !/(^|[^A-Za-z])(OT|ot)([^A-Za-z]|$)|양식|상담|컨설팅|등록|개인정보/.test(x.title || ""); };
+      var ok = function (x) { return !x.staff_only && !/^\s*오디션 플래닝/.test(x.title || "") && !/(^|[^A-Za-z])(OT|ot)([^A-Za-z]|$)|양식|상담|컨설팅|등록|개인정보/.test(x.title || ""); };
       return { ok: true, items: (db.lesson_sheets || []).filter(function (x) { return x.member_id === who.id && ok(x); })
-        .map(function (x) { return { id: x.id, title: x.title, teacher: "안유정" }; }) };
+        .sort(function (x, y) { return ((db.sheet_pins || {})[y.id] || 0) - ((db.sheet_pins || {})[x.id] || 0); })
+        .map(function (x) { return { id: x.id, title: x.title, teacher: "안유정", pinned: !!(db.sheet_pins || {})[x.id] }; }) };
+    },
+    member_sheet_pin: function (a, uid) {
+      var who = checkReady(a.p_id, a.p_pin, uid);
+      if (!who.ok) return who;
+      db.sheet_pins = db.sheet_pins || {};
+      if (a.p_on) db.sheet_pins[a.p_sid] = Date.now(); else delete db.sheet_pins[a.p_sid];
+      save();
+      return { ok: true, pinned: !!a.p_on };
+    },
+    member_special: function (a, uid) {
+      var who = checkReady(a.p_id, a.p_pin, uid);
+      if (!who.ok) return who;
+      return { ok: true, name: who.name, now: new Date().toISOString(), items: spDb().filter(function (c) { return c.published; }).map(function (c) {
+        return { id: c.id, title: c.title, day: c.day, time: c.time, body: c.body, capacity: c.capacity, opens_at: c.opens_at, closes_at: c.closes_at,
+          list: c.apps.filter(function (x) { return x.status === "접수"; }).map(function (x, i) { return { n: i + 1, name: maskSur(x.name), at: x.at, me: x.member === who.id }; }) };
+      }) };
+    },
+    member_special_apply: function (a, uid) {
+      var who = checkReady(a.p_id, a.p_pin, uid);
+      if (!who.ok) return who;
+      var c = spDb().filter(function (x) { return x.id === a.p_class && x.published; })[0];
+      if (!c) return fail("접수할 특강을 찾을 수 없어요.");
+      var on = c.apps.filter(function (x) { return x.status === "접수"; }), old = on.filter(function (x) { return x.member === who.id; })[0];
+      if (old) return { ok: true, already: true, at: old.at };
+      if (Date.now() < Date.parse(c.opens_at)) return fail("아직 접수 시작 전이에요.");
+      if (c.closes_at && Date.now() >= Date.parse(c.closes_at)) return fail("접수가 마감됐어요.");
+      if (on.length >= c.capacity) return fail("선착순 " + c.capacity + "명이 모두 찼어요.");
+      c.apps.push({ id: ++db.next, member: who.id, name: who.name, teacher: "안유정", at: new Date().toISOString(), status: "접수", cancelled_at: null });
+      save();
+      return { ok: true, n: on.length + 1 };
+    },
+    admin_special: function () {
+      return { ok: true, items: spDb().slice().reverse().map(function (c) { return Object.assign({}, c, { apps: c.apps.map(function (x) { return Object.assign({ mask: maskSur(x.name) }, x); }) }); }) };
+    },
+    admin_special_save: function (a) {
+      var r = a.p_row, c = spDb().filter(function (x) { return x.id === a.p_id; })[0];
+      if (!String(r.title || "").trim()) return fail("특강 이름을 80자 안으로 적어주세요.");
+      if (c && +r.capacity < c.apps.filter(function (x) { return x.status === "접수"; }).length) return fail("이미 접수한 인원보다 적게 줄일 수 없어요.");
+      if (!c) { c = { id: ++db.next, apps: [], published: true }; spDb().push(c); }
+      Object.assign(c, { title: r.title.trim(), day: r.day, time: r.time, capacity: +r.capacity || 20, opens_at: r.opens_at ? new Date(r.opens_at).toISOString() : new Date().toISOString(), closes_at: r.closes_at, body: r.body || null });
+      if (r.published != null) c.published = r.published;
+      save();
+      return { ok: true, id: c.id };
+    },
+    admin_special_delete: function (a) { db.special = spDb().filter(function (x) { return x.id !== a.p_id; }); save(); return { ok: true }; },
+    admin_special_cancel: function (a) {
+      spDb().forEach(function (c) { c.apps.forEach(function (x) { if (x.id === a.p_app) { x.status = "취소"; x.cancelled_at = new Date().toISOString(); } }); });
+      save();
+      return { ok: true };
     },
     member_sheet: function (a, uid) {
       var who = checkReady(a.p_id, a.p_pin, uid);
@@ -1524,12 +1591,16 @@
       if (pk === "1" && fl.length !== 1) return fail("지원분야는 하나만 골라주세요.");
       if (pk === "all" && !(fl.length >= 1 && fl.every(function (x) { return ["보컬", "랩", "댄스"].indexOf(x) !== -1; }))) return fail("지원분야는 보컬 · 랩 · 댄스 중에서 골라주세요.");
       if (n.form === "eval" && ["오디션 심화반", "오디션반", "입시반", "전문반", "취미반"].indexOf(a.p_class) === -1) return fail("클래스를 골라주세요.");
+      var songOk = function (x) { return /^\s*\S.* \/ \s*\S/.test(x || ""); }, sv = fl.indexOf("보컬") !== -1 || fl.indexOf("랩") !== -1, sd = fl.indexOf("댄스") !== -1;
+      if (n.form === "eval" && sv && !songOk(a.p_song_vocal)) return fail("보컬 곡의 가수명과 제목을 모두 적어주세요. (랩이면 랩 곡)");
+      if (n.form === "eval" && sd && !songOk(a.p_song_dance)) return fail("댄스곡의 가수명과 제목을 모두 적어주세요.");
       if (pk === "vd" && !(fl.length >= 1 && fl.length <= 2 && fl.every(function (x) { return ["보컬", "랩", "댄스"].indexOf(x) !== -1; }))) return fail("이 오디션은 보컬 · 랩 · 댄스 중에서 1~2개를 골라주세요.");
       if (pk === "vd" && fl.indexOf("보컬") !== -1 && fl.indexOf("랩") !== -1) return fail("이 오디션은 보컬과 랩을 같이 고를 수 없어요. (보컬 + 댄스 · 랩 + 댄스 · 하나만)");
       var row = db.visit_applications.filter(function (x) { return x.news_id === n.id && x.member_id === who.id; })[0];
       if (!row) { row = { id: ++db.next, news_id: n.id, member_id: who.id, created_at: new Date().toISOString() }; db.visit_applications.push(row); }
       Object.assign(row, { audition: (n.company ? n.company + " " : "") + n.title, name: a.p_name, gender: a.p_gender, birth: a.p_birth,
         body_size: a.p_size, field: a.p_field, music: a.p_music || row.music || null, note: a.p_note, class: n.form === "eval" ? a.p_class : null,
+        song_vocal: n.form === "eval" && sv ? a.p_song_vocal : null, song_dance: n.form === "eval" && sd ? a.p_song_dance : null,
         teacher: n.form === "eval" ? ((((db.members.filter(function (x) { return x.id === who.id; })[0] || {}).memo || "").match(/담당\s*([^\s·,]+)/) || [])[1] || null) : null,
         updated_at: new Date().toISOString() });
       save();
@@ -1966,9 +2037,14 @@
         missing_reason: rows.filter(function (r) { return (r.status === "휴원" || r.status === "종료") && r.reason_written === false; }).length,
         items: rows.map(function (r) {
           var e = d.edits.filter(function (x) { return x.member === r.member; }).slice(-1)[0];
-          return { member: r.member, name: r.name, status: r.status, day1: r.day1, day2: r.day2, time1: r.time1, time2: r.time2, class_kind: r.class_kind,
+          return { member: r.member, name: r.name, birth: demoBirth(r.member), status: r.status, day1: r.day1, day2: r.day2, time1: r.time1, time2: r.time2, class_kind: r.class_kind,
             class_label: r.class_label, memo: r.memo, cycle_now: r.cycle_now, reason_written: r.reason_written, synced_at: new Date(Date.now() - 3600000).toISOString(), why: null, edit: profEditJson(e) };
         }) };
+    },
+    member_birth_set: function (a) {
+      if (a.p_year != null && !(a.p_year >= 1940 && a.p_year <= new Date().getFullYear())) return fail("출생연도는 2012처럼 네 자리로 적어주세요.");
+      db.births = db.births || {}; db.births[a.p_member] = a.p_year; save();
+      return { ok: true, birth: a.p_year };
     },
     student_profile_save: function (a, uid) {
       var who = lrActor(uid); if (who.err) return fail("선생님 계정으로 로그인해 주세요.");
@@ -2327,7 +2403,7 @@
       return { ok: true, linked: true, name: t.name, students: db.members.filter(function (m) { return teaches(t, m.id); })
         .map(function (m) {
           var last = db.lesson_notes.filter(function (n) { return n.member_id === m.id; }).map(function (n) { return n.lesson_date; }).sort().pop() || null;
-          return { id: m.id, name: m.name, status: m.status, last: last };
+          return { id: m.id, name: m.name, status: m.status, birth: demoBirth(m.id), last: last };
         }).sort(function (x, y) { return x.name < y.name ? -1 : 1; }) };
     },
     teacher_request: function (a, uid) {
@@ -2344,7 +2420,7 @@
       if (!t) return fail("선생님으로 연결된 계정만 볼 수 있어요.");
       if (!teaches(t, a.p_member)) return fail("담당 학생만 볼 수 있어요.");
       var m = db.members.filter(function (x) { return x.id === a.p_member; })[0];
-      return { ok: true, student: { id: m.id, name: m.name, status: m.status },
+      return { ok: true, student: { id: m.id, name: m.name, status: m.status, birth: demoBirth(m.id) },
         notes: db.lesson_notes.filter(function (n) { return n.member_id === m.id; })
           .sort(function (x, y) { return x.lesson_date < y.lesson_date ? 1 : x.lesson_date > y.lesson_date ? -1 : y.id - x.id; })
           .map(function (n) { return { id: n.id, date: n.lesson_date, teacher: n.teacher, did: n.did, songs: n.songs, practice: n.practice,

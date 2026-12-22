@@ -604,6 +604,27 @@ apply_page = (head("Audition Apply | 이송희보컬레슨", "이송희보컬레
               + APPLY_APP
               + "</main>\n" + foot("signin", "visitrules", "apply"))
 
+# ---------- SPECIAL: 특강 선착순 접수 (js/special.js; 원장님 2026-12-22, 접수 시각은 서버가 기록 · 이름은 성만 보임) ----------
+SPECIAL_APP = f"""  <div class="booking__inner">
+    <h1 class="booking__title">special class</h1>
+    <p class="booking__note">특강 접수 · 학원생만 · 먼저 접수한 순서예요.</p>
+    <section class="sys sys-card" id="specialApp" aria-live="polite">
+      <div id="specialOff" hidden>
+        <p>접수 화면을 준비하고 있어요. 그동안은 카카오톡으로 문의해주세요.</p>
+        <a class="sys-btn" href="{KAKAO}" target="_blank" rel="noopener">카카오톡으로 문의하기</a>
+      </div>
+      <div id="specialWho" class="sys-section"></div>
+      <div id="specialArea" class="sys-section" hidden></div>
+    </section>
+  </div>
+"""
+special_page = (head("특강 접수 | 이송희보컬레슨", "이송희보컬레슨 특강 선착순 접수 (학원생 전용).").replace(
+                    '<meta name="description"', '<meta name="robots" content="noindex">\n<meta name="description"', 1)
+                + '<main class="stage booking">\n'
+                + nav("audition", "dark") + "\n"
+                + SPECIAL_APP
+                + "</main>\n" + foot("signin", "special"))
+
 # ---------- TEACHER: 선생님 화면 (js/teacher.js; 카카오 로그인 → 원장님 승인 → 담당 학생 레슨 일지) ----------
 TEACHER_APP = """  <div class="booking__inner booking__inner--wide">
     <h1 class="booking__title">teacher</h1>
@@ -987,7 +1008,7 @@ notfound_page = (head("페이지를 찾을 수 없습니다 | 이송희보컬레
                  '  </div>\n'
                  + "</main>\n" + foot())
 
-out = {"welcome.html": welcome_page, "interview.html": interview_page, "schools.html": schools_page, "404.html": notfound_page, "guide.html": guide_page, "teacher.html": teacher_page, "parent.html": parent_page, "apply.html": apply_page, "audition.html": audition_page, "results.html": results_page, "tips.html": tips_page, "post.html": post_page, "privacy.html": privacy_page, "index.html": home, "about.html": about, **{p[0]: about_sub(i) for i, p in enumerate(ABOUT_PAGES)}, "contact.html": contact, "consult.html": consult, "booking.html": booking, "games.html": games_page}
+out = {"welcome.html": welcome_page, "interview.html": interview_page, "schools.html": schools_page, "404.html": notfound_page, "guide.html": guide_page, "teacher.html": teacher_page, "parent.html": parent_page, "apply.html": apply_page, "special.html": special_page, "audition.html": audition_page, "results.html": results_page, "tips.html": tips_page, "post.html": post_page, "privacy.html": privacy_page, "index.html": home, "about.html": about, **{p[0]: about_sub(i) for i, p in enumerate(ABOUT_PAGES)}, "contact.html": contact, "consult.html": consult, "booking.html": booking, "games.html": games_page}
 # css/js links carry ?v=<content hash>, so a browser never mixes a new script with an old stylesheet
 # (2026-10-28: the new home button showed up page-sized while style.css was still the cached one)
 ASSET = re.compile(r'((?:href|src)="((?:css|js)/[^"?]+))(?:\?v=[0-9a-f]+)?"')

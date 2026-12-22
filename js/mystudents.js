@@ -31,6 +31,7 @@
   function blanks(it) {
     if (gone(it.status)) return [];
     var m = [];
+    if (!it.birth) m.push('출생연도'); // 원장님 2026-12-22
     if (!it.day1) m.push('요일'); if (!it.time1) m.push('시간'); if (!it.class_kind) m.push('수업구분');
     return m;
   }
@@ -40,14 +41,37 @@
     var st = { teacher: null, data: null, timer: 0, gen: 0, open: null, jump: null };
     box.textContent = '';
     var wrap = el('div', 'ms');
+    // 맨 위 이름 찾기 (원장님 2026-12-22): 8초마다 다시 그려도 적던 글이 남게 목록 밖에 둬요
+    var find = el('input', 'tch__find ms__find');
+    find.type = 'search';
+    find.placeholder = '🔍 학생 이름으로 찾기';
+    find.setAttribute('aria-label', '학생 이름으로 찾기');
+    var none = el('p', 'att__empty', '찾는 학생이 없어요.');
+    none.hidden = true;
+    box.appendChild(find);
+    box.appendChild(none);
     box.appendChild(wrap);
+    function filter() {
+      var q = find.value.replace(/\s/g, '').toLowerCase(), hit = 0;
+      wrap.querySelectorAll('.ms__card').forEach(function (c) {
+        var ok = !q || c.getAttribute('data-find').indexOf(q) >= 0;
+        c.hidden = !ok;
+        if (ok) hit++;
+      });
+      var out = wrap.querySelector('.ms__gone');
+      if (out && q) { out.hidden = !out.querySelector('.ms__card:not([hidden])'); if (!out.hidden) out.open = true; }
+      else if (out) out.hidden = false;
+      wrap.querySelectorAll('.ms__miss, .ms__hint').forEach(function (x) { x.hidden = !!q; });
+      none.hidden = !q || hit > 0;
+    }
+    find.addEventListener('input', filter);
 
     function load() {
       var gen = ++st.gen, args = {};
       if (opts.admin && st.teacher) args.p_teacher = st.teacher;
       return call('student_profile_view', args).then(function (r) {
         if (gen !== st.gen) return;
-        st.data = r; draw();
+        st.data = r; draw(); filter();
       }, function () { if (gen === st.gen) { wrap.textContent = ''; wrap.appendChild(el('p', 'ms__err', '인터넷 연결이 잠깐 끊겼어요. 다시 열어 주세요.')); } });
     }
 
@@ -76,7 +100,7 @@
         var pm = el('p', 'ms__miss'); pm.appendChild(el('span', null, text));
         list.forEach(function (x) {
           var nb = btn((x.name || x.member) + (tail ? ' (' + tail(x) + ')' : ''), 'ms__misschip');
-          nb.addEventListener('click', function () { st.open = x.member; st.jump = x.member; draw(); });
+          nb.addEventListener('click', function () { st.open = x.member; st.jump = x.member; draw(); filter(); });
           pm.appendChild(nb);
         });
         wrap.appendChild(pm);
@@ -131,9 +155,11 @@
 
     function card(it, r) {
       var c = el('article', 'ms__card' + (gone(it.status) ? ' is-gone' : '') + (st.open === it.member ? ' is-open' : ''));
+      c.setAttribute('data-find', ((it.name || '') + ' ' + it.member).replace(/\s/g, '').toLowerCase());
       var head = btn('', 'ms__head');
       var top = el('span', 'ms__top');
       top.appendChild(el('b', 'ms__name', it.name || it.member));
+      top.appendChild(el('span', 'ms__birth' + (it.birth ? '' : ' is-none'), it.birth ? it.birth + '년생' : '출생연도 없음')); // 원장님 2026-12-22
       top.appendChild(el('span', 'ms__status ms__status--' + (it.status || '빈칸').replace(/\s/g, ''), it.status || '상태 없음'));
       var t1 = it.day1 || it.time1 ? (it.day1 || '?') + ' ' + (it.time1 || '') : '', t2 = it.day2 || it.time2 ? (it.day2 || '?') + ' ' + (it.time2 || '') : '';
       top.appendChild(el('span', 'ms__when', t1 ? t1 + (t2 ? ' · ' + t2 : '') : '요일 · 시간 없음'));
@@ -143,7 +169,7 @@
       head.appendChild(top);
       if (it.memo) head.appendChild(el('span', 'ms__memo', '📝 ' + it.memo));
       head.setAttribute('aria-expanded', st.open === it.member ? 'true' : 'false');
-      head.addEventListener('click', function () { st.open = st.open === it.member ? null : it.member; draw(); });
+      head.addEventListener('click', function () { st.open = st.open === it.member ? null : it.member; draw(); filter(); });
       c.appendChild(head);
       var s = stateLine(it.edit);
       if (s) c.appendChild(el('p', 'att__st ' + s[0], s[1]));
@@ -176,12 +202,38 @@
       }, function () { lockEls.forEach(function (x) { x.disabled = false; }); msgEl.textContent = '인터넷 연결이 잠깐 끊겼어요. 다시 눌러 주세요.'; });
     }
 
+    // 출생연도는 시트가 아니라 홈페이지가 원본 (원장님 2026-12-22): 누르면 바로 저장, 시트 반영을 기다리지 않아요
+    function birthBox(it) {
+      var b = el('div', 'ms__birthbox'), inp = el('input'), sv = btn('출생연도 저장', 'sys-btn ms__birthsave'), out = el('p', 'ms__msg');
+      inp.type = 'text'; inp.inputMode = 'numeric'; inp.maxLength = 4; inp.placeholder = '예) 2012'; inp.value = it.birth || '';
+      out.setAttribute('role', 'status');
+      function save() {
+        var v = inp.value.trim();
+        if (v && !/^(19|20)\d\d$/.test(v)) { out.textContent = '출생연도는 2012처럼 네 자리로 적어 주세요.'; inp.focus(); return; }
+        if (v === String(it.birth || '')) { out.textContent = '바뀐 것이 없어요.'; return; }
+        sv.disabled = true; out.textContent = '';
+        call('member_birth_set', { p_member: it.member, p_year: v ? +v : null }).then(function (res) {
+          sv.disabled = false;
+          if (!res || !res.ok) { out.textContent = (res && res.error) || '저장하지 못했어요. 다시 눌러 주세요.'; return; }
+          it.birth = res.birth;
+          draw(); filter();
+        }, function () { sv.disabled = false; out.textContent = '인터넷 연결이 잠깐 끊겼어요. 다시 눌러 주세요.'; });
+      }
+      sv.addEventListener('click', save);
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); save(); } });
+      b.appendChild(field('출생연도 (네 자리)', inp));
+      b.appendChild(sv);
+      b.appendChild(out);
+      return b;
+    }
+
     function form(it, r) {
       var f = el('div', 'ms__form');
       var ro = el('p', 'ms__ro');
       ro.textContent = '수강 ID ' + it.member + ' · 지금 회차 ' + (it.cycle_now || '—') + ' · 고정 요일 2 ' + (it.day2 || '—') + ' ' + (it.time2 || '') +
         (it.synced_at ? ' · 시트 기준 ' + when(it.synced_at) : '');
       f.appendChild(ro);
+      f.appendChild(birthBox(it));
       if (it.why) { f.appendChild(el('p', 'att__note', it.why)); return f; }
       if (!r.link) { f.appendChild(el('p', 'att__note', '지금은 시트에서 고쳐 주세요.')); return f; }
       if (it.edit && it.edit.state === '대기') { f.appendChild(el('p', 'att__note', '앞의 변경이 반영된 뒤에 다시 고칠 수 있어요. 잠깐만 기다려 주세요.')); return f; }

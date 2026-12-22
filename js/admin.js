@@ -176,6 +176,7 @@
     if (name === "notices") loadNotices();
     if (name === "songrecs") loadRecs();
     if (name === "visits") loadVisits();
+    if (name === "special" && window.LeeshSpecialAdmin) LeeshSpecialAdmin.render($("#specialBox"), rpcCall);
     if (name === "journal") loadJournal();
     if (name === "reviews") loadReviews();
     if (name === "director") loadDirector();
@@ -1908,6 +1909,8 @@
         line("출생년도/나이", a.birth);
         line("키/몸무게", a.body_size);
         line("지원분야", a.field);
+        if (a.song_vocal) line("보컬 곡", a.song_vocal); // 월말평가 (원장님 2026-12-22)
+        if (a.song_dance) line("댄스곡", a.song_dance);
         line("특이사항", a.note);
         var musicCell = line("댄스음원", a.music && a.music.path ? "" : /\[음원은 .*카톡으로 보냄\]/.test(a.note || "") ? "카톡으로 보냄" : "-");
         line("신청 시간", stamp(a.created_at) + (a.updated_at && a.updated_at.slice(0, 16) !== a.created_at.slice(0, 16) ? " (고침 " + stamp(a.updated_at) + ")" : ""));
@@ -2005,6 +2008,7 @@
       return c;
     });
     grid.appendChild(fs);
+    var songVI = ev ? field("보컬 곡 (가수명 / 제목)", text(a.song_vocal, 160)) : null, songDI = ev ? field("댄스곡 (가수명 / 제목)", text(a.song_dance, 160)) : null;
     var kakao = (String(a.note || "").match(VISIT_KAKAO) || [])[0];   // "[음원은 카톡으로 보냄]" 표시는 그대로 남겨요
     var noteI = el("textarea");
     noteI.rows = 3; noteI.maxLength = 900;
@@ -2032,7 +2036,7 @@
       if (kakao) note = (note ? note + " " : "") + kakao.trim();
       var body = { name: name, gender: genderI.value || null, birth: birthI.value.trim() || null, body_size: sizeI.value.trim() || null,
         field: fields.join(" + "), note: note || null, updated_at: new Date().toISOString() };
-      if (ev) { body.teacher = teacherI.value.trim() || null; body["class"] = classI.value || null; }
+      if (ev) { body.teacher = teacherI.value.trim() || null; body["class"] = classI.value || null; body.song_vocal = songVI.value.trim() || null; body.song_dance = songDI.value.trim() || null; }
       save.disabled = true;
       api("visit_applications?id=eq." + a.id, { method: "PATCH", body: body }).then(function (r) {
         save.disabled = false;
@@ -2054,8 +2058,9 @@
   }
   function visitSheet(news, rows, slot) {
     var ev = news ? news.form === "eval" : rows.some(function (a) { return a.class || a.teacher; }); // 월말평가 = 담임선생님 · 클래스
+    var songs = ev && rows.some(function (a) { return a.song_vocal || a.song_dance; }); // 월말평가 곡 (2026-12-22부터 필수)
     var cols = [["no", "순번"]].concat(slot ? [["time", "예상 시간"]] : [], [["name", "이름"]], ev ? [["teacher", "담임선생님"], ["class", "클래스"]] : [], // 클래스는 월말평가만 (내방 오디션 표엔 없음, 원장님 2026-12-09)
-      [["gender", "성별"], ["birth", "출생년도/나이"], ["size", "키/몸무게"], ["field", "지원분야"], ["note", "비고"]]);
+      [["gender", "성별"], ["birth", "출생년도/나이"], ["size", "키/몸무게"], ["field", "지원분야"]], songs ? [["song", "보컬 곡"], ["dance", "댄스곡"]] : [], [["note", "비고"]]);
     var wrap = el("div", "adm__vsheet");
     var tools = el("div", "adm__vsheettools");
     var pr = el("button", "sys-link", "🖨 인쇄 · PDF로 저장");
@@ -2113,7 +2118,7 @@
       var tr = el("tr");
       var note = String(a.note || "").replace(/\s*\[음원은 [^\]]*카톡으로 보냄\]\s*/g, " ").trim();
       var v = { no: String(i + 1), time: slot ? slotTime(slot, i) : "", name: a.name || "", teacher: a.teacher || "", "class": a.class || "",
-        gender: a.gender || "", birth: a.birth || "", size: a.body_size || "", field: a.field || "", note: note };
+        gender: a.gender || "", birth: a.birth || "", size: a.body_size || "", field: a.field || "", song: a.song_vocal || "", dance: a.song_dance || "", note: note };
       cols.forEach(function (c) {
         var td = el("td", "vsheet__" + c[0], c[0] === "no" ? null : v[c[0]]);
         if (c[0] === "no") {
@@ -2191,10 +2196,10 @@
   $("#visitCopy").addEventListener("click", function () {
     if (!visitRows.length) { msg($("#visitMsg"), "복사할 신청이 없어요.", "error"); return; }
     var ev = visitRows.some(function (a) { return a.class || a.teacher; }); // 월말평가 = 담임선생님 · 클래스 칸
-    var slot = visitSlot;
-    var lines = [["순번"].concat(slot ? ["예상 시간 (1명당 " + slot.per + "분)"] : [], ["이름"], ev ? ["담임선생님", "클래스"] : [], ["성별", "출생년도/나이", "키/몸무게", "지원분야", ev ? "비고" : "특이사항", "댄스음원", "신청 시각"]).join("\t")];
+    var slot = visitSlot, songs = ev && visitRows.some(function (a) { return a.song_vocal || a.song_dance; });
+    var lines = [["순번"].concat(slot ? ["예상 시간 (1명당 " + slot.per + "분)"] : [], ["이름"], ev ? ["담임선생님", "클래스"] : [], ["성별", "출생년도/나이", "키/몸무게", "지원분야"], songs ? ["보컬 곡", "댄스곡"] : [], [ev ? "비고" : "특이사항", "댄스음원", "신청 시각"]).join("\t")];
     visitRows.forEach(function (a, i) {
-      lines.push([i + 1].concat(slot ? [slotTime(slot, i)] : [], [a.name], ev ? [a.teacher || "", a.class || ""] : [], [a.gender || "", a.birth || "", a.body_size || "", a.field || "",
+      lines.push([i + 1].concat(slot ? [slotTime(slot, i)] : [], [a.name], ev ? [a.teacher || "", a.class || ""] : [], [a.gender || "", a.birth || "", a.body_size || "", a.field || ""], songs ? [a.song_vocal || "", a.song_dance || ""] : [], [
         String(a.note || "").replace(/\s+/g, " "), a.music ? "있음" : "", stamp(a.created_at)]).join("\t"));
     });
     copyText(lines.join("\n"), $("#visitCopy"));
@@ -3256,7 +3261,7 @@
     parents: "학부모", parent_links: "학부모 · 자녀 연결", parent_requests: "학부모 연결 요청", admins: "관리자",
     bookings: "연습실 예약", rooms: "연습실", settings: "예약 · 운영 설정", notices: "일정 · 공지", messages: "메시지",
     admin_inbox: "선생님이 보낸 메시지", audition_news: "오디션 소식", ig_posts: "인스타그램 글", interviews: "합격자 인터뷰",
-    visit_applications: "내방 신청", lesson_notes: "레슨 노트", lesson_sheets: "곡 · 자료", lesson_photos: "레슨 사진",
+    visit_applications: "내방 신청", special_classes: "특강", special_applications: "특강 접수", sheet_pins: "곡·자료 고정", lesson_notes: "레슨 노트", lesson_sheets: "곡 · 자료", lesson_photos: "레슨 사진",
     lesson_sources: "레슨 시트 가져오기", eval_reports: "월말평가", monthly_evals: "월말평가 (예전)", song_requests: "노래 추천 신청",
     song_recs: "노래 추천", member_contacts: "전화번호", partners: "제휴 업체", partner_requests: "제휴 신청", consults: "상담 신청",
     practice_logs: "연습 일지", repertoire: "레퍼토리", audition_reviews: "오디션 후기", cctv_consents: "CCTV 동의",

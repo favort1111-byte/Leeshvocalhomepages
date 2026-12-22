@@ -422,22 +422,66 @@
   /* 곡·자료 · 가사지 (원장님 2026-11-10 "이전 시트에서 진행했던 가사지가 안 보인다"): 선생님 시트의 날짜 탭이 아닌 탭(가사 · 곡 노트 · 오디션 일정 …)을
      보기만. OT · 양식처럼 개인정보가 든 시트는 서버(member_sheets)가 빼고 보내요. 이름만 먼저, 누르면 그 표를 불러와요. */
   function renderSheets(box) {
+    // 고정한 것은 따로 맨 위에 펼쳐서 (원장님 2026-12-22 "지금 연습하는 것들을 위에 고정"), 나머지는 접힌 목록에
+    var top = el("section", "lsheets lsheets--pin");
+    top.hidden = true;
+    top.appendChild(el("p", "lsheets__pinh", "📌 고정한 곡·자료"));
+    var topList = el("div", "lsheets__list");
+    top.appendChild(topList);
     var wrap = el("details", "lsheets");
     var sum = el("summary", null, "📄 곡·자료 · 가사지");
     wrap.appendChild(sum);
     var list = el("div", "lsheets__list");
     wrap.appendChild(list);
     box.insertBefore(wrap, box.firstChild);
+    box.insertBefore(top, wrap);
     LeeshAPI.rpc("member_sheets", { p_id: who.id, p_pin: who.key }).then(function (res) {
       var items = (res.ok && res.items) || [];
-      if (!items.length) { wrap.remove(); return; }
-      sum.textContent = "📄 곡·자료 · 가사지 (" + items.length + ")";
-      list.appendChild(el("p", "sys-note", "선생님 시트의 가사지 · 곡 노트예요. 눌러서 보세요 (보기만)."));
-      items.forEach(function (it) {
+      if (!items.length) { wrap.remove(); top.remove(); return; }
+      var tip = el("p", "sys-note", "선생님 시트의 가사지 · 곡 노트예요. 눌러서 보세요 (보기만). 📌를 누르면 맨 위에 고정돼요.");
+      list.appendChild(tip);
+      var err = el("p", "sys-msg sys-msg--error");
+      err.setAttribute("role", "status");
+      box.insertBefore(err, wrap);
+      /** 고정한 것은 위 상자로, 나머지는 원래 순서로 */
+      function place() {
+        var on = items.filter(function (x) { return x.pinned; }), off = items.filter(function (x) { return !x.pinned; });
+        on.sort(function (x, y) { return x.pinNo - y.pinNo; }).forEach(function (x) { topList.appendChild(x.row); });
+        off.sort(function (x, y) { return x.no - y.no; }).forEach(function (x) { list.appendChild(x.row); });
+        top.hidden = !on.length;
+        wrap.hidden = !off.length;
+        sum.textContent = "📄 " + (on.length ? "나머지 " : "") + "곡·자료 · 가사지 (" + off.length + ")";
+      }
+      items.forEach(function (it, i) {
+        it.no = i; it.pinNo = i; // 서버가 고정한 것을 먼저(가장 최근에 고정한 것부터) 줘요
         var row = el("div", "lsheets__item");
+        it.row = row;
+        var line = el("div", "lsheets__line");
         var b = el("button", "lsheets__btn", it.title || "시트");
         b.type = "button";
         if (it.teacher) b.appendChild(el("span", "lnote__teacher", " " + it.teacher + " 선생님"));
+        var pin = el("button", "lsheets__pin");
+        pin.type = "button";
+        var drawPin = function () {
+          pin.textContent = it.pinned ? "📌 고정됨" : "📌 고정";
+          pin.setAttribute("aria-pressed", it.pinned ? "true" : "false");
+          pin.setAttribute("aria-label", (it.title || "시트") + (it.pinned ? " 고정 풀기" : " 맨 위에 고정"));
+        };
+        drawPin();
+        pin.addEventListener("click", function () {
+          pin.disabled = true;
+          err.textContent = "";
+          LeeshAPI.rpc("member_sheet_pin", { p_id: who.id, p_pin: who.key, p_sid: it.id, p_on: !it.pinned }, undefined, { retry: 1 }).then(function (r) {
+            pin.disabled = false;
+            if (!r.ok) { err.textContent = r.error || "고정하지 못했어요. 다시 눌러 주세요."; return; }
+            it.pinned = r.pinned;
+            if (it.pinned) it.pinNo = Math.min.apply(null, items.map(function (x) { return x.pinNo; })) - 1; // 방금 고정한 것이 맨 위
+            drawPin();
+            place();
+          });
+        });
+        line.appendChild(b);
+        line.appendChild(pin);
         var slot = el("div", "lnote__sheet");
         slot.hidden = true;
         b.addEventListener("click", function () {
@@ -474,10 +518,10 @@
             draw();
           });
         });
-        row.appendChild(b);
+        row.appendChild(line);
         row.appendChild(slot);
-        list.appendChild(row);
       });
+      place();
     });
   }
 
@@ -716,6 +760,15 @@
     var apply = el("a", "sys-btn fold__go fold__apply", "내방 오디션 · 월말평가 신청하기");
     apply.href = form;
     sum.appendChild(apply);
+    // 접수 중이거나 곧 열리는 특강이 있을 때만 (special.html, 원장님 2026-12-22)
+    LeeshAPI.rpc("member_special", { p_id: who.id, p_pin: who.key }).then(function (r) {
+      var t = Date.now();
+      var live = ((r.ok && r.items) || []).filter(function (c) { return (c.list || []).some(function (x) { return x.me; }) || ((c.list || []).length < c.capacity && (!c.closes_at || Date.parse(c.closes_at) > t)); });
+      if (!live.length) return;
+      var sp = el("a", "sys-btn fold__go fold__apply", "🎓 특강 접수 · " + live[0].title + (live.length > 1 ? " 외 " + (live.length - 1) + "개" : ""));
+      sp.href = "special.html";
+      sum.insertBefore(sp, apply.nextSibling);
+    });
     // new schedules go up on the audition account's Instagram first (audition.html shows it)
     var insta = el("a", "rec__more", "새 소식은 인스타그램에 먼저 올라와요 · 최신 소식 보기 →");
     insta.href = "audition.html#news-insta";
