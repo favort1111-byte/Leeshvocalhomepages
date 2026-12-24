@@ -70,12 +70,50 @@
     { id: "fresh", n: "청량한 무대", d: "기본기 · 인성 · 스타일링", w: { base: 4, kind: 3, style: 3 }, of: ["casual", "uniform", "white"] }
   ];
   D.SHOP = {
-    outfit: [["denim", 120], ["coat", 200], ["white", 320], ["red", 480], ["star", 700]],
     snack: [["choco", "달콤한 초콜릿", 25, "스트레스 −20", { s: -20 }], ["tea", "따뜻한 배도라지차", 25, "목 상태 +35", { t: 35 }], ["lunch", "보양 도시락", 60, "스트레스 −30 · 목 +20", { s: -30, t: 20 }]],
     gear: [["mic", "연습 마이크", ["base", "tech"], "기본기 · 테크닉"], ["shoes", "댄스 운동화", ["dance", "body"], "댄스 · 체력"], ["mirror", "전신 거울", ["act", "style"], "액팅 · 스타일링"], ["key", "작곡 건반", ["write", "study"], "창작 · 공부"], ["frame", "응원 편지 액자", ["conf", "kind"], "자신감 · 인성"]]
   };
-  D.HAIR = { girl: [["long", "긴 생머리"], ["pony", "포니테일"], ["bob", "단발"], ["twin", "양갈래"]], boy: [["dandy", "댄디 컷"], ["part", "가르마"], ["comma", "쉼표 머리"], ["wolf", "울프 컷"]] };
-  D.COLOR = [["black", "검정"], ["brown", "갈색"], ["honey", "꿀색"], ["ash", "애쉬"], ["pink", "핑크"], ["navy", "네이비"]];
+  D.HAIR = { girl: [["long", "긴 생머리"], ["pony", "포니테일"], ["bob", "단발"], ["twin", "양갈래"], ["wave", "웨이브"], ["bun", "당고 머리"], ["braid", "땋은 머리"]], boy: [["dandy", "댄디 컷"], ["part", "가르마"], ["comma", "쉼표 머리"], ["wolf", "울프 컷"], ["curl", "파마"], ["tied", "반묶음"]] };
+  D.COLOR = [["black", "검정"], ["brown", "갈색"], ["honey", "꿀색"], ["blond", "금발"], ["ash", "애쉬"], ["silver", "은색"], ["red", "빨강"], ["pink", "핑크"], ["lilac", "라일락"], ["navy", "네이비"], ["mint", "민트"]];
+  D.EYE = [["#6e4650", "갈색"], ["#2a2b3d", "검정"], ["#3b62b5", "파랑"], ["#2f6b66", "초록"], ["#7a5cb0", "보라"], ["#a8653a", "호박색"]];
+  D.MAKE = [["none", "맨얼굴"], ["peach", "복숭아"], ["rose", "장미"], ["glitter", "반짝이"], ["smoky", "스모키"], ["freckle", "주근깨"]];
+  D.SKIN = [["0", "밝은 피부"], ["1", "중간 피부"], ["2", "건강한 피부"]];
+  D.CLOTHC = [["white", "흰색"], ["black", "검정"], ["gray", "회색"], ["beige", "베이지"], ["brown", "갈색"], ["red", "빨강"], ["pink", "분홍"], ["orange", "주황"], ["yellow", "노랑"], ["green", "초록"], ["teal", "청록"], ["mint", "민트"], ["sky", "하늘"], ["blue", "파랑"], ["navy", "남색"], ["purple", "보라"]];
+  D.PAT = [["plain", "무늬 없음"], ["stripe", "줄무늬"], ["check", "체크"], ["dot", "물방울"], ["star", "별"], ["heart", "하트"]];
+  // 옷: [이름표, 이름, 코인, 열리는 등급, 느낌]  느낌 = cute 귀여움 · pure 청순 · hip 힙 · chic 시크 · classic 단정 · glam 화려
+  D.STYLE = { cute: "귀여움", pure: "청순", hip: "힙", chic: "시크", classic: "단정", glam: "화려" };
+  D.SLOT = [["top", "상의"], ["bottom", "하의"], ["shoes", "신발"], ["head", "모자 · 머리띠"], ["eyes", "안경 · 얼굴"], ["neck", "목"], ["bag", "가방 · 손"], ["back", "날개"]];
+  D.WEAR = {
+    top: [["tee", "반팔 티", 0, 0, "hip pure"], ["shirt", "셔츠", 0, 0, "classic pure"], ["blazer", "교복 재킷", 0, 0, "classic"], ["hoodie", "후드티", 0, 0, "hip cute"], ["knit", "니트", 0, 0, "pure cute"], ["cardigan", "카디건", 50, 0, "pure classic"], ["track", "트랙 재킷", 60, 0, "hip"], ["sailor", "세일러 블라우스", 80, 0, "cute pure"], ["denim", "청재킷", 90, 0, "hip classic"], ["ruffle", "프릴 블라우스", 110, 1, "pure glam"], ["coat", "겨울 코트", 140, 1, "classic chic"], ["leather", "가죽 재킷", 180, 1, "chic hip"], ["stage", "무대 재킷", 240, 2, "glam"], ["sequin", "반짝이 재킷", 380, 3, "glam chic"]],
+    bottom: [["slim", "일자바지", 0, 0, "classic chic"], ["jogger", "조거 팬츠", 0, 0, "hip"], ["pleat", "주름치마", 0, 0, "classic cute", 1], ["jeans", "청바지", 40, 0, "hip pure"], ["aline", "단추 치마", 40, 0, "cute", 1], ["shorts", "반바지", 40, 0, "cute hip"], ["wide", "와이드 팬츠", 70, 0, "chic hip"], ["long", "롱스커트", 80, 0, "pure classic", 1], ["cargo", "카고 바지", 100, 1, "hip chic"], ["tutu", "풍성한 치마", 200, 2, "glam cute", 1]],
+    shoes: [["sneakers", "운동화", 0, 0, "hip cute"], ["loafers", "로퍼", 0, 0, "classic"], ["high", "하이탑", 50, 0, "hip"], ["boots", "발목 부츠", 90, 1, "chic"], ["stageboots", "무대 부츠", 200, 2, "glam"]],
+    head: [["none", "없음", 0, 0, ""], ["pin", "별 머리핀", 20, 0, "cute"], ["ribbon", "큰 리본", 30, 0, "cute pure"], ["cap", "야구 모자", 40, 0, "hip"], ["beanie", "비니", 40, 0, "hip cute"], ["flower", "꽃핀", 50, 0, "pure"], ["phones", "헤드폰", 60, 0, "hip"], ["beret", "베레모", 70, 0, "classic chic"], ["cat", "고양이 귀", 90, 1, "cute chic"], ["bunny", "토끼 귀", 90, 1, "cute"], ["crown", "왕관", 0, 0, "glam", 0, 6], ["halo", "천사 고리", 0, 0, "pure glam", 0, 12]],
+    eyes: [["none", "없음", 0, 0, ""], ["round", "동그란 안경", 30, 0, "classic cute"], ["square", "네모 안경", 30, 0, "classic chic"], ["mask", "마스크", 20, 0, "hip"], ["sticker", "별 스티커", 30, 0, "cute glam"], ["sun", "선글라스", 90, 1, "chic"], ["heart", "하트 안경", 0, 0, "cute glam", 0, 3]],
+    neck: [["none", "없음", 0, 0, ""], ["tie", "넥타이", 0, 0, "classic"], ["towel", "수건", 10, 0, "hip"], ["choker", "초커", 30, 0, "chic"], ["scarf", "목도리", 40, 0, "pure cute"], ["bowtie", "나비넥타이", 40, 0, "classic cute"], ["necklace", "별 목걸이", 90, 1, "glam pure"]],
+    bag: [["none", "없음", 0, 0, ""], ["cross", "크로스백", 40, 0, "classic cute"], ["backpack", "책가방", 40, 0, "cute hip"], ["balloon", "하트 풍선", 40, 0, "cute"], ["bear", "곰 인형", 60, 0, "cute"], ["bouquet", "꽃다발", 80, 0, "pure"], ["light", "별 응원봉", 100, 1, "glam hip"], ["guitar", "통기타", 160, 1, "hip classic"]],
+    back: [["none", "없음", 0, 0, ""], ["wings", "천사 날개", 0, 0, "pure glam", 0, 9], ["butterfly", "나비 날개", 0, 0, "glam cute", 0, 15]]
+  };
+  D.TINT = { pink: "cute", mint: "cute", white: "pure", sky: "pure", beige: "classic", navy: "classic", brown: "classic", teal: "classic", black: "chic", gray: "chic", red: "glam", purple: "glam", yellow: "hip", orange: "hip", green: "hip", blue: "hip" };
+  // 옷차림 묶음 (처음 옷 · 예전 기록 옮기기)
+  D.SET = {
+    uniform: function (g) { return { top: ["blazer", "teal", "plain"], bottom: [g ? "pleat" : "slim", "gray", g ? "check" : "plain"], shoes: ["loafers", "black"], neck: ["tie", "yellow"] }; },
+    practice: function () { return { top: ["hoodie", "yellow", "plain"], bottom: ["jogger", "black", "plain"], shoes: ["sneakers", "white"] }; },
+    casual: function (g) { return { top: ["knit", "sky", "plain"], bottom: [g ? "pleat" : "slim", g ? "white" : "beige", "plain"], shoes: ["sneakers", "red"] }; },
+    tee: function () { return { top: ["tee", "white", "plain"], bottom: ["jogger", "navy", "plain"], shoes: ["sneakers", "white"] }; },
+    denim: function () { return { top: ["denim", "blue", "plain"], bottom: ["slim", "black", "plain"], shoes: ["sneakers", "white"] }; },
+    coat: function () { return { top: ["coat", "beige", "plain"], bottom: ["slim", "brown", "plain"], shoes: ["loafers", "brown"], neck: ["scarf", "red"] }; },
+    white: function (g) { return { top: ["stage", "white", "plain"], bottom: [g ? "tutu" : "slim", "white", "plain"], shoes: ["stageboots", "white"] }; },
+    red: function () { return { top: ["stage", "red", "plain"], bottom: ["slim", "black", "plain"], shoes: ["stageboots", "black"] }; },
+    star: function (g) { return { top: ["sequin", "purple", "plain"], bottom: [g ? "tutu" : "slim", "purple", "plain"], shoes: ["stageboots", "white"] }; }
+  };
+  D.FIRST = [["casual", "포근한 니트"], ["practice", "노란 후드티"], ["uniform", "교복"], ["tee", "편한 티셔츠"]];
+  // 이달의 코디 대결: [제목, 설명, 느낌 둘, 꼭 있으면 좋은 칸, 색]
+  D.THEME = [["봄 소풍", "도시락 들고 꽃구경 가는 날", "cute pure", "bag", "pink"], ["공항 패션", "카메라가 기다리는 출국 날", "chic hip", "eyes", "black"], ["첫 방송 출근길", "팬들이 처음 보는 모습", "pure classic", "bag", "white"], ["록 페스티벌", "소리 지를 준비 됐나요?", "hip chic", "neck", "red"], ["도서관 데이트", "조용하지만 눈에 띄게", "classic pure", "eyes", "beige"], ["놀이공원", "하루 종일 뛰어놀 옷", "cute hip", "head", "yellow"], ["시상식 레드 카펫", "오늘 밤 가장 빛나는 사람", "glam chic", "neck", "red"], ["비 오는 날의 버스킹", "흐린 거리에 색을 더해요", "hip pure", "head", "sky"], ["겨울 첫눈", "눈송이가 어울리는 옷", "pure cute", "neck", "white"], ["거리 댄스 배틀", "춤추기 좋고 멋도 있게", "hip chic", "head", "orange"], ["학교 축제", "친구들이 깜짝 놀라게", "cute glam", "head", "purple"], ["가을 화보", "낙엽 색을 입어 보아요", "classic chic", "neck", "brown"], ["바닷가 뮤직비디오", "파도보다 시원하게", "pure hip", "eyes", "mint"], ["동화 속 주인공", "책에서 걸어 나온 것처럼", "glam cute", "back", "pink"], ["면접 보는 날", "단정함이 최고예요", "classic pure", "neck", "navy"], ["할로윈 파티", "아무도 못 알아보게", "glam chic", "eyes", "orange"], ["팬 미팅", "가까이서 봐도 예쁘게", "cute pure", "bag", "mint"], ["우주 콘셉트 앨범", "지구에 없는 스타일", "glam hip", "back", "purple"]];
+  D.CONW = { ballad: "pure classic", dance: "hip chic", perf: "glam chic", self: "hip pure", fresh: "cute pure" };
+  D.FRAME = [["cream", "크림", "#fff8ec"], ["yellow", "노랑", "#f5c518"], ["green", "초록", "#1d4948"], ["pink", "분홍", "#f9bcd2"], ["night", "밤하늘", "#22305e"], ["mint", "민트", "#86c1ab"]];
+  D.PCB = [["room", "내 방", 0], ["park", "공원", 0], ["vocal", "레슨실", 0], ["style", "분장실", 0], ["cafe", "분식집", 0], ["street", "밤거리", 0], ["sea", "바다", 1], ["stage", "무대", 1], ["tv", "방송국", 3], ["concert", "콘서트", 4], ["world", "공항", 6], ["party", "금빛 무대", 2]];
+  D.PCP = [["stand", "바르게"], ["hips", "허리 손"], ["wave", "인사"], ["shy", "수줍게"], ["cheer", "만세"], ["fight", "파이팅"], ["think", "생각"], ["d1", "춤 1"], ["d3", "춤 2"], ["sing2", "노래"]];
+  D.PCE = [["smile", "미소"], ["happy", "활짝"], ["fire", "자신감"], ["wow", "깜짝"], ["calm", "차분"], ["sad", "아련"]];
   D.TALENT = [["voice", "맑은 목소리", "기본기 · 테크닉이 빨리 늘어요", ["base", "tech"]], ["rhythm", "타고난 리듬감", "댄스 · 체력이 빨리 늘어요", ["dance", "body"]], ["aura", "눈에 띄는 분위기", "액팅 · 스타일링이 빨리 늘어요", ["act", "style"]], ["heart", "풍부한 감수성", "창작 · 인성이 빨리 늘어요", ["write", "kind"]]];
   D.NAMES = { girl: ["별이", "소리", "하나", "보라", "새봄"], boy: ["우주", "마루", "한빛", "바다", "겨울"] };
   D.RIVALS = ["모카", "제로", "콩이", "루나", "치즈", "번개", "구름"];
@@ -116,6 +154,6 @@
   D.SONG = { a: ["푸른", "달콤한", "한여름의", "마지막", "반짝이는", "비밀의", "새벽", "일곱 번째", "거꾸로", "은하", "하얀", "두근두근", "투명한", "꿈꾸는", "바람의"], b: ["우산", "편지", "주파수", "정류장", "나침반", "신호등", "회전목마", "비행기", "일기장", "소행성", "불꽃", "레모네이드", "발자국", "계단", "파도"] };
   D.PRAISE = ["표정이 정말 좋아졌어요.", "소리에 힘이 생겼어요.", "무대를 즐기는 게 보여요.", "지난번보다 훨씬 단단해졌어요."];
   // 기록장 (끝없이 단계가 오름)
-  D.REC = [["months", "함께한 달", "개월", [1, 6, 12, 24, 48, 96]], ["lesson", "받은 레슨", "번", [5, 20, 60, 150, 300, 600]], ["stage", "선 무대", "번", [1, 5, 15, 40, 80, 160]], ["perfect", "완벽! 판정", "개", [10, 50, 150, 400, 1000, 2500]], ["fans", "팬", "명", [50, 500, 5000, 50000, 500000, 5000000]], ["songs", "발표한 노래", "곡", [1, 5, 12, 25, 50, 100]], ["win", "1위 트로피", "개", [1, 3, 8, 20, 40, 80]], ["talk", "나눈 대화", "번", [3, 12, 36, 80, 160, 320]], ["cast", "키운 연습생", "명", [1, 2, 3, 4, 5, 5]], ["day", "놀러 온 날", "일", [1, 3, 7, 14, 30, 100]]];
+  D.REC = [["months", "함께한 달", "개월", [1, 6, 12, 24, 48, 96]], ["lesson", "받은 레슨", "번", [5, 20, 60, 150, 300, 600]], ["stage", "선 무대", "번", [1, 5, 15, 40, 80, 160]], ["perfect", "완벽! 판정", "개", [10, 50, 150, 400, 1000, 2500]], ["fans", "팬", "명", [50, 500, 5000, 50000, 500000, 5000000]], ["clothes", "모은 옷", "벌", [16, 22, 30, 40, 50, 60]], ["coord", "코디 대결 1등", "번", [1, 3, 6, 9, 12, 15]], ["photo", "찍은 포토카드", "장", [1, 5, 12, 24, 50, 100]], ["songs", "발표한 노래", "곡", [1, 5, 12, 25, 50, 100]], ["win", "1위 트로피", "개", [1, 3, 8, 20, 40, 80]], ["talk", "나눈 대화", "번", [3, 12, 36, 80, 160, 320]], ["cast", "키운 연습생", "명", [1, 2, 3, 4, 5, 5]], ["day", "놀러 온 날", "일", [1, 3, 7, 14, 30, 100]]];
   window.TraineeData = D;
 })();
