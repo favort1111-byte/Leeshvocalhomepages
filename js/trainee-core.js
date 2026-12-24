@@ -1,0 +1,125 @@
+// 아이돌 연습생 키우기 — 규칙과 계산 (화면 없음). 결말 없이 계속 이어지는 게임 (원장님 2026-12-24).
+(function (root) {
+  "use strict";
+  var D = root.TraineeData, C = {};
+  var rnd = function () { return C.random ? C.random() : Math.random(); };
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function pick(a) { return a[Math.floor(rnd() * a.length)]; }
+  C.clamp = clamp; C.pick = pick;
+  C.KEYS = D.STATS.map(function (s) { return s[0]; });
+  C.NAME = {}; D.STATS.forEach(function (s) { C.NAME[s[0]] = s[1]; });
+
+  C.trainee = function (o) {
+    var st = {}; C.KEYS.forEach(function (k) { st[k] = 12 + Math.floor(rnd() * 8); });
+    var tal = D.TALENT.filter(function (t) { return t[0] === o.talent; })[0] || D.TALENT[0];
+    tal[3].forEach(function (k) { st[k] += 14; });
+    return { name: o.name, girl: !!o.girl, hair: o.hair, color: o.color, talent: tal[0], outfit: "casual", owned: ["uniform", "practice", "casual"], birth: o.birth || 1 + Math.floor(rnd() * 12),
+      st: st, stress: 10, throat: 90, bond: 20, fan: 0, rank: 0, comp: "", team: "", months: 0, done: {}, ev: {}, songs: [], song: 0, tried: -1, talked: -1, album: -9, hist: [] };
+  };
+  C.fresh = function (t) { return { v: 1, year: 1, month: 3, n: 0, coins: 180, cast: [t], cur: 0, rec: {}, seen: {}, gear: {}, day: { d: "", k: 0, m: {}, got: {} }, flag: {} }; };
+  C.cap = function (T) { return D.rank(T.rank).cap; };
+  C.fanScale = function (r) { return r < 9 ? [1, 1, 2, 4, 14, 50, 170, 500, 1600][r] : 1600 * Math.pow(1.25, r - 8); };
+  C.cost = function (T, a) { var c = D.ACTS[a].c; return c < 0 ? -Math.round(-c * (1 + .25 * T.rank)) : Math.round(c * (1 + .35 * T.rank)); };
+  C.open = function (T, a) { return T.rank >= (D.ACTS[a].r || 0); };
+  C.maxCast = function (S) { var r = Math.max.apply(null, S.cast.map(function (t) { return t.rank; })); return 1 + (r >= 3) + (r >= 4) + (r >= 5) + (r >= 7); };
+  C.rec = function (S, k, n) { S.rec[k] = (S.rec[k] || 0) + (n === undefined ? 1 : n); };
+  C.recMax = function (S, k, n) { S.rec[k] = Math.max(S.rec[k] || 0, n); };
+
+  C.mult = function (S, T, k) {
+    var cap = C.cap(T), v = T.st[k], m = 1 + .3 * T.rank + T.bond / 500, q = v / cap;
+    var tal = D.TALENT.filter(function (t) { return t[0] === T.talent; })[0]; if (tal && tal[3].indexOf(k) >= 0) m *= 1.18;
+    var co = D.COMP.filter(function (c) { return c.id === T.comp; })[0]; if (co && co.k.indexOf(k) >= 0) m *= 1.12;
+    D.SHOP.gear.forEach(function (g) { if (g[2].indexOf(k) >= 0) m *= 1 + .04 * (S.gear[g[0]] || 0); });
+    S.cast.forEach(function (o) { if (o !== T && o.rank > T.rank) m *= 1.04; });
+    return m * (q >= 1 ? 0 : q > .9 ? .35 : q > .75 ? .65 : 1);
+  };
+  C.add = function (S, T, k, n) { if (n > 0) n *= C.mult(S, T, k); var b = T.st[k]; T.st[k] = clamp(b + n, 0, C.cap(T)); return T.st[k] - b; };
+
+  // 한 칸(열흘) = 다섯 번
+  C.tick = function (S, T, id) {
+    var a = D.ACTS[id], out = { ok: true, up: {} }, p = .9 - T.stress / 170 - (a.t < 0 && T.throat < 25 ? .3 : 0) + T.st.body / C.cap(T) * .08, k;
+    if (!a.rest) out.ok = rnd() < clamp(p, .15, .97);
+    var q = out.ok ? 1 : .25;
+    for (k in a.g) { var d = C.add(S, T, k, a.g[k] / 5 * q); if (d > 0) out.up[k] = d; }
+    T.stress = clamp(T.stress + a.s / 5 * (a.s > 0 && !out.ok ? 1.25 : 1) * (a.s > 0 ? 1 - T.st.body / C.cap(T) * .3 : 1), 0, 100);
+    T.throat = clamp(T.throat + a.t / 5, 0, 100);
+    if (a.f) { var skill = (T.st.base + T.st.style + T.st.act + T.st.conf) / 4 / C.cap(T), f = a.f / 5 * q * (.5 + skill) * C.fanScale(T.rank); T.fan += f; out.fan = f; }
+    out.say = pick(out.ok || !a.no.length ? a.ok : a.no);
+    return out;
+  };
+  C.begin = function (S, T, id) { var c = C.cost(T, id); if (c < 0) S.coins += c; T.done[id] = (T.done[id] || 0) + 1; if (D.ACTS[id].cat === 0) C.rec(S, "lesson"); };
+  C.finish = function (S, T, id, okN) { var c = C.cost(T, id), got = 0; if (c > 0) { got = Math.round(c * (.5 + okN / 10)); S.coins += got; } return got; };
+
+  C.fx = function (S, T, fx) {
+    var out = [], k;
+    for (k in fx) {
+      var v = fx[k], b;
+      if (k === "s") { b = T.stress; T.stress = clamp(b + v, 0, 100); out.push(["스트레스", Math.round(T.stress - b), 1]); }
+      else if (k === "t") { b = T.throat; T.throat = clamp(b + v, 0, 100); out.push(["목 상태", Math.round(T.throat - b)]); }
+      else if (k === "c") { v = Math.round(v * (1 + .3 * T.rank)); b = S.coins; S.coins = Math.max(0, b + v); out.push(["코인", S.coins - b]); }
+      else if (k === "b") { b = T.bond; T.bond = clamp(b + v, 0, 100); out.push(["믿음", Math.round(T.bond - b)]); }
+      else if (k === "f") { v = Math.round(v * C.fanScale(T.rank)); T.fan += v; out.push(["팬", v]); }
+      else { out.push([C.NAME[k], Math.round(C.add(S, T, k, v))]); }
+    }
+    return out.filter(function (x) { return x[1]; });
+  };
+
+  // 다음 달로. 다른 연습생들은 알아서 조금씩 연습
+  C.next = function (S) {
+    S.n++; S.month++; if (S.month > 12) { S.month = 1; S.year++; }
+    S.cast.forEach(function (T, i) {
+      T.months++;
+      if (i !== S.cur) {
+        C.KEYS.slice().sort(function (a, b) { return T.st[a] - T.st[b]; }).slice(0, 3).forEach(function (k) { C.add(S, T, k, 6); });
+        T.stress = clamp(T.stress - 22, 0, 100); T.throat = clamp(T.throat + 30, 0, 100); T.fan += 6 * C.fanScale(T.rank);
+      } else { T.throat = clamp(T.throat + 6, 0, 100); T.stress = clamp(T.stress - 3, 0, 100); }
+    });
+    var pay = 50; S.cast.forEach(function (T) { pay += T.rank * 14 + Math.min(T.song, 20) * 4 * (T.rank >= 3 ? 1 : 0); });
+    S.coins += pay; C.rec(S, "months"); C.recMax(S, "fans", Math.round(S.cast.reduce(function (a, t) { return a + t.fan; }, 0))); C.recMax(S, "cast", S.cast.length);
+    return pay;
+  };
+  C.event = function (S, T) {
+    var L = D.EV.filter(function (e) { return e.w(S, T) && !(S.n - (T.ev[e.id] === undefined ? -99 : T.ev[e.id]) < 14); });
+    if (!L.length) return null;
+    var e = pick(L); T.ev[e.id] = S.n; return e;
+  };
+
+  C.ratio = function (T, w) { var s = 0, t = 0, k, cap = C.cap(T); for (k in w) { s += w[k] * Math.min(1, T.st[k] / cap); t += w[k]; } return s / t; };
+  C.FOUR = { base: 1, tech: 1, act: 1, style: 1 };
+  C.PASS = 68;
+  // 무대 점수: con 콘셉트, mini 0~1 (무대 게임)
+  C.stage = function (S, T, con, mini) {
+    var c = D.CON.filter(function (x) { return x.id === con; })[0], b = C.ratio(T, c.w) * .65 + C.ratio(T, C.FOUR) * .35;
+    var p = { skill: b * 82, wear: c.of.indexOf(T.outfit) >= 0 ? 6 : (T.outfit === "white" || T.outfit === "red" || T.outfit === "star") ? 3 : 0, body: (T.throat - 50) / 50 * 4 - Math.max(0, T.stress - 50) / 50 * 7, heart: T.st.conf / C.cap(T) * 4, play: mini * 16 - 3, luck: rnd() * 5 - 2 };
+    p.total = clamp(Math.round(p.skill + p.wear + p.body + p.heart + p.play + p.luck), 0, 100);
+    return p;
+  };
+  C.guess = function (T, con) { // 준비 정도 (무대 게임 · 운 빼고)
+    var c = D.CON.filter(function (x) { return x.id === con; })[0], b = C.ratio(T, c.w) * .65 + C.ratio(T, C.FOUR) * .35;
+    return b * 82 + (c.of.indexOf(T.outfit) >= 0 ? 6 : 0) + (T.throat - 50) / 50 * 4 - Math.max(0, T.stress - 50) / 50 * 7 + T.st.conf / C.cap(T) * 4 + 6;
+  };
+  C.canUp = function (S, T) { var R = D.rank(T.rank); return { fan: T.fan >= R.fan, fresh: T.tried !== S.n, need: R.fan }; };
+  C.pass = function (S, T) { T.rank++; T.fan = Math.max(T.fan, D.rank(T.rank - 1).fan * 1.1); var c = 100 + 60 * T.rank; S.coins += c; T.bond = clamp(T.bond + 5, 0, 100); C.recMax(S, "fans", Math.round(T.fan)); return c; };
+
+  C.eval4 = function (S, T, mini) {
+    var cap = C.cap(T), r = ["base", "tech", "act", "style"].map(function (k) { return clamp(Math.round(T.st[k] / cap * 8.4 + mini * 2 + rnd() * 1.2 - (T.stress > 70 ? 1 : 0)), 1, 10); });
+    var tot = r[0] + r[1] + r[2] + r[3], names = D.RIVALS.slice(), all = [];
+    names.forEach(function (n, i) { all.push([n, clamp(Math.round(12 + i * 3.4 + rnd() * 6), 8, 39)]); });
+    var place = 1 + all.filter(function (x) { return x[1] > tot; }).length, coin = [160, 110, 80, 55, 45, 35, 30, 25][place - 1];
+    S.coins += Math.round(coin * (1 + .3 * T.rank));
+    return { four: r, total: tot, place: place, coin: Math.round(coin * (1 + .3 * T.rank)) };
+  };
+  C.title = function () { return pick(D.SONG.a) + " " + pick(D.SONG.b); };
+  C.release = function (S, T, con, title, mini) {
+    var p = C.stage(S, T, con, mini), x = p.total, pos = x >= 88 ? 1 : Math.max(2, Math.round(2 + Math.pow((88 - x) / 60, 1.3) * 90)); pos = Math.min(pos, 100);
+    var f = Math.round((160 + x * 3) * C.fanScale(T.rank)), c = Math.round((60 + (100 - pos) * 1.6) * (1 + .3 * T.rank));
+    T.fan += f; S.coins += c; T.song++; T.album = S.n; T.songs.unshift({ t: title, c: con, p: pos, y: S.year, m: S.month }); T.songs = T.songs.slice(0, 40);
+    T.stress = clamp(T.stress + 10, 0, 100); T.throat = clamp(T.throat - 10, 0, 100);
+    C.rec(S, "songs"); if (pos === 1) C.rec(S, "win");
+    return { pos: pos, fan: f, coin: c, total: x };
+  };
+  C.gearCost = function (S, id) { return Math.round(90 * Math.pow(1.55, S.gear[id] || 0)); };
+  C.recLv = function (S, r) { var v = S.rec[r[0]] || 0, L = r[3], i = 0; while (i < L.length && v >= L[i]) i++; if (i === L.length && r[0] !== "cast") { var g = L[L.length - 1] * 2; while (v >= g) { i++; g *= 2; } return { lv: i, next: g, v: v }; } return { lv: i, next: L[i], v: v }; };
+  root.TraineeCore = C;
+  if (typeof module !== "undefined") module.exports = C;
+})(typeof window !== "undefined" ? window : globalThis);
