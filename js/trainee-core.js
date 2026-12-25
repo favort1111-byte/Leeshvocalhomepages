@@ -48,7 +48,7 @@
   };
   // 예전 기록(옷 한 벌씩) 옮기기
   C.fix = function (S) {
-    S.own = S.own || {}; S.album = S.album || [];
+    S.own = S.own || {}; S.album = S.album || []; S.boost = S.boost || 0; S.real = S.real || {};
     S.cast.forEach(function (T) {
       if (!T.wear) { (T.owned || []).forEach(function (o) { var q = D.SET[o] && D.SET[o](T.girl), k; for (k in q || {}) if (C.item(k, q[k][0])[2]) S.own[k + "." + q[k][0]] = 1; }); T.wear = C.fullWear((D.SET[T.outfit] || D.SET.casual)(T.girl)); }
       T.wear = C.fullWear(T.wear); T.looks = T.looks || []; T.eye = T.eye || D.EYE[0][0]; T.skin = T.skin || 0; T.make = T.make || "none"; T.hl = T.hl || "none"; delete T.outfit; delete T.owned;
@@ -72,6 +72,14 @@
     S.cast.forEach(function (o) { if (o !== T && o.rank > T.rank) m *= 1.04; });
     return m * (q >= 1 ? 0 : q > .9 ? .35 : q > .75 ? .65 : 1);
   };
+  // 진짜 활동 보너스: items = [{ k: 종류, id: 한 번만 받게 하는 이름, n: 날짜 글 }]
+  C.boost = function (S) { return S.boost > 0 ? D.BOOST : 1; };
+  C.realNew = function (S, items) { return (items || []).filter(function (x) { return !S.real[x.id]; }); };
+  C.realTake = function (S, T, x) {
+    var R = D.REAL.filter(function (r) { return r[0] === x.k; })[0]; if (!R || S.real[x.id]) return null;
+    S.real[x.id] = 1; S.boost += R[2]; C.rec(S, "real"); var fx = { c: R[3] }, k; for (k in R[4]) fx[k] = R[4][k];
+    return { fx: C.fx(S, T, fx), months: R[2] };
+  };
   C.add = function (S, T, k, n) { if (n > 0) n *= C.mult(S, T, k); var b = T.st[k]; T.st[k] = clamp(b + n, 0, C.cap(T)); return T.st[k] - b; };
 
   // 한 칸(열흘) = 다섯 번
@@ -79,10 +87,10 @@
     var a = D.ACTS[id], out = { ok: true, up: {} }, p = .9 - T.stress / 170 - (a.t < 0 && T.throat < 25 ? .3 : 0) + T.st.body / C.cap(T) * .08, k;
     if (!a.rest) out.ok = rnd() < clamp(p, .15, .97);
     var q = out.ok ? 1 : .25;
-    for (k in a.g) { var d = C.add(S, T, k, a.g[k] / 5 * q); if (d > 0) out.up[k] = d; }
+    for (k in a.g) { var d = C.add(S, T, k, a.g[k] / 5 * q * C.boost(S)); if (d > 0) out.up[k] = d; }
     T.stress = clamp(T.stress + a.s / 5 * (a.s > 0 && !out.ok ? 1.25 : 1) * (a.s > 0 ? 1 - T.st.body / C.cap(T) * .3 : 1), 0, 100);
     T.throat = clamp(T.throat + a.t / 5, 0, 100);
-    if (a.f) { var skill = (T.st.base + T.st.style + T.st.act + T.st.conf) / 4 / C.cap(T), f = a.f / 5 * q * (.5 + skill) * C.fanScale(T.rank); T.fan += f; out.fan = f; }
+    if (a.f) { var skill = (T.st.base + T.st.style + T.st.act + T.st.conf) / 4 / C.cap(T), f = a.f / 5 * q * (.5 + skill) * C.fanScale(T.rank) * C.boost(S); T.fan += f; out.fan = f; }
     out.say = pick(out.ok || !a.no.length ? a.ok : a.no);
     return out;
   };
@@ -105,7 +113,7 @@
 
   // 다음 달로. 다른 연습생들은 알아서 조금씩 연습
   C.next = function (S) {
-    S.n++; S.month++; if (S.month > 12) { S.month = 1; S.year++; }
+    S.n++; S.month++; if (S.boost > 0) S.boost--; if (S.month > 12) { S.month = 1; S.year++; }
     S.cast.forEach(function (T, i) {
       T.months++;
       if (i !== S.cur) {

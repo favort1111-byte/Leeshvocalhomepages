@@ -78,7 +78,7 @@
     if (!S) { root.classList.add("is-title"); return; }
     root.classList.remove("is-title");
     var tr = T(), R = D.rank(tr.rank);
-    top.appendChild(h("div", { class: "tr__date" }, h("b", { text: S.year + "년째 " + S.month + "월" }), h("span", { text: R.n })));
+    top.appendChild(h("div", { class: "tr__date" }, h("b", { text: S.year + "년째 " + S.month + "월" }), h("span", { text: R.n }), S.boost ? h("em", { text: "부스터 " + S.boost + "달" }) : null));
     top.appendChild(h("dl", {}, h("div", {}, h("dt", { text: "코인" }), h("dd", { text: num(S.coins) })), h("div", {}, h("dt", { text: "팬" }), h("dd", { text: num(tr.fan) }))));
     side.appendChild(h("div", { class: "tr__name" }, h("b", { text: tr.name }), h("span", { text: tr.team || (tr.comp ? D.COMP.filter(function (c) { return c.id === tr.comp; })[0].n : "이송희보컬레슨") })));
     side.appendChild(h("div", { class: "tr__state" }, bar("s", tr.stress, 100, tr.stress > 65 ? "is-red" : "is-pink", "스트레스"), bar("t", tr.throat, 100, tr.throat < 35 ? "is-red" : "is-blue", "목 상태"), bar("b", tr.bond, 100, "is-yellow", "믿음")));
@@ -182,9 +182,28 @@
         btn([h("b", { text: "가게" }), h("small", { text: "간식 · 장비" })], function () { shop("snack"); }),
         btn([h("b", { text: "능력치" }), h("small", { text: "막대로 보기" })], statView, "tr__only"),
         btn([h("b", { text: "연습생" }), h("small", { text: S.cast.length + "명 / " + C.maxCast(S) + "명" })], castView, S.cast.length < C.maxCast(S) ? "is-hot" : ""),
+        btn([h("b", { text: "진짜 활동" }), h("small", { text: C.realNew(S, REAL).length ? "선물 받기 " + C.realNew(S, REAL).length : S.boost ? "부스터 " + S.boost + "달" : "더 빨리 크기" })], realView, C.realNew(S, REAL).length ? "is-hot" : ""),
         btn([h("b", { text: "오늘 할 일" }), h("small", { text: mdone ? "선물 받기 " + mdone : "매일 새로" })], dayView, mdone ? "is-hot" : ""),
         btn([h("b", { text: "기록장" }), h("small", { text: "지금까지" })], recView),
         btn([h("b", { text: "게임하는 법" }), h("small", { text: "다시 보기" })], function () { howView(home); }, "is-long")));
+  }
+  /* ---------- 진짜 활동 보너스 ---------- */
+  // 홈페이지에서는 window.TraineeReal()이 이 학생의 기록을 [{ k, id, n }]으로 줌. 미리보기(data-demo)는 눌러서 시험
+  var REAL = [], demo = root.hasAttribute("data-demo");
+  if (window.TraineeReal) window.TraineeReal().then(function (L) { REAL = L || []; }).catch(function () {});
+  function realView() {
+    var list = C.realNew(S, REAL);
+    put(title("진짜 활동 보너스", "게임만 해도 끝까지 키울 수 있어요. 학원에서 진짜로 한 일이 있으면 더 빨리 커요."),
+      h("p", { class: "tr__mood", text: S.boost ? "성장 부스터 " + S.boost + "달 남음 · 능력치와 팬이 " + D.BOOST + "배로 늘어요" : "지금은 부스터가 없어요" }),
+      list.length ? h("div", { class: "tr__acts is-real" }, list.map(function (x) { var R = D.REAL.filter(function (r) { return r[0] === x.k; })[0]; return btn([h("b", { text: R[1] }), h("small", { text: x.n || "" }), h("em", { class: "is-get", text: "선물 받기" })], function () { take(x); }, "is-act is-hot"); })) : null,
+      h("ul", { class: "tr__how" }, D.REAL.map(function (R) { return h("li", {}, h("b", { text: R[1] }), h("p", { text: "부스터 " + R[2] + "달 · 코인 " + num(R[3] * (1 + .3 * T().rank)) + (R[0] === "eval" ? " · 월말평가 능력치" : R[0] === "visit" ? " · 자신감 · 팬" : "") }), h("small", { text: R[5] }),
+        demo ? btn("했다고 해 보기", function () { take({ k: R[0], id: "demo:" + R[0] + ":" + (S.rec.real || 0) + ":" + Date.now() }); }, "is-ghost") : null); })),
+      demo ? h("p", { class: "tr__hint", text: "미리보기라서 버튼으로 시험해요. 홈페이지에 올리면 학생 기록을 보고 저절로 들어와요." }) : null);
+  }
+  async function take(x) {
+    var R = D.REAL.filter(function (r) { return r[0] === x.k; })[0], g = C.realTake(S, T(), x); if (!g) return realView();
+    save(); hud(); sfx("big"); show(x.k === "eval" || x.k === "visit" ? "stage" : "room", { pose: "cheer", expr: "happy" });
+    await say("원장님", "‘" + R[1] + "’ 정말 잘했어요! " + josa(T().name, "이도", "도") + " 힘이 나서 " + g.months + "달 동안 더 빨리 자라요.", { fx: g.fx }); room(); realView();
   }
   function statView() { hud(); var c = side.cloneNode(true); c.className = "tr__side is-in"; put(title(T().name + "의 능력치"), c); }
 
