@@ -111,7 +111,15 @@
     if (old) old.cast.slice(0, 1).forEach(function (x) { var l = look(x), k; for (k in l) view.who[k] = l[k]; delete view.who.outfit; });
     put(h("div", { class: "tr__open" }, h("h1", {}, "아이돌 ", h("br"), "연습생 키우기"), h("p", { text: "당신은 트레이너. 한 달 일정을 짜서 연습생을 데뷔시키고, 월드 스타를 지나 끝없는 레전드로 키워 주세요." }),
       h("div", { class: "tr__row" }, old ? btn("이어서 하기 · " + old.cast[old.cur].name + ", " + old.year + "년째 " + old.month + "월", function () { S = old; music(true); start(); }, "is-main") : btn("시작하기", function () { music(true); create(true); }, "is-main"),
-        old ? btn("처음부터 새로", function () { confirmBox("지금 키운 기록이 모두 지워져요. 정말 새로 시작할까요?", "새로 시작", function () { S = null; music(true); create(true); }, titleView); }, "is-ghost") : null)));
+        old ? btn("처음부터 새로", function () { confirmBox("지금 키운 기록이 모두 지워져요. 정말 새로 시작할까요?", "새로 시작", function () { S = null; music(true); create(true); }, titleView); }, "is-ghost") : null,
+        btn("게임하는 법", function () { howView(titleView); }))));
+  }
+  function howView(back, i) {
+    i = i || 0;
+    put(title("게임하는 법", "한 달씩 일정을 짜서 연습생을 키우는 게임이에요.", back),
+      h("div", { class: "tr__tabs", role: "group", "aria-label": "설명 고르기" }, D.HOW.map(function (x, n) { return btn(x[0], function () { howView(back, n); }, "is-seg" + (n === i ? " is-on" : "")); })),
+      h("ol", { class: "tr__how" }, D.HOW[i][1].map(function (x) { return h("li", {}, h("b", { text: x[0] }), h("p", { text: x[1] })); })),
+      h("div", { class: "tr__foot" }, i + 1 < D.HOW.length ? btn("다음: " + D.HOW[i + 1][0], function () { howView(back, i + 1); }, "is-main") : btn("알겠어요", back, "is-main")));
   }
   function confirmBox(tx, yes, go, back) { put(h("div", { class: "tr__talk" }, h("p", { class: "tr__say", text: tx }), h("div", { class: "tr__foot" }, btn(yes, go, "is-choice"), btn("아니요", back, "is-choice")))); }
 
@@ -144,6 +152,7 @@
     if (first) {
       await say("원장님", "그럼요. 매달 일정 세 칸을 정해 주세요. 레슨을 받으면 능력치가 자라고, 너무 무리하면 스트레스가 쌓이고 목이 상해요.");
       await say("원장님", "3 · 6 · 9 · 12월에는 월말평가가 있어요. 준비가 되면 오디션에 도전해서 등급을 올려요. 떨어져도 괜찮아요. 다음 달에 또 보면 되니까요!");
+      await say("원장님", "‘꾸미기’에서 옷과 머리도 마음껏 바꿔 보세요. 모르는 게 있으면 언제든 ‘게임하는 법’을 눌러요.");
     } else await say("me", "선배님처럼 되고 싶어요. 잘 부탁드립니다!");
     save(); start();
   }
@@ -174,7 +183,8 @@
         btn([h("b", { text: "능력치" }), h("small", { text: "막대로 보기" })], statView, "tr__only"),
         btn([h("b", { text: "연습생" }), h("small", { text: S.cast.length + "명 / " + C.maxCast(S) + "명" })], castView, S.cast.length < C.maxCast(S) ? "is-hot" : ""),
         btn([h("b", { text: "오늘 할 일" }), h("small", { text: mdone ? "선물 받기 " + mdone : "매일 새로" })], dayView, mdone ? "is-hot" : ""),
-        btn([h("b", { text: "기록장" }), h("small", { text: "지금까지" })], recView)));
+        btn([h("b", { text: "기록장" }), h("small", { text: "지금까지" })], recView),
+        btn([h("b", { text: "게임하는 법" }), h("small", { text: "다시 보기" })], function () { howView(home); }, "is-long")));
   }
   function statView() { hud(); var c = side.cloneNode(true); c.className = "tr__side is-in"; put(title(T().name + "의 능력치"), c); }
 

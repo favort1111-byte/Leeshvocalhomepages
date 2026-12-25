@@ -84,6 +84,7 @@
     (S[name] || S.room)(c, function (x, y, s, extra) {
       var p = {}, q; for (q in who) p[q] = who[q];
       if (extra === "head") { p.pose = "stand"; p.outfit = "pajama"; p.expr = "sleep"; p.noShadow = true; c.save(); c.beginPath(); c.rect(-60, -46, 120, 78); c.clip(); p.x = 0; p.y = 193; p.scale = 1; p.t = 1; p.still = true; A.char(c, p); c.restore(); return; }
+      if (extra && extra.outfit && !extra.wear) { p.wear = null; p.make = p.hl = "none"; p.skin = 0; p.eye = undefined; }
       if (extra) for (q in extra) p[q] = extra[q];
       p.x = x; p.y = y; p.scale = s * (o && o.zoom || 1); p.t = t; A.char(c, p);
     }, S.o);
