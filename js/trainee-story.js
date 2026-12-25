@@ -9,7 +9,9 @@
     kong: { n: "콩이", girl: true, hair: "bun", color: "honey", eye: "#6e4650", s: .86, wear: W(["hoodie", "green", "plain"], ["jogger", "beige", "plain"], ["sneakers", "yellow"], { bag: ["backpack", "orange"] }) },
     zero: { n: "제로", girl: false, hair: "wolf", color: "ash", eye: "#3b62b5", s: 1.03, wear: W(["hoodie", "black", "plain"], ["wide", "gray", "plain"], ["high", "black"], { head: ["phones", "white"] }) },
     haru: { n: "하루", girl: true, hair: "braid", color: "navy", eye: "#2a2b3d", s: .98, wear: W(["blazer", "teal", "plain"], ["pleat", "gray", "check"], ["loafers", "black"], { eyes: ["round", "brown"], neck: ["tie", "yellow"] }) },
-    boss: { n: "원장님", girl: true, hair: "wave", color: "brown", eye: "#6e4650", s: 1.07, wear: W(["cardigan", "teal", "plain"], ["slim", "black", "plain"], ["loafers", "brown"], { neck: ["necklace", "yellow"] }) }
+    boss: { n: "원장님", girl: true, hair: "wave", color: "brown", eye: "#6e4650", s: 1.07, wear: W(["cardigan", "teal", "plain"], ["slim", "black", "plain"], ["loafers", "brown"], { neck: ["necklace", "yellow"] }) },
+    dan: { n: "단이", girl: true, hair: "pony", color: "black", eye: "#3a2a2a", s: .78, wear: W(["sweat", "yellow", "plain"], ["jogger", "navy", "plain"], ["sneakers", "white"], {}) },
+    rio: { n: "리오", girl: false, hair: "curl", color: "honey", eye: "#3b7a62", s: 1, wear: W(["tee", "white", "stripe"], ["wide", "beige", "plain"], ["sneakers", "blue"], { bag: ["guitar", "brown"] }) }
   };
   var TR = { bold: "당당함", steady: "꾸준함", warm: "다정함" };
 

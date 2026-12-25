@@ -277,12 +277,12 @@
       else if (q.feed) await API.feed(q.feed[0], q.feed[1], q.feed[2], null);
       else if (q.why) await whyView(x); else await say(q[0], tx(q[1]), { fx: i === L2.length - 1 ? fx : null }); }
   }
-  function whyView(x) { return new Promise(function (d) { put(h("div", { class: "tr__recap" }, h("h2", { text: "그날의 무대를 만든 것" }), h("dl", {}, (x.v.why || []).map(function (w) { return h("div", {}, h("dt", { text: w[0] }), h("dd", { text: (w[1] > 0 ? "+" : "−") + Math.abs(w[1]) })); }), h("div", {}, h("dt", { text: "노래 실력과 합친 점수" }), h("dd", { text: x.v.score + "점" }))), h("p", { class: "tr__hint", text: "한 달 동안 고른 것들이에요. 다르게 골랐다면 점수도, 결과도 달라졌어요." }), btn("다음", d, "is-main"))); }); }
+  function whyView(x) { return new Promise(function (d) { put(h("div", { class: "tr__recap" }, h("h2", { text: "그날의 무대를 만든 것" }), h("dl", {}, (x.v.why || []).map(function (w) { return h("div", {}, h("dt", { text: w[0] }), h("dd", { text: (w[1] > 0 ? "+" : "−") + Math.abs(w[1]) })); }), h("div", {}, h("dt", { text: "노래 실력과 합친 점수" }), h("dd", { text: x.v.score + "점" }))), h("p", { class: "tr__hint", text: x.v.whyT || "한 달 동안 고른 것들이에요. 다르게 골랐다면 점수도, 결과도 달라졌어요." }), btn("다음", d, "is-main"))); }); }
   async function dailyRun() {
     var l = S.life, LL = DL.L, x = LL.ctx(S, topTrait()), i, k;
     if (!l.plan) { l.plan = LL.plan(l, x); l.i = 0; save(); if (demo) try { localStorage.setItem(KEY + "_day", JSON.stringify(S)); } catch (e) { } }
     if (l.i === 0) {
-      show("black", {}); await chapCard((l.n <= 30 ? "1장 · " : "") + l.n + "일째", tx(DL.NODE[l.plan[0]].a), "", "시작");
+      show("black", {}); await chapCard(LL.chap(l.n) + " · " + l.n + "일째", tx(DL.NODE[l.plan[0]].a), "", "시작");
       if (l.night) { var top = topTrait(), M = DL.MORN[l.night]; show("room", { expr: l.night === "late" ? "tired" : "smile", pose: "stand" }); await say("", M[(l.h[l.night] - 1) % M.length]); await say("me", DL.SAY[l.night][top]); }
     }
     while (l.i < l.plan.length) { await scene1(l.plan[l.i], x); l.i++; x = LL.ctx(S, topTrait()); save(); }
@@ -311,13 +311,13 @@
     if (e.act) { for (g in r1) r0[g] = r1[g]; e.act(x); for (g in r1) if (r1[g] !== r0[g]) { dr[g] = r1[g] - r0[g]; r1[g] = r0[g]; } remember({ r: dr }); }
     var fx = e.fx ? C.fx(S, T(), e.fx) : null; hud(); view.who.expr = e.fx && (e.fx.conf < 0 || e.fx.s > 7) ? "tired" : e.t ? "smile" : view.who.expr;
     await lines(Q.c[i][2], x, fx);
-    if (e.badge) { var P2 = { solo: "혼자서도 빛나는", duo: "둘이라 더 큰", zero: "기타와 걷는", spring: "봄을 기다리는" }[x.v.path] || "문을 연", T2 = { bold: "목소리", steady: "발걸음", warm: "불빛" }[topTrait()]; T().nick = P2 + " " + T2; await chapCard("1장이 끝났어요. 새 별명", "“" + T().nick + "”", "고른 길과 가장 많이 보인 모습으로 정해졌어요.", "다음", "is-badge"); await diaryView(1); }
+    if (e.badge) { T().nick = DL.L.nick(e.badge, x.v, topTrait()); await chapCard(e.badge + "장 ‘" + DL.CHAP[e.badge - 1] + "’이 끝났어요. 새 별명", "“" + T().nick + "”", "고른 길과 가장 많이 보인 모습으로 정해졌어요." + (e.badge < 12 ? " 다음 장: " + DL.CHAP[e.badge] : " 이야기는 두 번째 해로 이어져요."), "다음", "is-badge"); await diaryView(1); }
   }
   // 고른 것 일기: 무엇을 골라서 무엇이 생겼는지, 안 가 본 갈래가 몇 개인지
   function diaryView(wait1) {
-    var l = S.life, F = DL.L.forks(l), Y = l.log.slice().reverse().slice(0, 60);
+    var l = S.life, F = DL.L.forks(l), Y = l.log.filter(function (g) { return !wait1 || g.n > l.n - 30; }).reverse().slice(0, 60);
     return new Promise(function (d) {
-      put(wait1 ? h("div", { class: "tr__title" }, h("h2", { text: "한 달 동안 고른 것" })) : title("고른 것 일기", "고른 것마다 다음 이야기가 달라져요. 지금까지 본 갈래 " + F[0] + "개, 아직 못 본 갈래 " + (F[1] - F[0]) + "개"),
+      put(wait1 ? h("div", { class: "tr__title" }, h("h2", { text: "이번 장에서 고른 것" })) : title("고른 것 일기", "고른 것마다 다음 이야기가 달라져요. 지금까지 본 갈래 " + F[0] + "개, 아직 못 본 갈래 " + (F[1] - F[0]) + "개"),
         Y.length ? h("ol", { class: "tr__diary" }, Y.map(function (g) { var Q = DL.NODE[g.id], b = typeof g.from === "number" ? g.from > 0 && DL.L.at(l, g.from) : null, no = Q.c.filter(function (c, n) { return n !== g.k; }).map(function (c) { return tx(c[0]); });
           return h("li", {}, h("small", { text: g.n + "일째" + (b ? " · " + b.n + "일째에 고른 것 때문에" : "") }), h("b", { text: tx(Q.a) }), h("p", { text: tx(Q.c[g.k][0]) }), h("span", { text: "안 고른 길: " + no.join(" / ") })); })) : h("p", { class: "tr__hint", text: "아직 고른 것이 없어요. ‘오늘의 이야기’를 시작해 보세요." }),
         h("div", { class: "tr__foot" }, btn(wait1 ? "다음" : "방으로", wait1 ? d : home, "is-main")));
@@ -330,7 +330,7 @@
   }
   function remember(e, mem) {
     var s = S.story, k; if (!e) e = {}; if (e.t) { s.t[e.t]++; fly(ST.TR[e.t] + " ▲"); }
-    for (k in e.r || {}) { s.r[k] += e.r[k]; (function (k, v) { setTimeout(function () { fly(ST.CAST[k].n + (v > 0 ? " 마음 ▲" : " 마음 ▼"), v < 0); }, 350); })(k, e.r[k]); }
+    for (k in e.r || {}) { s.r[k] = (s.r[k] || 0) + e.r[k]; (function (k, v) { setTimeout(function () { fly(ST.CAST[k].n + (v > 0 ? " 마음 ▲" : " 마음 ▼"), v < 0); }, 350); })(k, e.r[k]); }
     if (mem) setTimeout(function () { fly("‘" + mem + "’ 나중에 돌아와요"); }, 700);
   }
   function chat(cls, name, msgs, ch, label, slow) { // 휴대폰 화면: 메시지가 하나씩 도착
