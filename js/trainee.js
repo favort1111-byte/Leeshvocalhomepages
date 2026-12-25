@@ -78,7 +78,7 @@
     if (!S) { root.classList.add("is-title"); return; }
     root.classList.remove("is-title");
     var tr = T(), R = D.rank(tr.rank);
-    top.appendChild(h("div", { class: "tr__date" }, h("b", { text: S.year + "년째 " + S.month + "월" }), h("span", { text: R.n }), S.boost ? h("em", { text: "부스터 " + S.boost + "달" }) : null));
+    top.appendChild(h("div", { class: "tr__date" }, h("b", { text: "시즌 " + S.year + " · " + S.month + "월" }), h("span", { text: "Lv." + tr.lv + " " + R.n }), S.boost ? h("em", { text: "부스터 " + S.boost + "달" }) : null));
     top.appendChild(h("dl", {}, h("div", {}, h("dt", { text: "코인" }), h("dd", { text: num(S.coins) })), h("div", {}, h("dt", { text: "팬" }), h("dd", { text: num(tr.fan) }))));
     side.appendChild(h("div", { class: "tr__name" }, h("b", { text: tr.name }), h("span", { text: tr.team || (tr.comp ? D.COMP.filter(function (c) { return c.id === tr.comp; })[0].n : "이송희보컬레슨") })));
     side.appendChild(h("div", { class: "tr__state" }, bar("s", tr.stress, 100, tr.stress > 65 ? "is-red" : "is-pink", "스트레스"), bar("t", tr.throat, 100, tr.throat < 35 ? "is-red" : "is-blue", "목 상태"), bar("b", tr.bond, 100, "is-yellow", "믿음")));
@@ -110,7 +110,7 @@
     view = { sc: "title", who: { girl: true, hair: "pony", color: "brown", outfit: "white", pose: "sing", expr: "sing", mic: 1, front: 1 }, o: { cast: [{ girl: false, hair: "comma", color: "black", outfit: "red", pose: "d2", mic: 0, front: 0, expr: "smile" }, { girl: false, hair: "wolf", color: "ash", outfit: "star", pose: "cheer", mic: 0, front: 0, expr: "happy" }, { girl: true, hair: "twin", color: "pink", outfit: "star", pose: "wave", mic: 0, front: 0, expr: "happy" }, { girl: true, hair: "bob", color: "honey", outfit: "red", pose: "hips", mic: 0, front: 0, expr: "smile" }] } };
     if (old) old.cast.slice(0, 1).forEach(function (x) { var l = look(x), k; for (k in l) view.who[k] = l[k]; delete view.who.outfit; });
     put(h("div", { class: "tr__open" }, h("h1", {}, "아이돌 ", h("br"), "연습생 키우기"), h("p", { text: "당신은 트레이너. 한 달 일정을 짜서 연습생을 데뷔시키고, 월드 스타를 지나 끝없는 레전드로 키워 주세요." }),
-      h("div", { class: "tr__row" }, old ? btn("이어서 하기 · " + old.cast[old.cur].name + ", " + old.year + "년째 " + old.month + "월", function () { S = old; music(true); start(); }, "is-main") : btn("시작하기", function () { music(true); create(true); }, "is-main"),
+      h("div", { class: "tr__row" }, old ? btn("이어서 하기 · " + old.cast[old.cur].name + ", " + "시즌 " + old.year + " · " + old.month + "월", function () { S = old; music(true); start(); }, "is-main") : btn("시작하기", function () { music(true); create(true); }, "is-main"),
         old ? btn("처음부터 새로", function () { confirmBox("지금 키운 기록이 모두 지워져요. 정말 새로 시작할까요?", "새로 시작", function () { S = null; music(true); create(true); }, titleView); }, "is-ghost") : null,
         btn("게임하는 법", function () { howView(titleView); }))));
   }
@@ -158,11 +158,12 @@
   }
 
   /* ---------- 매일 ---------- */
-  function newDay() { var d = S.day, n = today(); if (d.d === n) return 0; d.d = n; d.k = (d.k || 0) + 1; d.m = {}; d.got = {}; C.rec(S, "day"); return d.k; }
-  var MIS = [["month", "한 달 보내기 3번", 3, 60], ["stage", "무대 게임 1번", 1, 60], ["talk", "이야기 나누기 1번", 1, 40], ["coord", "코디 대결 나가기", 1, 50], ["photo", "포토카드 찍기", 1, 30]];
+  function dayGap(a, b) { var p = a.split("-"), q = b.split("-"); return Math.round((new Date(q[0], q[1] - 1, q[2]) - new Date(p[0], p[1] - 1, p[2])) / 864e5); }
+  function newDay() { var d = S.day, n = today(); if (d.d === n) return 0; if (d.d) C.newDays(S, dayGap(d.d, n) || 1); d.d = n; d.k = (d.k || 0) + 1; d.m = {}; d.got = {}; C.rec(S, "day"); return d.k; }
+  var MIS = [["month", "한 달 보내기 3번", 3, 60], ["stage", "무대 게임 1번", 1, 60], ["talk", "이야기 나누기 1번", 1, 40], ["coord", "코디 대결 나가기", 1, 50], ["trip", "버스킹 여행 1번", 1, 40], ["photo", "포토카드 찍기", 1, 30]];
   async function start() {
     hud(); room(); var k = newDay();
-    if (k > 1) { var c = 40 + Math.min(k, 10) * 10; S.coins += c; save(); sfx("coin"); await say("원장님", "다시 왔군요! " + josa(T().name, "이가", "가") + " 기다리고 있었어요. 출석 선물이에요.", { fx: [["코인", c]] }); }
+    if (k > 1) { var c = 40 + Math.min(k, 10) * 10; S.coins += c; save(); sfx("coin"); await say("원장님", "다시 왔군요! " + josa(T().name, "이가", "가") + " 기다리고 있었어요. 출석 선물이에요. 새 일정표도 있어요. 지금 " + S.tk + "장!", { fx: [["코인", c]] }); }
     home();
   }
 
@@ -174,17 +175,18 @@
     var alb = tr.rank >= 3, albOk = S.n - tr.album >= 3;
     put(h("p", { class: "tr__tip" + (u.fan && best >= C.PASS ? " is-hot" : ""), text: tip }),
       h("div", { class: "tr__menu" },
-        btn([h("b", { text: "일정 짜기" }), h("small", { text: S.month + "월 세 칸" })], plan, "is-main is-wide"),
+        btn([h("b", { text: "일정 짜기" }), h("small", { text: S.tk ? S.month + "월 · 일정표 " + S.tk + "장 남음" : "일정표를 다 썼어요" })], plan, (S.tk ? "is-main" : "") + " is-wide"),
         btn([h("b", { text: "꾸미기" }), h("small", { text: S.coordN === S.n ? "옷 · 머리 · 화장" : "코디 대결 열림!" })], function () { closet(); }, "is-pinky"),
         btn([h("b", { text: tr.rank < 3 ? "오디션" : "큰 무대" }), h("small", { text: R.up })], upView, u.fan && best >= C.PASS ? "is-hot" : ""),
         btn([h("b", { text: "이야기" }), h("small", { text: tr.talked === S.n ? "이번 달 했어요" : "한 달에 한 번" })], talk, "", tr.talked === S.n),
         alb ? btn([h("b", { text: "새 노래" }), h("small", { text: albOk ? "지금 낼 수 있어요" : (3 - (S.n - tr.album)) + "달 뒤" })], albumView, albOk ? "is-hot" : "", !albOk) : null,
+        btn([h("b", { text: "버스킹 여행" }), h("small", { text: "별 " + C.tourStars(S) + " / " + D.CITY.length * 3 })], function () { tourView(); }, S.tk ? "is-long" : "is-long is-hot"),
         btn([h("b", { text: "가게" }), h("small", { text: "간식 · 장비" })], function () { shop("snack"); }),
         btn([h("b", { text: "능력치" }), h("small", { text: "막대로 보기" })], statView, "tr__only"),
         btn([h("b", { text: "연습생" }), h("small", { text: S.cast.length + "명 / " + C.maxCast(S) + "명" })], castView, S.cast.length < C.maxCast(S) ? "is-hot" : ""),
         btn([h("b", { text: "진짜 활동" }), h("small", { text: C.realNew(S, REAL).length ? "선물 받기 " + C.realNew(S, REAL).length : S.boost ? "부스터 " + S.boost + "달" : "더 빨리 크기" })], realView, C.realNew(S, REAL).length ? "is-hot" : ""),
         btn([h("b", { text: "오늘 할 일" }), h("small", { text: mdone ? "선물 받기 " + mdone : "매일 새로" })], dayView, mdone ? "is-hot" : ""),
-        btn([h("b", { text: "기록장" }), h("small", { text: "지금까지" })], recView),
+        btn([h("b", { text: "모으기" }), h("small", { text: "카드 " + Object.keys(S.cards).length + " / " + D.CARDS.length })], cardsView),
         btn([h("b", { text: "게임하는 법" }), h("small", { text: "다시 보기" })], function () { howView(home); }, "is-long")));
   }
   /* ---------- 진짜 활동 보너스 ---------- */
@@ -196,19 +198,20 @@
     put(title("진짜 활동 보너스", "게임만 해도 끝까지 키울 수 있어요. 학원에서 진짜로 한 일이 있으면 더 빨리 커요."),
       h("p", { class: "tr__mood", text: S.boost ? "성장 부스터 " + S.boost + "달 남음 · 능력치와 팬이 " + D.BOOST + "배로 늘어요" : "지금은 부스터가 없어요" }),
       list.length ? h("div", { class: "tr__acts is-real" }, list.map(function (x) { var R = D.REAL.filter(function (r) { return r[0] === x.k; })[0]; return btn([h("b", { text: R[1] }), h("small", { text: x.n || "" }), h("em", { class: "is-get", text: "선물 받기" })], function () { take(x); }, "is-act is-hot"); })) : null,
-      h("ul", { class: "tr__how" }, D.REAL.map(function (R) { return h("li", {}, h("b", { text: R[1] }), h("p", { text: "부스터 " + R[2] + "달 · 코인 " + num(R[3] * (1 + .3 * T().rank)) + (R[0] === "eval" ? " · 월말평가 능력치" : R[0] === "visit" ? " · 자신감 · 팬" : "") }), h("small", { text: R[5] }),
+      h("ul", { class: "tr__how" }, D.REAL.map(function (R) { return h("li", {}, h("b", { text: R[1] }), h("p", { text: "일정표 " + R[6] + "장 · 부스터 " + R[2] + "달 · 코인 " + num(R[3] * (1 + .3 * T().rank)) + (R[0] === "eval" ? " · 월말평가 능력치" : R[0] === "visit" ? " · 자신감 · 팬" : "") }), h("small", { text: R[5] }),
         demo ? btn("했다고 해 보기", function () { take({ k: R[0], id: "demo:" + R[0] + ":" + (S.rec.real || 0) + ":" + Date.now() }); }, "is-ghost") : null); })),
       demo ? h("p", { class: "tr__hint", text: "미리보기라서 버튼으로 시험해요. 홈페이지에 올리면 학생 기록을 보고 저절로 들어와요." }) : null);
   }
   async function take(x) {
     var R = D.REAL.filter(function (r) { return r[0] === x.k; })[0], g = C.realTake(S, T(), x); if (!g) return realView();
     save(); hud(); sfx("big"); show(x.k === "eval" || x.k === "visit" ? "stage" : "room", { pose: "cheer", expr: "happy" });
-    await say("원장님", "‘" + R[1] + "’ 정말 잘했어요! " + josa(T().name, "이도", "도") + " 힘이 나서 " + g.months + "달 동안 더 빨리 자라요.", { fx: g.fx }); room(); realView();
+    await say("원장님", "‘" + R[1] + "’ 정말 잘했어요! " + josa(T().name, "이도", "도") + " 힘이 나서 " + g.months + "달 동안 더 빨리 자라요.", { fx: g.fx }); room(); await lvCheck(); realView();
   }
   function statView() { hud(); var c = side.cloneNode(true); c.className = "tr__side is-in"; put(title(T().name + "의 능력치"), c); }
 
   /* ---------- 일정 ---------- */
   function plan() {
+    if (S.tk < 1) return restView();
     var tr = T(), sel = plan.keep && plan.n === S.cur ? plan.keep.filter(function (a) { return C.open(tr, a); }) : [], cat = 0;
     if (sel.length === 3 && !afford(sel)) sel = [];
     function sum(L) { return L.reduce(function (a, x) { return a + Math.min(0, C.cost(tr, x)); }, 0); }
@@ -216,7 +219,7 @@
     function draw() {
       var ids = Object.keys(D.ACTS).filter(function (a) { return D.ACTS[a].cat === cat; });
       var s2 = sel.reduce(function (a, x) { return a + D.ACTS[x].s; }, 0), t2 = sel.reduce(function (a, x) { return a + D.ACTS[x].t; }, 0);
-      put(title(S.month + "월 일정", "코인 " + num(S.coins + sum(sel)) + " 남아요"),
+      put(title(S.month + "월 일정", "일정표 " + S.tk + "장 · 코인 " + num(S.coins + sum(sel)) + " 남아요"),
         h("div", { class: "tr__tabs", role: "group", "aria-label": "활동 종류" }, D.CATS.map(function (n, i) { return btn(n, function () { cat = i; draw(); }, "is-seg" + (cat === i ? " is-on" : "")); })),
         h("div", { class: "tr__acts" }, ids.map(function (a) {
           var x = D.ACTS[a], open = C.open(tr, a), c = C.cost(tr, a), ups = Object.keys(x.g).sort(function (p, q) { return x.g[q] - x.g[p]; }).slice(0, 3).map(function (k) { return C.NAME[k]; }).join(" · ");
@@ -232,7 +235,7 @@
 
   var fast = false;
   async function month(sel) {
-    var tr = T(), tot = {}, before = {}; C.KEYS.forEach(function (k) { before[k] = tr.st[k]; }); var fan0 = tr.fan, coin0 = S.coins;
+    S.tk--; var tr = T(), tot = {}, before = {}; C.KEYS.forEach(function (k) { before[k] = tr.st[k]; }); var fan0 = tr.fan, coin0 = S.coins;
     for (var i = 0; i < 3; i++) {
       var id = sel[i], a = D.ACTS[id], okN = 0, skip = false; C.begin(S, tr, id);
       show(a.sc, { pose: a.pose, pose2: a.pose2, expr: a.e, mic: a.mic, front: a.mic || a.pose === "write", phones: a.phones, outfit: a.of === "pajama" ? "pajama" : undefined });
@@ -251,10 +254,11 @@
     room(); await say("me", tr.stress > 75 ? "하아… 이번 달은 정말 힘들었어요." : C.pick(["이번 달도 잘 보냈어요!", "저 조금 는 것 같지 않아요?", "다음 달에는 더 잘할 수 있어요!", "선생님, 저 오늘 칭찬받았어요!"]), { fx: up });
     if (tr.stress >= 95) { show("sleep", {}); tr.stress = 42; tr.throat = Math.max(tr.throat, 60); tr.bond = C.clamp(tr.bond - 5, 0, 100); await say("원장님", "너무 무리해서 몸살이 났어요. 며칠 푹 쉬게 했어요. 다음에는 쉬는 날도 꼭 넣어 주세요.", { fx: [["스트레스", -53, 1], ["믿음", -5]] }); }
     if (S.month === tr.birth) await birthday();
-    if (S.month === 8) await holiday(); else if (Math.random() < .62) { var e = C.event(S, tr); if (e) await event(e); }
+    if (S.month === 8) await holiday(); else if (Math.random() < .55) { var e = C.event(S, tr); if (e) await event(e); }
     if (S.month % 3 === 0 && S.n > 0) await evaluation();
-    C.next(S); mission("month"); save(); hud(); room();
-    if (S.month === 1) { S.coins += 80; await say("원장님", S.year + "년째가 시작됐어요! 올해도 끝까지 함께 가요.", { fx: [["코인", 80]] }); }
+    if (S.month === 12) await yearCard();
+    C.next(S); mission("month"); save(); hud(); room(); await lvCheck();
+    if (S.month === 1) { S.coins += 80; await say("원장님", "시즌 " + S.year + "이 시작됐어요! 올해도 끝까지 함께 가요.", { fx: [["코인", 80]] }); }
     home();
   }
   async function event(e) {
@@ -276,20 +280,20 @@
   }
 
   /* ---------- 무대 게임: 음표가 동그라미에 올 때 누르기 / 마이크로 음 맞추기 ---------- */
-  function playPick(sub) {
+  function playPick(sub, lv) {
     return new Promise(function (done) {
       var mic = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && !root.hasAttribute("data-nomic");
       put(h("div", { class: "tr__talk" }, h("strong", { text: "무대에 서기 직전!" }), h("p", { class: "tr__say", text: sub }), h("div", { class: "tr__foot" },
-        btn("박자에 맞춰 누르기", function () { rhythm().then(done); }, "is-choice"),
-        mic ? btn("마이크로 직접 불러 주기", function () { voice().then(function (v) { if (v < 0) rhythm().then(done); else done(v); }); }, "is-choice") : null,
-        btn("연습생에게 맡기기", function () { done(.45); }, "is-choice"))));
+        btn("박자에 맞춰 누르기", function () { rhythm(lv).then(done); }, "is-choice"),
+        mic ? btn("마이크로 직접 불러 주기", function () { voice().then(function (v) { if (v < 0) rhythm(lv).then(done); else done(v); }); }, "is-choice") : null,
+        lv === undefined ? btn("연습생에게 맡기기", function () { done(.45); }, "is-choice") : null)));
     });
   }
-  function rhythm() {
+  function rhythm(hard) {
     actx(); C.rec(S, "stage"); mission("stage");
     return new Promise(function (done) {
       var c = h("canvas", { width: 640, height: 150, class: "tr__lane", role: "img", "aria-label": "오른쪽에서 오는 음표가 동그라미에 겹칠 때 누르세요" }), x = c.getContext("2d");
-      var msg = h("p", { class: "tr__judge", role: "status", text: "준비…" }), N = 14, lv = Math.min(T().rank, 8), beat = .62 - lv * .022, notes = [], at = 1.7, m = 3, i, start, score = 0, combo = 0, over = false, flash = 0, bits = [];
+      var msg = h("p", { class: "tr__judge", role: "status", text: "준비…" }), N = 14, lv = hard === undefined ? Math.min(T().rank, 8) : hard, beat = .62 - lv * .022, notes = [], at = 1.7, m = 3, i, start, score = 0, combo = 0, over = false, flash = 0, bits = [];
       for (i = 0; i < N; i++) { m = C.clamp(m + [-2, -1, 1, 2, 0][Math.floor(Math.random() * 5)], 0, 5); notes.push({ t: at, m: PEN[m], y: 118 - m * 15 }); at += beat * (Math.random() < .18 + lv * .03 ? .5 : 1); }
       var HX = 92, V = 250 + lv * 14, hit = btn("지금!", function () { }, "is-main is-hit");
       function tap(e) { if (e && e.cancelable) e.preventDefault(); if (over || !start) return; var now = (performance.now() - start) / 1000, b = null; notes.forEach(function (n) { if (!n.r && (!b || Math.abs(n.t - now) < Math.abs(b.t - now))) b = n; }); if (!b || Math.abs(b.t - now) > .24) return; var d = Math.abs(b.t - now); b.r = d < .075 ? 2 : d < .15 ? 1.4 : .7; judge(b, b.r === 2 ? "완벽!" : b.r > 1 ? "좋아요!" : "아슬아슬!"); tone(hz(b.m), 0, .4, .14); tone(hz(b.m - 12), 0, .3, .06, "square"); }
@@ -361,6 +365,50 @@
     return new Promise(function (d) { nx.appendChild(btn("다음", d, "is-next")); nx.lastChild.focus({ preventScroll: true }); });
   }
 
+  /* ---------- 하루 분량 · 레벨 · 올해의 모습 · 버스킹 여행 ---------- */
+  function restView() {
+    show("sleep", {}); put(title("오늘 일정표를 다 썼어요", "내일 " + D.DAY + "장이 새로 생겨요. 못 온 날 것은 " + D.KEEP + "장까지 모여요."),
+      h("p", { text: "일정표 없이도 할 수 있는 일이 많아요." }),
+      h("div", { class: "tr__menu" }, btn([h("b", { text: "버스킹 여행" }), h("small", { text: "별 모으기" })], function () { tourView(); }, "is-hot is-long"),
+        btn([h("b", { text: "꾸미기" }), h("small", { text: S.coordN === S.n ? "새 코디 짜기" : "코디 대결" })], function () { closet(); }, "is-pinky"),
+        btn([h("b", { text: "진짜 활동" }), h("small", { text: "일정표 더 받기" })], realView)),
+      demo ? h("div", { class: "tr__foot" }, btn("미리보기: 내일이 됐다고 해 보기", function () { S.day.d = ""; C.newDays(S, 1); newDay(); save(); home(); }, "is-ghost")) : null);
+  }
+  async function lvCheck() {
+    var tr = T(), u = C.levelUp(S, tr); if (!u) return; save(); hud(); sfx("big"); view.who.expr = "happy"; view.who.pose = "cheer";
+    await say("", "레벨이 올랐어요! Lv." + u.from + " → Lv." + u.to + (u.box.length ? " 선물 상자도 열렸어요!" : ""), { fx: [["코인", u.coin]] });
+    for (var i = 0; i < Math.min(3, u.box.length); i++) await say("선물 상자", u.box[i]);
+    var c = D.CITY.filter(function (x) { return x[1] > u.from && x[1] <= u.to; }); if (c.length && u.from > 1) await say("원장님", "새 도시에서 불러요! 버스킹 여행에 " + c.map(function (x) { return x[0]; }).join(", ") + " 길이 열렸어요.");
+  }
+  function starTx(n) { return "★★★".slice(0, n) + "☆☆☆".slice(n); }
+  function cardQ(id) { var c = D.CARDS.filter(function (x) { return x[0] === id; })[0]; return { who: copy(look(T())), sc: c[3], pose: c[4], expr: c[5], cx: CX[c[3]], month: S.month, name: T().name, sub: c[1], date: "시즌 " + S.year, frame: "cream" }; }
+  async function yearCard() {
+    var tr = T(), r = C.card(S, tr), c = D.CARDS.filter(function (x) { return x[0] === r.id; })[0], q = cardQ(r.id); q.frame = ["cream", "cream", "mint", "yellow"][r.star]; S.cards[r.id].q = q; save(); hud();
+    show("stage", { pose: "bow", expr: "smile" }); await say("원장님", "한 해가 끝났어요. 올해 " + josa(tr.name, "이는", "는") + " 어떤 모습이었을까요?");
+    show(c[3], { pose: c[4], expr: c[5], mic: c[4] === "sing2" ? 1 : 0, front: 1 }, { crowd: 0 }); sfx("big");
+    await new Promise(function (d) { put(h("div", { class: "tr__year" }, card(q, 1), h("div", {}, h("p", { class: "tr__goal", text: "올해의 모습 · " + c[1] }), h("p", { text: "“" + c[2] + "”" }), h("p", { class: "tr__hint", text: r.fresh ? "새 카드예요! 지금까지 " + Object.keys(S.cards).length + "가지를 모았어요." : r.up ? "별이 하나 늘었어요! " + starTx(r.star) : starTx(r.star) + " " + S.cards[r.id].n + "번째예요. 여러 번 나오면 별이 늘어요." }), chips([["코인", r.coin]]), r.box ? h("p", { text: "여섯 장 모은 선물: " + r.box }) : null, btn("다음", d, "is-main")))); });
+  }
+  function colTabs(i) { return h("div", { class: "tr__tabs", role: "group", "aria-label": "모으기" }, [["올해의 모습", cardsView], ["기록장", recView]].map(function (x, n) { return btn(x[0], x[1], "is-seg" + (n * 2 === i ? " is-on" : "")); })); }
+  function cardsView() {
+    put(title("모으기", "게임 속 12월마다 그해 키운 대로 카드가 한 장 나와요."), colTabs(0), h("div", { class: "tr__album is-cards" }, D.CARDS.map(function (c) {
+      var x = S.cards[c[0]]; if (!x || !x.q) return h("div", { class: "tr__lock" }, h("b", { text: "?" }), h("small", { text: x ? c[1] : "아직이에요" }));
+      return h("button", { type: "button", "aria-label": c[1], on: function () { sfx("tap"); put(title("모으기", "“" + c[2] + "”", cardsView), card(x.q, 1), h("p", { class: "tr__hint is-mid", text: starTx(C.star(x.n)) + " · " + x.n + "번 나왔어요" + (x.n < 6 ? " · " + (x.n < 3 ? 3 - x.n : 6 - x.n) + "번 더 나오면 별이 늘어요" : "") })); } }, card(x.q), h("small", { text: c[1] }), h("em", { text: starTx(C.star(x.n)) }));
+    })));
+  }
+  function tourView(open) {
+    var tr = T(), n = C.tourStars(S);
+    put(title("전국 버스킹 여행", "일정표 없이 언제든 갈 수 있어요. 별 " + n + " / " + D.CITY.length * 3), h("p", { class: "tr__hint", text: "별 9개마다 선물 상자가 나와요. 레벨이 오르면 새 도시가 열려요." }), h("div", { class: "tr__acts" }, D.CITY.map(function (c, i) {
+      var ok = tr.lv >= c[1], s = S.tour[i] || 0; return btn([h("b", { text: c[0] }), h("small", { text: ok ? starTx(s) : "Lv." + c[1] + "부터" }), h("em", { class: "is-get", text: !ok ? "" : s === 3 ? "완벽!" : s ? "별 더 모으기" : "첫 공연" })], function () { trip(i); }, "is-act" + (ok && !s ? " is-hot" : ""), !ok);
+    })));
+  }
+  async function trip(i) {
+    var c = D.CITY[i], tr = T(); show(c[2], { pose: "wave", expr: "happy", front: 1 }, { crowd: 0 }); await say(c[0], c[3]);
+    show(c[2], { pose: "sing2", expr: "sing", mic: 1, front: 1 }); var v = await playPick("박자를 50점, 75점, 90점 넘게 맞추면 별이 하나씩 늘어요.", Math.min(8, Math.floor(i / 3))), r = C.trip(S, tr, i, v); mission("trip"); save(); hud();
+    show(c[2], { pose: r.star ? "cheer" : "shy", expr: r.star ? "happy" : "calm", front: 1 }); sfx(r.star ? "big" : "ok");
+    await say(c[0], Math.round(v * 100) + "점! " + starTx(r.star) + (r.more ? " 새 별 " + r.more + "개를 얻었어요." : r.star === 3 ? " 완벽한 공연이었어요!" : " 다시 도전하면 별을 더 모을 수 있어요."), { fx: r.fx }); if (r.box) await say("선물 상자", r.box);
+    await lvCheck(); room(); tourView();
+  }
+
   /* ---------- 등급 올리기 ---------- */
   function conPick(list, sel, on) { var tr = T(); return h("div", { class: "tr__acts" }, list.map(function (c) { var g = C.guess(tr, c.id), w = C.wearPts(tr, c.id) >= 6; return btn([h("b", { text: c.n }), h("small", { text: c.d }), h("em", { class: g >= C.PASS ? "is-get" : g >= C.PASS - 10 ? "" : "is-pay", text: (g >= C.PASS + 8 ? "아주 좋음" : g >= C.PASS ? "해 볼 만함" : g >= C.PASS - 10 ? "조금 부족" : "많이 부족") + (w ? " · 옷 딱!" : "") })], function () { on(c.id); }, "is-act" + (sel === c.id ? " is-on" : "")); })); }
   function upView() {
@@ -393,7 +441,7 @@
       sfx("sad"); show("room", { pose: "shy", expr: "sad" }, { night: true });
       await say("me", C.PASS - p.total <= 6 ? "아깝다… 정말 조금 모자랐어요. 다음 달에 또 도전할래요!" : "아직 부족했나 봐요. 그래도 오늘 무대, 정말 많이 배웠어요.", { fx: C.fx(S, tr, { base: 5, conf: 5, s: 6, b: 3 }) });
     }
-    save(); home();
+    save(); await lvCheck(); home();
   }
   function team() {
     return new Promise(function (done) {
@@ -409,7 +457,7 @@
       show("record", { pose: "sing", expr: "sing", phones: 1 });
       put(title("새 노래 내기", "석 달에 한 번 낼 수 있어요."), h("div", { class: "tr__song" }, h("small", { text: "노래 제목" }), h("b", { text: "〈" + name + "〉" }), btn("다른 제목", function () { name = C.title(); draw(); }, "is-ghost")),
         h("h3", { text: "어떤 노래인가요?" }), conPick(D.CON, con, function (c) { con = c; draw(); }), h("div", { class: "tr__sticky" }, btn("녹음하고 발표하기", go, "is-main")),
-        tr.songs.length ? h("h3", { text: "지금까지 낸 노래 " + tr.song + "곡" }) : null, tr.songs.length ? h("ol", { class: "tr__disc" }, tr.songs.slice(0, 12).map(function (s) { return h("li", {}, h("b", { text: "〈" + s.t + "〉" }), h("span", { text: s.y + "년째 " + s.m + "월" }), h("em", { text: s.p + "위" })); })) : null);
+        tr.songs.length ? h("h3", { text: "지금까지 낸 노래 " + tr.song + "곡" }) : null, tr.songs.length ? h("ol", { class: "tr__disc" }, tr.songs.slice(0, 12).map(function (s) { return h("li", {}, h("b", { text: "〈" + s.t + "〉" }), h("span", { text: "시즌 " + s.y + " · " + s.m + "월" }), h("em", { text: s.p + "위" })); })) : null);
     }
     async function go() {
       show("tv", { pose: "sing2", expr: "fire", mic: 1, front: 1 }); var v = await playPick("〈" + name + "〉 첫 방송 무대예요!"), r = C.release(S, tr, con, name, v); save();
@@ -510,7 +558,7 @@
   var CX = { vocal: 232, sea: 222, dance: 226, cafe: 166, park: 238, street: 238, world: 222 };
   function photo(back) {
     var tr = T(), p = { sc: "style", pose: "hips", expr: "smile", frame: "cream" };
-    function make() { return { who: copy(look(tr)), sc: p.sc, pose: p.pose, expr: p.expr, frame: p.frame, cx: CX[p.sc], month: S.month, name: tr.name, sub: tr.team || D.rank(tr.rank).n, date: S.year + "년째 " + S.month + "월" }; }
+    function make() { return { who: copy(look(tr)), sc: p.sc, pose: p.pose, expr: p.expr, frame: p.frame, cx: CX[p.sc], month: S.month, name: tr.name, sub: tr.team || D.rank(tr.rank).n, date: "시즌 " + S.year + " · " + S.month + "월" }; }
     function seg(L, k, lab) { return h("fieldset", { class: "tr__seg" }, h("legend", { text: lab }), L.map(function (x) { return btn(x[1], function () { p[k] = x[0]; draw(); }, "is-seg" + (p[k] === x[0] ? " is-on" : "")); })); }
     function draw() {
       show(p.sc, { pose: p.pose, expr: p.expr, mic: p.pose === "sing2" ? 1 : 0, front: 1 }, { crowd: 0 });
@@ -536,8 +584,9 @@
     put(title("오늘 할 일", "매일 자정에 새로 바뀌어요. 놀러 온 날 " + (S.rec.day || 1) + "일"), h("div", { class: "tr__acts" }, MIS.map(function (m) { var v = Math.min(m[2], S.day.m[m[0]] || 0), got = S.day.got[m[0]]; return btn([h("b", { text: m[1] }), h("small", { text: v + " / " + m[2] }), h("em", { class: "is-get", text: got ? "받았어요" : "코인 " + num(m[3] * (1 + .3 * T().rank)) })], function () { S.day.got[m[0]] = 1; S.coins += Math.round(m[3] * (1 + .3 * T().rank)); sfx("coin"); save(); hud(); dayView(); }, "is-act" + (v >= m[2] && !got ? " is-hot" : ""), v < m[2] || got); })));
   }
   function recView() {
-    put(title("기록장", "단계가 끝나면 다음 단계가 계속 나와요."), h("ul", { class: "tr__rec" }, D.REC.map(function (r) { var l = C.recLv(S, r); return h("li", {}, h("b", { text: r[1] }), h("span", { text: num(l.v) + r[2] + (l.next ? " / " + num(l.next) + r[2] : "") }), h("i", {}, h("em", { style: "width:" + C.clamp(l.next ? l.v / l.next * 100 : 100, 0, 100) + "%" })), h("small", { text: "별 " + l.lv + "개" })); })),
-      h("div", { class: "tr__row" }, btn(snd ? "소리 끄기" : "소리 켜기", function () { snd = !snd; try { localStorage.setItem("leesh_trainee_snd", snd ? "1" : "0"); } catch (e) { /* private */ } music(snd); recView(); }, "is-ghost"), btn("첫 화면으로", function () { save(); S = null; music(false); titleView(); }, "is-ghost")),
+    put(title("모으기", "단계가 끝나면 다음 단계가 계속 나와요."), colTabs(2), h("ul", { class: "tr__rec" }, D.REC.map(function (r) { var l = C.recLv(S, r); return h("li", {}, h("b", { text: r[1] }), h("span", { text: num(l.v) + r[2] + (l.next ? " / " + num(l.next) + r[2] : "") }), h("i", {}, h("em", { style: "width:" + C.clamp(l.next ? l.v / l.next * 100 : 100, 0, 100) + "%" })), h("small", { text: "별 " + l.lv + "개" })); })),
+      h("div", { class: "tr__row" }, btn(snd ? "소리 끄기" : "소리 켜기", function () { snd = !snd; try { localStorage.setItem("leesh_trainee_snd", snd ? "1" : "0"); } catch (e) { /* private */ } music(snd); recView(); }, "is-ghost"), btn("첫 화면으로", function () { save(); S = null; music(false); titleView(); }, "is-ghost"),
+        demo ? btn("미리보기: 다음 등급으로 건너뛰기", function () { var tr = T(), k; C.pass(S, tr); if (!tr.comp && tr.rank > 1) tr.comp = D.COMP[0].id; if (!tr.team && tr.rank > 2) tr.team = "스타라이트"; for (k in tr.st) tr.st[k] = Math.max(tr.st[k], C.cap(tr) * .35); tr.lv = C.level(tr); save(); hud(); recView(); }, "is-ghost") : null),
       h("p", { class: "tr__hint", text: "기록은 이 기기에 저절로 저장돼요. 회사 · 사람 · 노래 이름은 모두 지어낸 것이에요." }));
   }
   document.addEventListener("visibilitychange", function () { if (ac && document.hidden) ac.suspend(); else if (ac) ac.resume(); });

@@ -14,7 +14,7 @@
     var tal = D.TALENT.filter(function (t) { return t[0] === o.talent; })[0] || D.TALENT[0];
     tal[3].forEach(function (k) { st[k] += 14; });
     return { name: o.name, girl: !!o.girl, hair: o.hair, color: o.color, eye: D.EYE[0][0], skin: 0, make: "none", hl: "none", talent: tal[0], wear: C.fullWear(D.SET[o.set || "casual"](!!o.girl)), looks: [], birth: o.birth || 1 + Math.floor(rnd() * 12),
-      st: st, stress: 10, throat: 90, bond: 20, fan: 0, rank: 0, comp: "", team: "", months: 0, done: {}, ev: {}, songs: [], song: 0, tried: -1, talked: -1, album: -9, hist: [] };
+      st: st, stress: 10, throat: 90, bond: 20, fan: 0, rank: 0, comp: "", team: "", months: 0, done: {}, ev: {}, songs: [], song: 0, tried: -1, talked: -1, album: -9, hist: [], yr: C.yr(), lv: 1 };
   };
   /* ---------- 꾸미기 ---------- */
   C.fullWear = function (w) { var o = {}; D.SLOT.forEach(function (s) { o[s[0]] = w && w[s[0]] ? w[s[0]].slice() : ["none", "red"]; }); ["top", "bottom"].forEach(function (k) { if (!o[k][2]) o[k][2] = "plain"; }); return o; };
@@ -38,7 +38,7 @@
     var h = C.theme(S), a = Math.round(C.match(T.wear, T.make, h[2]) * 60), b = Math.round(C.harmony(T.wear) * 15), c = T.wear[h[3]][0] !== "none" ? 10 : 0, d = D.SLOT.some(function (s) { return T.wear[s[0]][0] !== "none" && T.wear[s[0]][1] === h[4]; }) ? 10 : 0, e = Math.round(rnd() * 5), tot = Math.min(100, a + b + c + d + e);
     var lv = Math.min(12, S.rec.coord || 0), rv = [0, 1, 2].map(function (i) { return Math.round(46 + i * 8 + lv * 1.4 + rnd() * 12); }), place = 1 + rv.filter(function (x) { return x > tot; }).length;
     var coin = Math.round([110, 70, 45, 30][place - 1] * (1 + .3 * T.rank)), fan = Math.round([40, 25, 14, 8][place - 1] * C.fanScale(T.rank));
-    S.coins += coin; T.fan += fan; C.add(S, T, "style", [9, 7, 5, 4][place - 1]); S.coordN = S.n; if (place === 1) C.rec(S, "coord");
+    S.coins += coin; T.fan += fan; C.add(S, T, "style", [9, 7, 5, 4][place - 1]); S.coordN = S.n; if (place === 1) { C.rec(S, "coord"); T.yr.coord++; }
     return { rows: [["느낌", a, 60], ["색 조화", b, 15], ["꼭 있으면 좋은 것", c, 10], ["오늘의 색", d, 10], ["심사위원 마음", e, 5]], total: tot, place: place, rivals: rv.sort(function (x, y) { return y - x; }), coin: coin, fan: fan };
   };
   C.shuffle = function (S, T) {
@@ -48,16 +48,59 @@
   };
   // 예전 기록(옷 한 벌씩) 옮기기
   C.fix = function (S) {
-    S.own = S.own || {}; S.album = S.album || []; S.boost = S.boost || 0; S.real = S.real || {};
+    S.own = S.own || {}; S.album = S.album || []; S.boost = S.boost || 0; S.real = S.real || {}; S.cards = S.cards || {}; S.tour = S.tour || {}; if (S.tk === undefined) S.tk = D.START;
+    if (!S.bal) { S.bal = 2; S.cast.forEach(function (T) { if (T.rank < 3) return; var o = T.rank < 9 ? [0, 0, 0, 380, 480, 590, 700, 820, 940][T.rank] : 940 + 110 * (T.rank - 8) + 7 * (T.rank - 8) * (T.rank - 8), f = T.rank < 9 ? [0, 0, 0, 1200, 5000, 20000, 80000, 300000, 1000000][T.rank] : 1000000 * Math.pow(1.32, T.rank - 8), R = D.rank(T.rank), k; for (k in T.st) T.st[k] *= R.cap / o; T.fan *= R.fan / f; }); }
     S.cast.forEach(function (T) {
       if (!T.wear) { (T.owned || []).forEach(function (o) { var q = D.SET[o] && D.SET[o](T.girl), k; for (k in q || {}) if (C.item(k, q[k][0])[2]) S.own[k + "." + q[k][0]] = 1; }); T.wear = C.fullWear((D.SET[T.outfit] || D.SET.casual)(T.girl)); }
-      T.wear = C.fullWear(T.wear); T.looks = T.looks || []; T.eye = T.eye || D.EYE[0][0]; T.skin = T.skin || 0; T.make = T.make || "none"; T.hl = T.hl || "none"; delete T.outfit; delete T.owned;
+      T.wear = C.fullWear(T.wear); T.looks = T.looks || []; T.eye = T.eye || D.EYE[0][0]; T.skin = T.skin || 0; T.make = T.make || "none"; T.hl = T.hl || "none"; T.yr = T.yr || C.yr(); T.lv = T.lv || C.level(T); delete T.outfit; delete T.owned;
     });
     C.count(S); return S;
   };
+  /* ---------- 하루 분량 · 레벨 · 올해의 모습 · 여행 ---------- */
+  C.newDays = function (S, days) { if (S.tk < D.KEEP) S.tk = Math.min(D.KEEP, S.tk + D.DAY * Math.max(1, days)); };
+  C.yr = function () { return { a: {}, one: 0, win: 0, coord: 0, tour: 0, real: 0, fail: 0 }; };
+  C.lvAt = function (r) { return r < 9 ? D.LV[r] : 100 + 10 * (r - 8); };
+  C.best = function (T) { return Math.max.apply(null, D.CON.map(function (c) { return C.ratio(T, c.w) * .65 + C.ratio(T, C.FOUR) * .35; })); };
+  C.level = function (T) {
+    var a = C.lvAt(T.rank), n = C.lvAt(T.rank + 1) - a, need = D.rank(T.rank).fan, lo = T.rank < 3 ? .1 : .27;
+    var p = clamp((C.best(T) - lo) / (.72 - lo), 0, 1) * .6 + (need ? clamp(T.fan / need, 0, 1) : 1) * .4;
+    return a + Math.min(n - 1, Math.floor(p * n));
+  };
+  // 오른 레벨마다 코인, 5레벨마다 선물 상자
+  C.levelUp = function (S, T) {
+    var v = C.level(T), out = null; if (v <= T.lv) return null; out = { from: T.lv, to: v, coin: 0, box: [] };
+    while (T.lv < v) { T.lv++; out.coin += Math.round(30 * C.pay(T.rank)); if (T.lv % 5 === 0) out.box.push(C.box(S, T)); }
+    S.coins += out.coin; return out;
+  };
+  C.box = function (S, T) {
+    var L = []; D.SLOT.forEach(function (s) { D.WEAR[s[0]].forEach(function (x) { if (x[0] !== "none" && !x[6] && !C.has(S, s[0], x[0]) && x[3] <= T.rank + 1) L.push([s[0], x]); }); }); S.tk += 1;
+    if (L.length && rnd() < .5) { var q = pick(L); S.own[q[0] + "." + q[1][0]] = 1; C.count(S); return q[1][1] + " · 일정표 1장"; }
+    var c = Math.round(150 * C.pay(T.rank)); S.coins += c; return "코인 " + c + " · 일정표 1장";
+  };
+  C.pay = function (r) { return 1 + .3 * r; };
+  C.card = function (S, T) {
+    var v = {}, all = 0, rest = 0, k, id; C.KEYS.concat(["f", "r", "c"]).forEach(function (q) { v[q] = 0; });
+    for (id in T.yr.a) { var a = D.ACTS[id], n = T.yr.a[id]; all += n; for (k in a.g) v[k] += a.g[k] * n; if (a.f) v.f += 8 * n; if (a.rest) { v.r += 8 * n; rest += n; } if (a.c > 25 && a.cat === 2) v.c += 9 * n; }
+    var Y = T.yr, sp = []; if (Y.one >= 2) sp.push("top"); if (Y.win) sp.push("win"); if (Y.coord >= 3) sp.push("coord"); if (Y.tour >= 2) sp.push("tour"); if (Y.real >= 3) sp.push("real"); if (Y.fail) sp.push("again"); if (all > 20 && !rest) sp.push("iron");
+    sp = sp.filter(function (x) { return !S.cards[x] || rnd() < .12; }); var best;
+    if (sp.length) best = pick(sp);
+    else { var hi = -1; D.CARDS.forEach(function (c) { if (!c[6]) return; var d = 0, m = 0, l = 0, q; for (q in v) { d += v[q] * (c[6][q] || 0); m += v[q] * v[q]; } for (q in c[6]) l += c[6][q] * c[6][q]; var z = (m ? d / Math.sqrt(m * l) : 0) + rnd() * .12 + .24 / (1 + (S.cards[c[0]] ? S.cards[c[0]].n : 0)); if (z > hi) { hi = z; best = c[0]; } }); }
+    var old = S.cards[best], X = S.cards[best] = old || { n: 0 }, s0 = old ? C.star(old.n) : 0; X.n++; C.rec(S, "cards", old ? 0 : 1); T.yr = C.yr();
+    var out = { id: best, fresh: !old, star: C.star(X.n), up: C.star(X.n) > s0, coin: Math.round((old ? 80 : 200) * C.pay(T.rank)), box: null }; S.coins += out.coin;
+    if (!old && Object.keys(S.cards).length % 6 === 0) out.box = C.box(S, T); return out;
+  };
+  C.star = function (n) { return n >= 6 ? 3 : n >= 3 ? 2 : n ? 1 : 0; };
+  C.tourStars = function (S) { var n = 0, k; for (k in S.tour) n += S.tour[k]; return n; };
+  C.trip = function (S, T, i, v) {
+    var s = v >= .9 ? 3 : v >= .75 ? 2 : v >= .5 ? 1 : 0, o = S.tour[i] || 0, d = Math.max(0, s - o), b0 = Math.floor(C.tourStars(S) / 9), out = { star: s, more: d, fx: [], box: null };
+    if (d) { S.tour[i] = s; T.yr.tour++; out.fx = C.fx(S, T, { c: 90 * d, f: 15 * d, conf: 5 * d }); if (Math.floor(C.tourStars(S) / 9) > b0) out.box = C.box(S, T); C.recMax(S, "tour", C.tourStars(S)); }
+    else if (S.day.trip !== S.day.d) { S.day.trip = S.day.d; out.fx = C.fx(S, T, { c: 30, conf: 3 }); }
+    return out;
+  };
   C.fresh = function (t) { return C.fix({ v: 1, year: 1, month: 3, n: 0, coins: 180, cast: [t], cur: 0, rec: {}, seen: {}, gear: {}, day: { d: "", k: 0, m: {}, got: {} }, flag: {} }); };
   C.cap = function (T) { return D.rank(T.rank).cap; };
-  C.fanScale = function (r) { return r < 9 ? [1, 1, 2, 4, 14, 50, 170, 500, 1600][r] : 1600 * Math.pow(1.25, r - 8); };
+  C.fanScale = function (r) { return r < 9 ? D.FANS[r] : D.FANS[8] * Math.pow(1.45, r - 8); };
+  C.grow = function (r) { return r < 9 ? D.GROW[r] : D.GROW[8] * Math.pow(1.42, r - 8); };
   C.cost = function (T, a) { var c = D.ACTS[a].c; return c < 0 ? -Math.round(-c * (1 + .25 * T.rank)) : Math.round(c * (1 + .35 * T.rank)); };
   C.open = function (T, a) { return T.rank >= (D.ACTS[a].r || 0); };
   C.maxCast = function (S) { var r = Math.max.apply(null, S.cast.map(function (t) { return t.rank; })); return 1 + (r >= 3) + (r >= 4) + (r >= 5) + (r >= 7); };
@@ -65,7 +108,7 @@
   C.recMax = function (S, k, n) { S.rec[k] = Math.max(S.rec[k] || 0, n); };
 
   C.mult = function (S, T, k) {
-    var cap = C.cap(T), v = T.st[k], m = 1 + .3 * T.rank + T.bond / 500, q = v / cap;
+    var cap = C.cap(T), v = T.st[k], m = C.grow(T.rank) * (1 + T.bond / 500), q = v / cap;
     var tal = D.TALENT.filter(function (t) { return t[0] === T.talent; })[0]; if (tal && tal[3].indexOf(k) >= 0) m *= 1.18;
     var co = D.COMP.filter(function (c) { return c.id === T.comp; })[0]; if (co && co.k.indexOf(k) >= 0) m *= 1.12;
     D.SHOP.gear.forEach(function (g) { if (g[2].indexOf(k) >= 0) m *= 1 + .04 * (S.gear[g[0]] || 0); });
@@ -77,8 +120,8 @@
   C.realNew = function (S, items) { return (items || []).filter(function (x) { return !S.real[x.id]; }); };
   C.realTake = function (S, T, x) {
     var R = D.REAL.filter(function (r) { return r[0] === x.k; })[0]; if (!R || S.real[x.id]) return null;
-    S.real[x.id] = 1; S.boost += R[2]; C.rec(S, "real"); var fx = { c: R[3] }, k; for (k in R[4]) fx[k] = R[4][k];
-    return { fx: C.fx(S, T, fx), months: R[2] };
+    S.real[x.id] = 1; S.boost += R[2]; S.tk += R[6]; T.yr.real++; C.rec(S, "real"); var fx = { c: R[3] }, k; for (k in R[4]) fx[k] = R[4][k];
+    return { fx: C.fx(S, T, fx).concat([["일정표", R[6]]]), months: R[2] };
   };
   C.add = function (S, T, k, n) { if (n > 0) n *= C.mult(S, T, k); var b = T.st[k]; T.st[k] = clamp(b + n, 0, C.cap(T)); return T.st[k] - b; };
 
@@ -94,7 +137,7 @@
     out.say = pick(out.ok || !a.no.length ? a.ok : a.no);
     return out;
   };
-  C.begin = function (S, T, id) { var c = C.cost(T, id); if (c < 0) S.coins += c; T.done[id] = (T.done[id] || 0) + 1; if (D.ACTS[id].cat === 0) C.rec(S, "lesson"); };
+  C.begin = function (S, T, id) { var c = C.cost(T, id); if (c < 0) S.coins += c; T.done[id] = (T.done[id] || 0) + 1; T.yr.a[id] = (T.yr.a[id] || 0) + 1; if (D.ACTS[id].cat === 0) C.rec(S, "lesson"); };
   C.finish = function (S, T, id, okN) { var c = C.cost(T, id), got = 0; if (c > 0) { got = Math.round(c * (.5 + okN / 10)); S.coins += got; } return got; };
 
   C.fx = function (S, T, fx) {
@@ -126,7 +169,7 @@
     return pay;
   };
   C.event = function (S, T) {
-    var L = D.EV.filter(function (e) { return e.w(S, T) && !(S.n - (T.ev[e.id] === undefined ? -99 : T.ev[e.id]) < 14); });
+    var L = D.EV.filter(function (e) { return e.w(S, T) && !(S.n - (T.ev[e.id] === undefined ? -99 : T.ev[e.id]) < 36); });
     if (!L.length) return null;
     var e = pick(L); T.ev[e.id] = S.n; return e;
   };
@@ -135,8 +178,9 @@
   C.FOUR = { base: 1, tech: 1, act: 1, style: 1 };
   C.PASS = 68;
   // 무대 점수: con 콘셉트, mini 0~1 (무대 게임)
-  C.stage = function (S, T, con, mini) {
-    var c = D.CON.filter(function (x) { return x.id === con; })[0], b = C.ratio(T, c.w) * .65 + C.ratio(T, C.FOUR) * .35;
+  // soft = 등급을 올리는 무대가 아닐 때(새 노래 · 월말평가): 긴 등급 중간에도 점수가 너무 낮지 않게
+  C.stage = function (S, T, con, mini, soft) {
+    var c = D.CON.filter(function (x) { return x.id === con; })[0], b = C.ratio(T, c.w) * .65 + C.ratio(T, C.FOUR) * .35; if (soft) b = Math.pow(b, .55);
     var p = { skill: b * 82, wear: C.wearPts(T, con), body: (T.throat - 50) / 50 * 4 - Math.max(0, T.stress - 50) / 50 * 7, heart: T.st.conf / C.cap(T) * 4, play: mini * 16 - 3, luck: rnd() * 5 - 2 };
     p.total = clamp(Math.round(p.skill + p.wear + p.body + p.heart + p.play + p.luck), 0, 100);
     return p;
@@ -149,20 +193,20 @@
   C.pass = function (S, T) { T.rank++; T.fan = Math.max(T.fan, D.rank(T.rank - 1).fan * 1.1); var c = 100 + 60 * T.rank; S.coins += c; T.bond = clamp(T.bond + 5, 0, 100); C.recMax(S, "fans", Math.round(T.fan)); return c; };
 
   C.eval4 = function (S, T, mini) {
-    var cap = C.cap(T), r = ["base", "tech", "act", "style"].map(function (k) { return clamp(Math.round(T.st[k] / cap * 8.4 + mini * 2 + rnd() * 1.2 - (T.stress > 70 ? 1 : 0)), 1, 10); });
+    var cap = C.cap(T), r = ["base", "tech", "act", "style"].map(function (k) { return clamp(Math.round(Math.pow(T.st[k] / cap, .55) * 8.4 + mini * 2 + rnd() * 1.2 - (T.stress > 70 ? 1 : 0)), 1, 10); });
     var tot = r[0] + r[1] + r[2] + r[3], names = D.RIVALS.slice(), all = [];
     names.forEach(function (n, i) { all.push([n, clamp(Math.round(12 + i * 3.4 + rnd() * 6), 8, 39)]); });
     var place = 1 + all.filter(function (x) { return x[1] > tot; }).length, coin = [160, 110, 80, 55, 45, 35, 30, 25][place - 1];
-    S.coins += Math.round(coin * (1 + .3 * T.rank));
+    S.coins += Math.round(coin * (1 + .3 * T.rank)); if (place === 1) T.yr.one++;
     return { four: r, total: tot, place: place, coin: Math.round(coin * (1 + .3 * T.rank)) };
   };
   C.title = function () { return pick(D.SONG.a) + " " + pick(D.SONG.b); };
   C.release = function (S, T, con, title, mini) {
-    var p = C.stage(S, T, con, mini), x = p.total, pos = x >= 88 ? 1 : Math.max(2, Math.round(2 + Math.pow((88 - x) / 60, 1.3) * 90)); pos = Math.min(pos, 100);
+    var p = C.stage(S, T, con, mini, 1), x = p.total, pos = x >= 88 ? 1 : Math.max(2, Math.round(2 + Math.pow((88 - x) / 60, 1.3) * 90)); pos = Math.min(pos, 100);
     var f = Math.round((160 + x * 3) * C.fanScale(T.rank)), c = Math.round((60 + (100 - pos) * 1.6) * (1 + .3 * T.rank));
     T.fan += f; S.coins += c; T.song++; T.album = S.n; T.songs.unshift({ t: title, c: con, p: pos, y: S.year, m: S.month }); T.songs = T.songs.slice(0, 40);
     T.stress = clamp(T.stress + 10, 0, 100); T.throat = clamp(T.throat - 10, 0, 100);
-    C.rec(S, "songs"); if (pos === 1) C.rec(S, "win");
+    C.rec(S, "songs"); if (pos === 1) { C.rec(S, "win"); T.yr.win++; }
     return { pos: pos, fan: f, coin: c, total: x };
   };
   C.gearCost = function (S, id) { return Math.round(90 * Math.pow(1.55, S.gear[id] || 0)); };
