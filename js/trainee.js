@@ -4,7 +4,7 @@
   "use strict";
   var root = document.getElementById("trainee");
   if (!root) return;
-  var D = window.TraineeData, C = window.TraineeCore, A = window.TraineeArt, Scene = window.TraineeScene;
+  var ST = window.TraineeStory, D = window.TraineeData, C = window.TraineeCore, A = window.TraineeArt, Scene = window.TraineeScene;
   var KEY = "leesh_trainee_v1", S = null, calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   /* ---------- 도구 ---------- */
@@ -59,7 +59,7 @@
   requestAnimationFrame(frame);
   function look(tr) { return { girl: tr.girl, hair: tr.hair, color: tr.color, eye: tr.eye, skin: tr.skin, make: tr.make, hl: tr.hl, wear: tr.wear }; }
   function show(sc, extra, o) {
-    var w = S && S.cast.length ? look(T()) : {}, k, q = { month: S ? S.month : 4, lv: S ? T().rank + 1 : 1, girl: w.girl };
+    var w = S && S.cast.length ? look(T()) : {}, k, q = { month: S ? S.month : 4, lv: S ? T().rank + 1 : 1, girl: w.girl, keep: S && S.story ? S.story.keep : null };
     for (k in extra || {}) if (extra[k] !== undefined) w[k] = extra[k];
     for (k in o || {}) q[k] = o[k];
     if (S && sc === "concert") q.group = S.cast.filter(function (x) { return x !== T(); }).map(function (x, i) { var l = look(x); l.pose = i % 2 ? "d2" : "d1"; l.pose2 = null; l.mic = 0; l.expr = "happy"; return l; });
@@ -78,9 +78,9 @@
     if (!S) { root.classList.add("is-title"); return; }
     root.classList.remove("is-title");
     var tr = T(), R = D.rank(tr.rank);
-    top.appendChild(h("div", { class: "tr__date" }, h("b", { text: "시즌 " + S.year + " · " + S.month + "월" }), h("span", { text: "Lv." + tr.lv + " " + R.n }), S.boost ? h("em", { text: "부스터 " + S.boost + "달" }) : null));
+    top.appendChild(h("div", { class: "tr__date" }, h("b", { text: pro() ? ["첫째 날", "둘째 날", "셋째 날"][S.story.day - 1] : "시즌 " + S.year + " · " + S.month + "월" }), h("span", { text: pro() ? "연습생이 되기까지" : "Lv." + tr.lv + " " + R.n }), S.boost ? h("em", { text: "부스터 " + S.boost + "달" }) : null));
     top.appendChild(h("dl", {}, h("div", {}, h("dt", { text: "코인" }), h("dd", { text: num(S.coins) })), h("div", {}, h("dt", { text: "팬" }), h("dd", { text: num(tr.fan) }))));
-    side.appendChild(h("div", { class: "tr__name" }, h("b", { text: tr.name }), h("span", { text: tr.team || (tr.comp ? D.COMP.filter(function (c) { return c.id === tr.comp; })[0].n : "이송희보컬레슨") })));
+    side.appendChild(h("div", { class: "tr__name" }, h("b", { text: tr.name }), h("span", { text: tr.team || (tr.nick && !tr.comp ? tr.nick : "") || (tr.comp ? D.COMP.filter(function (c) { return c.id === tr.comp; })[0].n : "이송희보컬레슨") })));
     side.appendChild(h("div", { class: "tr__state" }, bar("s", tr.stress, 100, tr.stress > 65 ? "is-red" : "is-pink", "스트레스"), bar("t", tr.throat, 100, tr.throat < 35 ? "is-red" : "is-blue", "목 상태"), bar("b", tr.bond, 100, "is-yellow", "믿음")));
     mini.textContent = ""; [["스트레스", tr.stress, tr.stress > 65 ? "is-red" : "is-pink"], ["목", tr.throat, tr.throat < 35 ? "is-red" : "is-blue"], ["믿음", tr.bond, "is-yellow"]].forEach(function (x) { mini.appendChild(bar("", x[1], 100, x[2], x[0])); });
     var cap = C.cap(tr);
@@ -92,11 +92,12 @@
   function say(who, tx, o) {
     o = o || {}; hud();
     return new Promise(function (done) {
-      var p = h("p", { class: "tr__say" }), full = tx, i = 0, tm, foot = h("div", { class: "tr__foot" }), box;
+      var p = h("p", { class: "tr__say" }), full = tx, i = 0, tm, tq, foot = h("div", { class: "tr__foot" }), box;
       function end() { clearInterval(tm); p.textContent = full; if (foot.childNodes.length) return; if (o.fx && o.fx.length) foot.appendChild(chips(o.fx));
-        if (o.ch) o.ch.forEach(function (c, n) { foot.appendChild(btn(c, function () { done(n); }, "is-choice")); });
+        if (o.ch) { o.ch.forEach(function (c, n) { foot.appendChild(btn(c, function () { clearTimeout(tq); done(n); }, "is-choice")); });
+          if (o.sec) { var tb = h("i"); foot.insertBefore(h("div", { class: "tr__timer", role: "timer", "aria-label": o.sec + "초 안에 고르세요" }, tb), foot.firstChild); tb.style.animationDuration = o.sec + "s"; tq = setTimeout(function () { done(o.mute || 0); }, o.sec * 1000); } }
         else { var nx = btn(o.next || "다음", function () { done(0); }, "is-next"); foot.appendChild(nx); try { nx.focus({ preventScroll: true }); } catch (e) { nx.focus(); } } }
-      box = h("div", { class: "tr__talk" }, who ? h("strong", { text: who === "me" ? T().name : who }) : null, p, foot);
+      box = h("div", { class: "tr__talk" }, who ? h("strong", { text: who === "me" ? T().name : ST.CAST[who] ? ST.CAST[who].n : who }) : null, p, foot);
       p.addEventListener("click", end); put(box);
       if (calm) return end();
       tm = setInterval(function () { i += 2; p.textContent = full.slice(0, i); if (i >= full.length) end(); }, 26);
@@ -139,8 +140,8 @@
         h("div", { class: "tr__sticky" }, btn("이 연습생으로 시작", function () {
           keep(); o.name = (o.name || "").replace(/\s+/g, " ").trim() || anyName(o.girl);
           var tr = C.trainee(o);
-          if (first) { S = C.fresh(tr); newDay(); } else { S.cast.push(tr); S.cur = S.cast.length - 1; C.recMax(S, "cast", S.cast.length); }
-          save(); intro(first);
+          if (first) { S = C.fresh(tr); newDay(); S.story = storyNew(); } else { S.cast.push(tr); S.cur = S.cast.length - 1; C.recMax(S, "cast", S.cast.length); }
+          save(); if (first) storyRun(); else intro(first);
         }, "is-main")));
     }
     draw();
@@ -163,22 +164,24 @@
   var MIS = [["month", "한 달 보내기 3번", 3, 60], ["stage", "무대 게임 1번", 1, 60], ["talk", "이야기 나누기 1번", 1, 40], ["coord", "코디 대결 나가기", 1, 50], ["trip", "버스킹 여행 1번", 1, 40], ["photo", "포토카드 찍기", 1, 30]];
   async function start() {
     hud(); room(); var k = newDay();
+    if (pro()) return S.story.i > 0 && storyOpen() ? storyRun() : home();
     if (k > 1) { var c = 40 + Math.min(k, 10) * 10; S.coins += c; save(); sfx("coin"); await say("원장님", "다시 왔군요! " + josa(T().name, "이가", "가") + " 기다리고 있었어요. 출석 선물이에요. 새 일정표도 있어요. 지금 " + S.tk + "장!", { fx: [["코인", c]] }); }
     home();
   }
 
   /* ---------- 집 (기본 화면) ---------- */
   function home() {
+    if (pro()) return proHome();
     hud(); room(); save(); var tr = T(), R = D.rank(tr.rank), u = C.canUp(S, tr), best = Math.max.apply(null, D.CON.map(function (c) { return C.guess(tr, c.id); }));
     var tip = tr.stress > 75 ? "많이 지쳐 보여요. 쉬는 날을 넣어 주세요." : tr.throat < 30 ? "목이 쉬었어요. 목 관리를 해 주세요." : u.fan && best >= C.PASS ? "지금이에요! " + R.up + "에 도전할 수 있어요." : !u.fan ? R.up + "까지 팬 " + num(u.need - tr.fan) + "명이 더 필요해요." : R.up + " 준비도 " + C.clamp(Math.round(best / C.PASS * 100), 0, 99) + "%";
     var mdone = MIS.filter(function (m) { return (S.day.m[m[0]] || 0) >= m[2] && !S.day.got[m[0]]; }).length;
     var alb = tr.rank >= 3, albOk = S.n - tr.album >= 3;
-    put(h("p", { class: "tr__tip" + (u.fan && best >= C.PASS ? " is-hot" : ""), text: tip }),
+    put(bubble(), h("p", { class: "tr__tip" + (u.fan && best >= C.PASS ? " is-hot" : ""), text: tip }),
       h("div", { class: "tr__menu" },
         btn([h("b", { text: "일정 짜기" }), h("small", { text: S.tk ? S.month + "월 · 일정표 " + S.tk + "장 남음" : "일정표를 다 썼어요" })], plan, (S.tk ? "is-main" : "") + " is-wide"),
         btn([h("b", { text: "꾸미기" }), h("small", { text: S.coordN === S.n ? "옷 · 머리 · 화장" : "코디 대결 열림!" })], function () { closet(); }, "is-pinky"),
         btn([h("b", { text: tr.rank < 3 ? "오디션" : "큰 무대" }), h("small", { text: R.up })], upView, u.fan && best >= C.PASS ? "is-hot" : ""),
-        btn([h("b", { text: "이야기" }), h("small", { text: tr.talked === S.n ? "이번 달 했어요" : "한 달에 한 번" })], talk, "", tr.talked === S.n),
+        btn([h("b", { text: "대화하기" }), h("small", { text: tr.talked === S.n ? "이번 달 했어요" : "한 달에 한 번" })], talk, "", tr.talked === S.n),
         alb ? btn([h("b", { text: "새 노래" }), h("small", { text: albOk ? "지금 낼 수 있어요" : (3 - (S.n - tr.album)) + "달 뒤" })], albumView, albOk ? "is-hot" : "", !albOk) : null,
         btn([h("b", { text: "버스킹 여행" }), h("small", { text: "별 " + C.tourStars(S) + " / " + D.CITY.length * 3 })], function () { tourView(); }, S.tk ? "is-long" : "is-long is-hot"),
         btn([h("b", { text: "가게" }), h("small", { text: "간식 · 장비" })], function () { shop("snack"); }),
@@ -208,6 +211,71 @@
     await say("원장님", "‘" + R[1] + "’ 정말 잘했어요! " + josa(T().name, "이도", "도") + " 힘이 나서 " + g.months + "달 동안 더 빨리 자라요.", { fx: g.fx }); room(); await lvCheck(); realView();
   }
   function statView() { hud(); var c = side.cloneNode(true); c.className = "tr__side is-in"; put(title(T().name + "의 능력치"), c); }
+
+  /* ---------- 이야기 ---------- */
+  function pro() { return !!(S && S.story && S.story.day <= 3); }
+  function storyNew() { return { day: 1, i: 0, last: "", f: { keep: [] }, r: { moka: 0, kong: 0, zero: 0, haru: 0, boss: 0 }, t: { bold: 0, steady: 0, warm: 0 }, keep: [] }; }
+  function storyOpen() { return S.story.last !== today(); }
+  function bubble() {
+    if (!S.story) return null; var tr = T(), Q = S.story.t, top = topTrait(), L = ST.LINE[tr.stress > 70 ? "tired" : top]; if (!Q[top]) return null;
+    return h("p", { class: "tr__bubble" }, h("b", { text: tr.name }), " " + L[(S.n + new Date().getHours()) % L.length]);
+  }
+  function topTrait() { var Q = S.story.t; return ["bold", "steady", "warm"].sort(function (a, b) { return Q[b] - Q[a]; })[0]; }
+  function proHome() {
+    hud(); room(); save(); var s = S.story, Y = ST.make(API).DAY, d = Y[s.day - 1], op = storyOpen(), nth = ["첫째 날", "둘째 날", "셋째 날"][s.day - 1];
+    put(bubble(), h("div", { class: "tr__menu" },
+      btn([h("b", { text: op ? "오늘의 이야기" : "다음 이야기는 내일" }), h("small", { text: nth + " · " + d.t })], storyRun, "is-wide is-story" + (op ? " is-main" : ""), !op),
+      btn([h("b", { text: "꾸미기" }), h("small", { text: "옷 · 머리 · 화장" })], function () { closet(); }, "is-pinky"),
+      btn([h("b", { text: "버스킹 여행" }), h("small", { text: "별 " + C.tourStars(S) + " / " + D.CITY.length * 3 })], function () { tourView(); }, "is-long" + (op ? "" : " is-hot")),
+      btn([h("b", { text: "사진 찍기" }), h("small", { text: "포토카드" })], function () { photo(home); }),
+      btn([h("b", { text: "게임하는 법" }), h("small", { text: "다시 보기" })], function () { howView(home); }, "is-long")),
+      op ? null : h("p", { class: "tr__hint is-gap", text: "사흘이 지나면 매달 일정을 짜고, 오디션에 도전할 수 있어요." }),
+      demo && !op ? h("div", { class: "tr__foot" }, btn("미리보기: 내일이 됐다고 해 보기", function () { s.last = ""; C.newDays(S, 1); save(); home(); }, "is-ghost")) : null);
+  }
+  async function storyRun() {
+    var s = S.story, Y = ST.make(API); Y.set(s.f, T().name); var d = Y.DAY[s.day - 1];
+    if (s.i === 0) { show("black", {}); await new Promise(function (k) { put(h("div", { class: "tr__chap" }, h("small", { text: "1장 · " + ["첫째 날", "둘째 날", "셋째 날"][s.day - 1] }), h("h2", { text: d.t }), btn("시작", k, "is-main"))); }); }
+    while (s.i < d.s.length) { await d.s[s.i](); s.i++; save(); }
+    s.day++; s.i = 0; s.last = today(); C.rec(S, "story"); if (s.f.nick) T().nick = s.f.nick; if (s.f.key === "keep" && s.f.cry !== "key" && s.keep.indexOf("rabbit") < 0) s.keep.push("rabbit"); if (s.f.six === "haru" && s.keep.indexOf("cake") < 0) s.keep.push("cake"); if (s.f.zero === "duo" && s.keep.indexOf("pick") < 0) s.keep.push("pick");
+    if (s.f.cry === "key") s.keep = s.keep.filter(function (x) { return x !== "rabbit"; });
+    save(); show("black", {}); sfx("coin");
+    await new Promise(function (k) { put(h("div", { class: "tr__chap" }, h("small", { text: "오늘 이야기는 여기까지" }), h("h2", { text: s.day > 3 ? "1장 첫 사흘 끝" : "내일 이어져요" }), h("p", { text: "다음 이야기 ‘" + d.next + "’" }), s.day > 3 ? h("p", { class: "tr__hint", text: "다음 이야기는 만드는 중이에요. 이제 매달 일정을 짜서 연습생을 키워요." }) : null, btn("방으로", k, "is-main"))); });
+    room(); await lvCheck(); home();
+  }
+  function person(q) {
+    var p = q.split(":"), X = ST.CAST[p[0]], o = { girl: X.girl, hair: X.hair, color: X.color, eye: X.eye, s: X.s, wear: C.fullWear(X.wear), expr: "calm", pose: "stand" };
+    if (p[1] === "sad") { o.expr = "sad"; o.pose = "shy"; } else if (p[1] === "sing") { o.expr = "sing"; o.pose = "sing2"; o.mic = 1; o.front = 1; } else if (p[1] === "guitar") { o.wear.bag = ["guitar", "brown"]; o.expr = "calm"; } else if (p[0] === "boss" || p[0] === "haru") o.expr = "smile"; else if (p[0] === "moka") { o.expr = "fire"; o.pose = "hips"; } else if (p[0] === "kong") { o.expr = "wow"; o.pose = "shy"; }
+    return o;
+  }
+  function remember(e, mem) {
+    var s = S.story, k; if (!e) e = {}; if (e.t) { s.t[e.t]++; fly(ST.TR[e.t] + " ▲"); }
+    for (k in e.r || {}) { s.r[k] += e.r[k]; (function (k, v) { setTimeout(function () { fly(ST.CAST[k].n + (v > 0 ? " 마음 ▲" : " 마음 ▼"), v < 0); }, 350); })(k, e.r[k]); }
+    if (mem) setTimeout(function () { fly("‘" + mem + "’ 나중에 돌아와요"); }, 700);
+  }
+  function chat(cls, name, msgs, ch, label, slow) { // 휴대폰 화면: 메시지가 하나씩 도착
+    return new Promise(function (done) {
+      var ul = h("ul", { class: "tr__msgs" }), foot = h("div", { class: "tr__foot" }), i = 0, tm;
+      function add() { if (i < msgs.length) { ul.appendChild(msgs[i++]); sfx("tap"); tm = setTimeout(add, calm ? 40 : slow ? 1100 : 620); } else end(); }
+      function end() { clearTimeout(tm); while (i < msgs.length) ul.appendChild(msgs[i++]); if (foot.childNodes.length) return; if (ch) { if (label) foot.appendChild(h("small", { text: label })); ch.forEach(function (c, n) { foot.appendChild(btn(c, function () { done(n); }, "is-choice")); }); } else foot.appendChild(btn("다음", function () { done(0); }, "is-next")); }
+      ul.addEventListener("click", end); put(h("div", { class: "tr__phone " + cls }, h("header", {}, name), ul, foot)); add();
+    });
+  }
+  var API = {
+    josa: josa, sfx: function (n) { sfx(n); }, r: function () { return S.story.r; }, top: topTrait,
+    scene: function (sc, me, others, o) { var q = { with: (others || []).map(person), crowd: 0, group: [] }, k; for (k in o || {}) q[k] = o[k]; show(sc, me, q); },
+    look: function (e, p, o) { view.who.expr = e; view.who.pose = p; view.who.pose2 = null; view.who.mic = o && o.mic ? 1 : 0; },
+    say: function (who, tx) { return say(who, tx); },
+    black: function (tx) { show("black", {}); return say("", tx); },
+    rel: function (k, v) { var e = { r: {} }; e.r[k] = v; remember(e); }, trait: function (k) { remember({ t: k }); },
+    fx: function (q) { C.fx(S, T(), q); hud(); save(); },
+    pick: async function (who, tx, L, o) { o = o || {}; var n = await say(who, tx, { ch: L.map(function (x) { return x[0]; }), sec: calm ? 0 : o.sec, mute: o.mute }); remember(L[n][2], o.mem); sfx("up"); return L[n][1]; },
+    game: async function (tx, hard, cnt) { await say("", tx, { next: "준비됐어요" }); return rhythm(hard, cnt); },
+    phone: function (name, msgs, ch, label, slow) { return chat(slow ? "is-dark" : "", name, msgs.map(function (m) { return h("li", { class: m[0] === "r" ? "is-me" : "", text: m[1] }); }), ch, label, slow); },
+    feed: function (t, sub, L, ch) { return chat("is-feed", [h("b", { text: t }), h("small", { text: sub })], L.map(function (m) { return h("li", {}, h("b", { text: m[0] }), h("span", { text: m[1] })); }), ch); },
+    board: function (L) { return new Promise(function (d) { put(h("div", { class: "tr__board" }, h("ol", {}, L.map(function (x) { return h("li", { class: x[2] ? "is-cut" : "" }, h("i", { text: x[0] }), h("b", { text: x[1] })); })), btn("다음", d, "is-next"))); }); },
+    badge: function (t, sub) { return new Promise(function (d) { put(h("div", { class: "tr__chap is-badge" }, h("small", { text: "별명이 생겼어요" }), h("h2", { text: "“" + t + "”" }), h("p", { text: sub }), btn("다음", d, "is-main"))); }); },
+    recap: function () { var f = S.story.f; return new Promise(function (d) { put(h("div", { class: "tr__recap" }, h("h2", { text: "사흘 동안 고른 것" }), h("dl", {}, ST.RECAP.filter(function (x) { return x[2][f[x[0]]]; }).map(function (x) { return h("div", {}, h("dt", { text: x[1] }), h("dd", { text: x[2][f[x[0]]] })); })), h("p", { class: "tr__hint", text: "불 꺼진 무대에서 " + (f.help.length ? f.help.length + "명이 도와줬어요. " : "아무도 도와주지 않았어요. ") + "다르게 골랐다면 다른 사람이 왔을 거예요." }), btn("다음", d, "is-main"))); }); }
+  };
 
   /* ---------- 일정 ---------- */
   function plan() {
@@ -289,11 +357,11 @@
         lv === undefined ? btn("연습생에게 맡기기", function () { done(.45); }, "is-choice") : null)));
     });
   }
-  function rhythm(hard) {
+  function rhythm(hard, cnt) {
     actx(); C.rec(S, "stage"); mission("stage");
     return new Promise(function (done) {
       var c = h("canvas", { width: 640, height: 150, class: "tr__lane", role: "img", "aria-label": "오른쪽에서 오는 음표가 동그라미에 겹칠 때 누르세요" }), x = c.getContext("2d");
-      var msg = h("p", { class: "tr__judge", role: "status", text: "준비…" }), N = 14, lv = hard === undefined ? Math.min(T().rank, 8) : hard, beat = .62 - lv * .022, notes = [], at = 1.7, m = 3, i, start, score = 0, combo = 0, over = false, flash = 0, bits = [];
+      var msg = h("p", { class: "tr__judge", role: "status", text: "준비…" }), N = cnt || 14, lv = hard === undefined ? Math.min(T().rank, 8) : hard, beat = .62 - lv * .022, notes = [], at = 1.7, m = 3, i, start, score = 0, combo = 0, over = false, flash = 0, bits = [];
       for (i = 0; i < N; i++) { m = C.clamp(m + [-2, -1, 1, 2, 0][Math.floor(Math.random() * 5)], 0, 5); notes.push({ t: at, m: PEN[m], y: 118 - m * 15 }); at += beat * (Math.random() < .18 + lv * .03 ? .5 : 1); }
       var HX = 92, V = 250 + lv * 14, hit = btn("지금!", function () { }, "is-main is-hit");
       function tap(e) { if (e && e.cancelable) e.preventDefault(); if (over || !start) return; var now = (performance.now() - start) / 1000, b = null; notes.forEach(function (n) { if (!n.r && (!b || Math.abs(n.t - now) < Math.abs(b.t - now))) b = n; }); if (!b || Math.abs(b.t - now) > .24) return; var d = Math.abs(b.t - now); b.r = d < .075 ? 2 : d < .15 ? 1.4 : .7; judge(b, b.r === 2 ? "완벽!" : b.r > 1 ? "좋아요!" : "아슬아슬!"); tone(hz(b.m), 0, .4, .14); tone(hz(b.m - 12), 0, .3, .06, "square"); }

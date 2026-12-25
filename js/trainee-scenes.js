@@ -39,6 +39,11 @@
     if (o.lv >= 2) { star(c, 356, 30, 7, "#f5c518", L); } if (o.lv >= 4) { shape(c, "M428 18 h16 v6 c0 10 -5 12 -5 16 h-6 c0 -4 -5 -6 -5 -16Z", "#f5c518"); }
     rect(c, 330, 176, 142, 62, "#84552f", L); rect(c, 332, 156, 138, 36, "#ffffff", L); shape(c, "M332 182 Q400 168 470 182 V228 H332Z", "#e85d5a"); shape(c, "M332 196 Q400 182 470 196", null, "#fbc0bd", 3); shape(c, "M434 150 q18 -6 30 4 v20 h-32Z", "#fff4bf");
     desk(c, 6, 172, 128, "#d6a86c", "#b07a45"); rect(c, 26, 138, 46, 30, "#2a2b3d", L); rect(c, 30, 142, 38, 22, "#86c1ab"); note(c, 46, 158, 1, "#1d4948"); rect(c, 44, 168, 10, 5, "#474659"); circ(c, 104, 160, 8, "#f5c518", L, 5); limb(c, [104, 156, 104, 172], 3, "#474659"); plant(c, 148, 206, .7);
+    (o.keep || []).forEach(function (q) { // 이야기에서 얻은 물건
+      if (q === "cake") { rect(c, 78, 128, 30, 24, "#ffffff", L); rect(c, 82, 132, 22, 14, "#f9bcd2"); rect(c, 91, 126, 3, 8, "#f5c518"); }
+      if (q === "rabbit") { circ(c, 122, 162, 7, "#fff8ec", L); rect(c, 117, 147, 4, 10, "#fff8ec", L); rect(c, 123, 150, 4, 7, "#fff8ec", L); }
+      if (q === "pick") shape(c, "M12 166 q8 -6 14 0 q-2 8 -7 11 q-5 -3 -7 -11Z", "#4f82cf");
+    });
     c.globalAlpha = .9; circ(c, 238, 262, 116, "#f9bcd2", "#f284ab", 26); circ(c, 238, 262, 92, "#fbe27a", null, 18); c.globalAlpha = 1; me(238, 266, 1);
   };
   S.vocal = function (c, me) { foam(c, 0, 210, "#2f6b66", "#1d4948"); rect(c, 0, 198, W, 14, "#12302f"); floor(c, 212, "#b07a45", "#84552f", "#5b3a24"); rect(c, 330, 36, 124, 84, "#fff8ec", L); rect(c, 336, 42, 112, 72, "#85b4ec"); rect(c, 336, 88, 112, 26, "#474659"); circ(c, 392, 82, 14, "#5b3a24"); rect(c, 376, 92, 32, 22, "#f5c518"); piano(c, 26, 236); poster(c, 46, 50, 56, 70, "#fff8ec", 2); limb(c, [310, 268, 310, 150, 286, 138], 4, "#474659"); circ(c, 282, 136, 8, "#c9c3cc", L); limb(c, [296, 270, 324, 270], 5, "#474659"); me(232, 272, 1.02); for (var i = 0; i < 4; i++) { var q = (S.t * .5 + i * .25) % 1; c.globalAlpha = 1 - q; note(c, 278 + q * 70 + i * 6, 128 - q * 80 + Math.sin(q * 8 + i) * 8, 1.3, i % 2 ? "#f5c518" : "#ffffff"); } c.globalAlpha = 1; };
@@ -77,17 +82,32 @@
     if (o.face) me(240, 588, 2.16); else me(240, 288, 1.05);
     if (o.sparkle && S.t < o.sparkle) for (i = 0; i < 14; i++) spark(c, 150 + (i * 47) % 180, 30 + (i * 71) % 230, 5 + Math.sin(S.t * 9 + i * 2) * 4, i % 2 ? "#f5c518" : "#ffffff");
   };
+  // 비 오는 밤 연습실 문 앞
+  S.door = function (c, me) {
+    grad(c, 0, 210, "#1b1420", "#22305e"); rect(c, 0, 0, 70, 210, "#2a2b3d", L); rect(c, 410, 0, 70, 210, "#2a2b3d", L); for (var i = 0; i < 6; i++) { rect(c, 14, 20 + i * 30, 16, 14, i % 3 ? "#474659" : "#fbe27a"); rect(c, 436, 28 + i * 30, 16, 14, i % 2 ? "#474659" : "#f7a75a"); }
+    rect(c, 70, 0, 340, 210, "#1d4948", L); for (i = 0; i < 7; i++) rect(c, 70, 28 + i * 27, 340, 2, "#12302f");
+    rect(c, 170, 22, 140, 30, "#12302f", L); note(c, 184, 46, 1, "#f5c518"); rect(c, 204, 32, 92, 4, "#fff8ec"); rect(c, 204, 41, 60, 4, "#c4e4cf");
+    rect(c, 176, 62, 128, 148, "#f7a75a", L); grad(c, 66, 208, "#fff4bf", "#f7a75a", 180, 120); rect(c, 238, 62, 4, 148, L); circ(c, 230, 140, 4, "#f5c518", L); circ(c, 250, 140, 4, "#f5c518", L);
+    floor(c, 210, "#474659", "#2a2b3d"); shape(c, "M176 210 H304 L352 300 H128Z", "rgba(251,226,122,.28)", null); c.globalAlpha = .5; circ(c, 96, 262, 40, "#4f82cf", null, 8); circ(c, 392, 276, 52, "#4f82cf", null, 9); c.globalAlpha = 1; me(238, 268, 1);
+  };
+  S.black = function (c) { rect(c, 0, 0, W, H, "#12101a"); };
   S.title = function (c, me, o) { grad(c, 0, H, "#12302f", "#4f9488"); for (var i = 0; i < 30; i++) spark(c, (i * 97) % W, (i * 53) % 170, 1.6 + Math.abs(Math.sin(S.t * 1.6 + i)) * 3, i % 3 ? "#fff4bf" : "#ffffff"); beam(c, 90, -10, -.5 + Math.sin(S.t * .7) * .08, 58, "#f5c518", .3); beam(c, 390, -10, .5 + Math.sin(S.t * .7) * .08, 58, "#f5c518", .3); beam(c, 240, -10, 0, 74, "#fff4bf", .22); circ(c, 240, 276, 220, "#1d4948", L, 26); circ(c, 240, 270, 200, "#f5c518", null, 19); circ(c, 240, 267, 190, "#fbe27a", null, 16); (o.cast || []).forEach(function (g, i) { me([96, 384, 168, 312][i], [262, 262, 268, 268][i], [.86, .86, .95, .95][i], g); }); me(240, 278, 1.06); };
 
   function draw(c, name, t, who, o) {
     S.t = t; S.o = o || {}; c.save(); c.imageSmoothingEnabled = true;
+    var at = [238, 266, 1];
     (S[name] || S.room)(c, function (x, y, s, extra) {
+      if (!extra) at = [x, y, s];
       var p = {}, q; for (q in who) p[q] = who[q];
       if (extra === "head") { p.pose = "stand"; p.outfit = "pajama"; p.expr = "sleep"; p.noShadow = true; c.save(); c.beginPath(); c.rect(-60, -46, 120, 78); c.clip(); p.x = 0; p.y = 193; p.scale = 1; p.t = 1; p.still = true; A.char(c, p); c.restore(); return; }
       if (extra && extra.outfit && !extra.wear) { p.wear = null; p.make = p.hl = "none"; p.skin = 0; p.eye = undefined; }
       if (extra) for (q in extra) p[q] = extra[q];
       p.x = x; p.y = y; p.scale = s * (o && o.zoom || 1); p.t = t; A.char(c, p);
     }, S.o);
+    // 이야기에 나오는 다른 사람들
+    (S.o.with || []).forEach(function (g, i) { var p = {}, q, n = S.o.with.length; for (q in g) p[q] = g[q]; p.x = at[0] + (n > 1 && !i ? -104 : 104); p.y = at[1] + 3; p.scale = at[2] * (g.s || 1); p.t = t + i * 1.7 + .8; A.char(c, p); });
+    if (S.o.rain) for (var i = 0; i < 70; i++) { var rx = (i * 73 + t * 40) % W, ry = (i * 47 + t * 420) % H; rect(c, rx, ry, 1.4, 9, "#bfdcf7"); }
+    if (S.o.dark) { var li = S.o.light || 0, gr = c.createRadialGradient(at[0], at[1] - 90, 14 + li * 18, at[0], at[1] - 90, 90 + li * 62); gr.addColorStop(0, "rgba(18,16,26,.12)"); gr.addColorStop(1, "rgba(18,16,26,.9)"); c.fillStyle = gr; c.fillRect(0, 0, W, H); for (i = 0; i < li * 3; i++) circ(c, 40 + (i * 131) % 400, 262 + (i * 17) % 26, 3 + Math.sin(t * 3 + i), "#fff4bf"); }
     c.restore(); A.finish(c);
   }
   window.TraineeScene = { draw: draw, names: Object.keys(S).filter(function (n) { return typeof S[n] === "function"; }) };
