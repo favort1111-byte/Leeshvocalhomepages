@@ -265,7 +265,7 @@
         },
         async function () { // 3-6 편지
           a.scene("vocal", { expr: "wow", pose: "stand" }, ["boss"]);
-          await a.say("boss", "아침에 편지가 왔어요. 큰 회사 비공개 오디션이에요. 우리 학원에서 한 명만 추천하래요.");
+          await a.say("boss", "아침에 편지가 왔어요. ‘새 얼굴 무대’래요. 큰 회사들이 다 보러 오는 무대예요. 우리 학원에서는 한 명만 추천하래요.");
           await a.board([["", "추천할 수 있는 사람: 1명"], ["", N], ["", "모카"]]);
           a.look("calm", "think"); await a.say("me", "모카도… 이 편지, 알아요?");
           await a.say("boss", "아직요. " + N + "하고 선생님이 정해 줘요.");
