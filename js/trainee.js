@@ -195,7 +195,7 @@
         S.life && S.life.log.length ? btn([h("b", { text: "고른 것 일기" }), h("small", { text: S.life.log.length + "번 골랐어요" })], function () { diaryView(); }) : null,
         btn([h("b", { text: "모으기" }), h("small", { text: "카드 " + Object.keys(S.cards).length + " / " + D.CARDS.length })], cardsView),
         btn([h("b", { text: "게임하는 법" }), h("small", { text: "다시 보기" })], function () { howView(home); }, "is-long")),
-      demo && S.life && !dailyOpen() ? h("div", { class: "tr__foot" }, S.life.log.length && localStorage.getItem(KEY + "_day") ? btn("미리보기: 오늘을 다르게 골라 보기", again, "is-ghost") : null, btn("미리보기: 내일이 됐다고 해 보기", tomorrow, "is-ghost")) : null);
+      demo && S.life ? h("div", { class: "tr__foot" }, !dailyOpen() && S.life.log.length && localStorage.getItem(KEY + "_day") ? btn("미리보기: 오늘을 다르게 골라 보기", again, "is-ghost") : null, dailyOpen() ? null : btn("미리보기: 내일이 됐다고 해 보기", tomorrow, "is-ghost"), DL.L.no(S.life) < 13 ? btn("미리보기: " + (DL.L.no(S.life) < 12 ? DL.L.no(S.life) + 1 + "장으" : "2년째") + "로 건너뛰기", skipChap, "is-ghost") : null) : null);
   }
   /* ---------- 진짜 활동 보너스 ---------- */
   // 홈페이지에서는 window.TraineeReal()이 이 학생의 기록을 [{ k, id, n }]으로 줌. 미리보기(data-demo)는 눌러서 시험
@@ -235,7 +235,7 @@
       btn([h("b", { text: "사진 찍기" }), h("small", { text: "포토카드" })], function () { photo(home); }),
       btn([h("b", { text: "게임하는 법" }), h("small", { text: "다시 보기" })], function () { howView(home); }, "is-long")),
       op ? null : h("p", { class: "tr__hint is-gap", text: "사흘이 지나면 매달 일정을 짜고, 오디션에 도전할 수 있어요." }),
-      demo && !op ? h("div", { class: "tr__foot" }, btn("미리보기: 내일이 됐다고 해 보기", function () { s.last = ""; C.newDays(S, 1); save(); home(); }, "is-ghost")) : null);
+      demo ? h("div", { class: "tr__foot" }, op ? null : btn("미리보기: 내일이 됐다고 해 보기", function () { s.last = ""; C.newDays(S, 1); save(); home(); }, "is-ghost"), btn("미리보기: 2장으로 건너뛰기", skipChap, "is-ghost")) : null);
   }
   async function storyRun() {
     var s = S.story, Y = ST.make(API); Y.set(s.f, T().name); var d = Y.DAY[s.day - 1];
@@ -257,6 +257,21 @@
   function nextTx(l) { var q = l.q.filter(function (x) { return x[1] <= l.n; })[0], id = q && DL.L.real(q[0], DL.L.ctx(S, topTrait())); return id && DL.NODE[id] ? "‘" + tx(DL.NODE[id].a) + "’" : "새로운 일이 생겨요"; }
   function tx(t) { return DL.fill(t, T().name, S.life.v, josa); }
   function tomorrow() { S.life.last = ""; S.day.d = ""; C.newDays(S, 1); newDay(); save(); home(); }
+  // 미리보기 전용: 다음 장 첫날까지 아무거나 골랐다고 치고 건너뜀 (고른 것 일기도 그대로 쌓임)
+  function skipChap() {
+    if (!S.life) { // 첫 사흘도 건너뜀
+      var s0 = S.story, pick = function (a) { return a[Math.floor(Math.random() * a.length)]; }, F0 = { hello: ["in", "sing", "open"], letter: ["show", "me", "duel"], kong: ["together", "secret", "alone"], six: ["haru", "prac", "both"], cry: ["knock", "water", "pass", "key"], zero: ["duo", "wait", "push"] }, g;
+      for (g in F0) if (!s0.f[g]) s0.f[g] = pick(F0[g]); s0.day = 4; s0.i = 0; s0.last = today(); S.life = DL.L.fresh(s0.f);
+    }
+    var LL = DL.L, l = S.life, goal = LL.first(LL.no(l) + 1), R = Math.random, x;
+    function one(id) {
+      x = LL.ctx(S, topTrait()); var Q = DL.NODE[id], ok = Q.c.map(function (c, i) { return i; }).filter(function (i) { return !Q.c[i][1].if || Q.c[i][1].if(x); }), k = ok[Math.floor(R() * ok.length)], e = Q.c[k][1], m;
+      for (m in e.m || {}) S.story.r[m] = (S.story.r[m] || 0) + e.m[m]; if (e.t) S.story.t[e.t]++; LL.choose(l, x, id, k);
+      if (e.game) l.v[e.game[3]] = .4 + R() * .6; if (e.act) e.act(x); if (e.badge) T().nick = LL.nick(e.badge, x.v, topTrait());
+    }
+    while (!l.q.some(function (q) { return q[0] === goal && q[1] <= l.n; })) { (l.plan || LL.plan(l, LL.ctx(S, topTrait()))).slice(l.i).forEach(one); var n = DL.NIGHT[Math.floor(R() * 4)][0]; l.h[n]++; l.night = n; l.n++; l.plan = null; l.i = 0; l.from = {}; }
+    l.last = ""; save(); dailyRun();
+  }
   function again() { S = C.fix(JSON.parse(localStorage.getItem(KEY + "_day"))); save(); dailyRun(); }
   function chapCard(sm, big, p, b, cls) { return new Promise(function (k) { put(h("div", { class: "tr__chap " + (cls || "") }, h("small", { text: sm }), big ? h("h2", { text: big }) : null, p ? h("p", { text: p }) : null, btn(b || "다음", k, "is-main"))); }); }
   // 왜 이 일이 생겼는지: 예전에 고른 것을 보여 줌
@@ -270,11 +285,12 @@
     var q = /^“[^”]*”$/.test(b[1]) ? b[1] : "‘" + b[1] + "’", w = b[1].replace(/[^가-힣]/g, "") || "것";
     return b[0] + " " + q + (b[2] ? josa(w, "을", "를").slice(-1) + " 골랐어요. 그래서…" : ". 그래서…");
   }
+  function deep(a) { return typeof a === "string" ? tx(a) : Array.isArray(a) ? a.map(deep) : a; } // 메시지 · 댓글 안의 이름 자리까지 채움
   async function lines(Q, x, fx) {
     var L2 = (typeof Q === "string" ? [["", Q]] : Q).map(function (q) { return typeof q === "string" ? ["", q] : q; }).filter(function (q) { return !q[2] || q[2](x); });
     for (var i = 0; i < L2.length; i++) { var q = L2[i];
-      if (q.phone) await API.phone(q.phone[0], q.phone[1].map(function (m) { return [m[0], tx(m[1])]; }), null);
-      else if (q.feed) await API.feed(q.feed[0], q.feed[1], q.feed[2], null);
+      if (q.phone) await API.phone(q.phone[0], deep(q.phone[1]), null);
+      else if (q.feed) await API.feed.apply(null, deep(q.feed.slice(0, 3)).concat([null]));
       else if (q.why) await whyView(x); else await say(q[0], tx(q[1]), { fx: i === L2.length - 1 ? fx : null }); }
   }
   function whyView(x) { return new Promise(function (d) { put(h("div", { class: "tr__recap" }, h("h2", { text: "그날의 무대를 만든 것" }), h("dl", {}, (x.v.why || []).map(function (w) { return h("div", {}, h("dt", { text: w[0] }), h("dd", { text: (w[1] > 0 ? "+" : "−") + Math.abs(w[1]) })); }), h("div", {}, h("dt", { text: "노래 실력과 합친 점수" }), h("dd", { text: x.v.score + "점" }))), h("p", { class: "tr__hint", text: x.v.whyT || "한 달 동안 고른 것들이에요. 다르게 골랐다면 점수도, 결과도 달라졌어요." }), btn("다음", d, "is-main"))); }); }
@@ -282,7 +298,7 @@
     var l = S.life, LL = DL.L, x = LL.ctx(S, topTrait()), i, k;
     if (!l.plan) { l.plan = LL.plan(l, x); l.i = 0; save(); if (demo) try { localStorage.setItem(KEY + "_day", JSON.stringify(S)); } catch (e) { } }
     if (l.i === 0) {
-      show("black", {}); await chapCard(LL.chap(l.n) + " · " + l.n + "일째", tx(DL.NODE[l.plan[0]].a), "", "시작");
+      show("black", {}); await chapCard(LL.chap(l) + " · " + l.n + "일째", tx(DL.NODE[l.plan[0]].a), "", "시작");
       if (l.night) { var top = topTrait(), M = DL.MORN[l.night]; show("room", { expr: l.night === "late" ? "tired" : "smile", pose: "stand" }); await say("", M[(l.h[l.night] - 1) % M.length]); await say("me", DL.SAY[l.night][top]); }
     }
     while (l.i < l.plan.length) { await scene1(l.plan[l.i], x); l.i++; x = LL.ctx(S, topTrait()); save(); }
@@ -300,10 +316,13 @@
     var l = S.life, Q = DL.NODE[id], b = because(l.from[id] === undefined ? -1 : l.from[id]), old = DL.L.past(l, id), i, me = Q.me.split(" "), W = Q.w.slice();
     if (b) { show("black", {}); await chapCard(becauseTx(b), l.i || l.night ? tx(Q.a) : "", "", "보기", "is-why"); }
     API.scene(Q.sc, { expr: me[0], pose: me[1], mic: me[1] === "sing2" ? 1 : 0 }, W, { rain: Q.o.rain, night: Q.o.night });
-    await lines(Q.l, x);
+    // 따로 묻는 말이 없으면 마지막 글을 고르는 칸 위에 그대로 남겨 둠 (무슨 일이었는지 보면서 고르게)
+    var ask = Q.q, seen = Q.l.filter(function (q) { return !q[2] || q[2](x); }), end = seen[seen.length - 1];
+    if (!ask[1] && !old && end && typeof end[1] === "string") { ask = end; seen = seen.slice(0, -1); }
+    await lines(seen, x);
     if (old) await say("", "지난번에는 ‘" + tx(Q.c[old.k][0]) + "’ 쪽을 골랐다. 이번에는?");
     var ok = Q.c.map(function (c, n) { return n; }).filter(function (n) { var c = Q.c[n][1]; return !c.if || c.if(x); });
-    i = ok[await say(Q.q[0], tx(Q.q[1] || "어떻게 할까?"), { ch: ok.map(function (n) { return tx(Q.c[n][0]); }) })];
+    i = ok[await say(ask[0], tx(ask[1] || "어떻게 할까?"), { ch: ok.map(function (n) { return tx(Q.c[n][0]); }) })];
     var e = Q.c[i][1], r0 = {}, r1 = S.story.r, dr = {}, g; remember({ t: e.t, r: e.m }, 0); sfx("up"); DL.L.choose(l, x, id, i);
     if (e.go) setTimeout(function () { fly("이 일은 나중에 돌아와요"); }, 800);
     if (e.scene) API.scene("stage", { expr: "sing", pose: "sing2", mic: 1 }, x.v.go === "both" ? ["moka:sing"] : []);

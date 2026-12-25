@@ -488,6 +488,7 @@
       function busy() { return l.n > 30 && out.length; } // 1장이 지나면 하루에 한 편이 기본. 겹친 일은 며칠 뒤로 (일이 몰렸다가 텅 비지 않게)
       function spine(id) { return /^(sp|c\d|y\d)/.test(id); }
       l.q.sort(function (a, b) { return a[1] - b[1]; });
+      if (l.done.sp8 && L.no(l) < 2 && !l.q.some(function (q) { return spine(q[0]); })) l.q.push(["c2_1", l.n, -1]); // 1장까지만 있던 때의 기록도 2장으로 이어 줌
       take(spine);
       if (l.night) (HAB[l.night] || []).forEach(function (h) { if (l.h[l.night] >= h[0] && !l.done[h[1]] && out.length < 3 && !busy()) put(h[1], "h:" + l.night); });
       while (out.length < (l.n > 30 ? 2 : 3) && take(function (id, late) { return !spine(id) && (!busy() || late > 3 || rnd() < .15); }));
@@ -511,7 +512,9 @@
       l.log.push({ u: ++l.u, n: l.n, id: id, k: k, from: l.from[id] === undefined ? -1 : l.from[id] }); if (l.log.length > 1200) l.log.shift();
       l.done[id] = l.n; if (e.go) l.q.push([e.go[0], l.n + e.go[1], l.u]);
     },
-    chap: function (n) { var c = Math.ceil(n / 30); return c <= 12 ? c + "장 · " + CHAP[c - 1] : Math.ceil(n / 360) + "년째"; },
+    first: function (c) { return c > 12 ? "y2_1" : "c" + c + "_1"; }, // 그 장의 첫 이야기
+    no: function (l) { for (var c = 13; c > 1; c--) if (l.done[L.first(c)] || l.plan && l.plan.indexOf(L.first(c)) >= 0) return c; return 1; }, // 지금 몇 장인지 (13 = 2년째)
+    chap: function (l) { var c = L.no(l); return c > 12 ? Math.max(2, Math.ceil(l.n / 360)) + "년째" : c + "장 · " + CHAP[c - 1]; },
     nick: function (b, v, top) { var k = NICK[b]; return (k && k[1][v[k[0]]] || "문을 연") + " " + { bold: "목소리", steady: "발걸음", warm: "불빛" }[top]; },
     at: function (l, u) { return l.log.filter(function (g) { return g.u === u; })[0]; },
     past: function (l, id) { for (var i = l.log.length - 1; i >= 0; i--) if (l.log[i].id === id) return l.log[i]; return null; },
@@ -522,8 +525,9 @@
   var P = { "은": ["이는", "는"], "이": ["이가", "가"], "을": ["이를", "를"], "의": ["이의", "의"], "과": ["이와", "와"], "도": ["이도", "도"], "랑": ["이랑", "랑"], "아": ["아", "야"], "에게": ["이에게", "에게"], "보다": ["이보다", "보다"] };
   function fill(tx, N, v, josa) {
     return tx.replace(/\{cat\}\{이라\}/g, josa(v.cat || "고양이", "이", "가")).replace(/\{cat\}\{은는\}/g, josa(v.cat || "고양이", "은", "는"))
-      .replace(/\{(cat|line|hook|title)\}/g, function (m, k) { return v[k] || { cat: "고양이", line: "아직 못 쓴 첫 줄", hook: "라라라", title: "첫 노래" }[k]; })
+      .replace(/\{(cat|line|hook|title|letter12)\}/g, function (m, k) { return v[k] || { cat: "고양이", line: "아직 못 쓴 첫 줄", hook: "라라라", title: "첫 노래", letter12: "그 문, 열려 있어." }[k]; })
       .replace(/\{N\}(이다|이에요|요|였다|이라)/g, function (m, e) { var w = { "이다": ["이다", "다"], "이에요": ["이에요", "예요"], "요": ["이요", "요"], "였다": ["이였다", "였다"], "이라": ["이라", "라"] }[e]; return josa(N, w[0], w[1]); })
+      .replace(/\{N\}(이|은|을|과)(?=[ ,.!?’”])/g, function (m, e) { return josa(N, e, { "이": "가", "은": "는", "을": "를", "과": "와" }[e]); })
       .replace(/\{N\}/g, N).replace(/\{([^}]+)\}/g, function (m, k) { return P[k] ? josa(N, P[k][0], P[k][1]) : m; });
   }
   root.TraineeDaily = {
