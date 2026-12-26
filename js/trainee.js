@@ -181,6 +181,7 @@
     put(bubble(), h("p", { class: "tr__tip" + (u.fan && best >= C.PASS ? " is-hot" : ""), text: tip }),
       h("div", { class: "tr__menu" },
         dailyBtn(),
+        canRest() ? btn([h("b", { text: "오늘은 쉬기" }), h("small", { text: "푹 쉬고, 이야기는 내일 이어서" })], restDay, "is-wide is-rest") : null,
         btn([h("b", { text: "일정 짜기" }), h("small", { text: S.tk ? S.month + "월 · 일정표 " + S.tk + "장 남음" : "일정표를 다 썼어요" })], plan, (S.tk && !dailyOpen() ? "is-main" : "") + " is-wide"),
         btn([h("b", { text: "꾸미기" }), h("small", { text: S.coordN === S.n ? "옷 · 머리 · 화장" : "코디 대결 열림!" })], function () { closet(); }, "is-pinky"),
         btn([h("b", { text: tr.rank < 3 ? "오디션" : "큰 무대" }), h("small", { text: R.up })], upView, u.fan && best >= C.PASS ? "is-hot" : ""),
@@ -252,11 +253,18 @@
   function dailyOpen() { return !!(S.life && S.life.last !== today()); }
   function dailyBtn() {
     var l = S.life; if (!l) return null;
-    return dailyOpen() ? btn([h("b", { text: l.plan ? "오늘의 이야기 이어 보기" : "오늘의 이야기" }), h("small", { text: l.n + "일째 · 어제 고른 것이 돌아와요" })], dailyRun, "is-wide is-story is-main") : btn([h("b", { text: "오늘 이야기는 끝" }), h("small", { text: "내일 " + l.n + "일째 · " + nextTx(l) })], function () { diaryView(); }, "is-wide is-story");
+    return dailyOpen() ? btn([h("b", { text: l.plan ? "오늘의 이야기 이어 보기" : "오늘의 이야기" }), h("small", { text: l.n + "일째 · 어제 고른 것이 돌아와요" })], dailyRun, "is-wide is-story is-main" + (canRest() ? " is-open" : "")) : l.restDay === today() ? btn([h("b", { text: "오늘은 푹 쉬는 날" }), h("small", { text: "그래도 이야기를 보고 싶으면 누르세요" })], function () { l.last = ""; dailyRun(); }, "is-wide is-story") : btn([h("b", { text: "오늘 이야기는 끝" }), h("small", { text: "내일 " + l.n + "일째 · " + nextTx(l) })], function () { diaryView(); }, "is-wide is-story");
+  }
+  // 오늘은 쉬기 (원장님 2026-12-26 "오늘은 쉬기 이런 것도 있어?"): 하루 이야기를 통째로 내일로 미룸. 날짜(l.n)와 심어 둔 일은 그대로, 벌 없음
+  function canRest() { var l = S.life; return dailyOpen() && l.restDay !== today() && !(l.plan && l.i > 0); }
+  async function restDay() {
+    var l = S.life, R = DL.REST[(l.rests || 0) % DL.REST.length]; l.rests = (l.rests || 0) + 1; l.restDay = l.last = today();
+    var got = C.fx(S, T(), { t: 25, s: -25 }); save(); hud(); sfx("up"); show(R[0], { expr: R[1], pose: "stand" });
+    await say("", tx(R[2]), { fx: got }); await say("me", R[3]); home();
   }
   function nextTx(l) { var q = l.q.filter(function (x) { return x[1] <= l.n; })[0], id = q && DL.L.real(q[0], DL.L.ctx(S, topTrait())); return id && DL.NODE[id] ? "‘" + tx(DL.NODE[id].a) + "’" : "새로운 일이 생겨요"; }
   function tx(t) { return DL.fill(t, T().name, S.life.v, josa); }
-  function tomorrow() { S.life.last = ""; S.day.d = ""; C.newDays(S, 1); newDay(); save(); home(); }
+  function tomorrow() { S.life.last = ""; if (S.life.restDay) S.life.restDay = "-"; S.day.d = ""; C.newDays(S, 1); newDay(); save(); home(); }
   // 미리보기 전용: 다음 장 첫날까지 아무거나 골랐다고 치고 건너뜀 (고른 것 일기도 그대로 쌓임)
   function skipChap() {
     if (!S.life) { // 첫 사흘도 건너뜀
@@ -299,7 +307,8 @@
     if (!l.plan) { l.plan = LL.plan(l, x); l.i = 0; save(); if (demo) try { localStorage.setItem(KEY + "_day", JSON.stringify(S)); } catch (e) { } }
     if (l.i === 0) {
       show("black", {}); await chapCard(LL.chap(l) + " · " + l.n + "일째", tx(DL.NODE[l.plan[0]].a), "", "시작");
-      if (l.night) { var top = topTrait(), M = DL.MORN[l.night]; show("room", { expr: l.night === "late" ? "tired" : "smile", pose: "stand" }); await say("", M[(l.h[l.night] - 1) % M.length]); await say("me", DL.SAY[l.night][top]); }
+      if (l.restDay && l.restDay !== today()) { l.restDay = ""; show("room", { expr: "happy", pose: "stand" }); await say("", "하루 푹 쉬고 났더니 몸이 가볍다. 미뤄 둔 이야기가 그 자리에서 기다리고 있었다."); }
+      else if (l.night) { var top = topTrait(), M = DL.MORN[l.night]; show("room", { expr: l.night === "late" ? "tired" : "smile", pose: "stand" }); await say("", M[(l.h[l.night] - 1) % M.length]); await say("me", DL.SAY[l.night][top]); }
     }
     while (l.i < l.plan.length) { await scene1(l.plan[l.i], x); l.i++; x = LL.ctx(S, topTrait()); save(); }
     // 자기 전에 하나

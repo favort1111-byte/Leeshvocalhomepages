@@ -459,6 +459,13 @@
     write: { bold: "이 가사요, 듣는 사람이 멈칫했으면 좋겠어요.", steady: "하루에 한 줄이면 한 달에 노래 두 곡이에요.", warm: "선생님한테 하고 싶은 말을 썼어요. 아직은 비밀이에요." }
   };
 
+  // 오늘은 쉬기: [장소, 표정, 글, 연습생이 하는 말]
+  var REST = [
+    ["sleep", "sleep", "알람을 끄고 이불 속으로 다시 들어갔다. 눈을 뜨니 점심이다.", "오늘은 아무것도 안 할래요. …진짜 좋다."],
+    ["park", "smile", "이어폰도 없이 동네를 한 바퀴 걸었다. 바람 소리만 들었다.", "연습 생각을 한 번도 안 했어요. 두 번은 했나?"],
+    ["cafe", "happy", "떡볶이를 천천히 먹었다. 오늘은 급할 일이 하나도 없다.", "쉬는 날 떡볶이는 맛이 달라요."],
+    ["room", "smile", "방바닥에 누워 만화책을 봤다. 물도 자주 마셨다.", "목이 고맙다고 하는 것 같아요."],
+    ["sea", "happy", "아무 계획 없이 바다에 다녀왔다. 신발에 모래가 들어갔다.", "쉬었더니 노래하고 싶어졌어요. 내일 할래요!"]];
   var SMALL = []; // 조용한 날에 나오는 작은 일
   var CHAP = ["문 앞에 선 아이", "이름표", "한 자리", "텅 빈 객석", "유행과 내 노래", "소문", "멈춤", "제로의 노래", "하루가 떠나는 날", "낯선 도시", "가장 밝은 밤", "다시, 문 앞"];
 
@@ -533,5 +540,5 @@
   root.TraineeDaily = {
     add: n, root: function (id, day) { ROOT.push([id, day]); }, small: function (id, ok) { SMALL.push([id, ok || null]); }, hab: function (k, c, id) { HAB[k].push([c, id]); }, rel: function (k, v, id, day) { RELN.push([k, v, id, day]); },
     is: function (k, v) { return function (x) { return x.v[k] === v; }; }, r: function (k, v) { return function (x) { return x.r[k] >= v; }; }, lt: function (k, v) { return function (x) { return x.r[k] < v; }; },
-    CHAP: CHAP, NODE: NODE, NIGHT: NIGHT, MORN: MORN, SAY: SAY, ROOT: ROOT, L: L, fill: fill };
+    CHAP: CHAP, NODE: NODE, NIGHT: NIGHT, MORN: MORN, SAY: SAY, REST: REST, ROOT: ROOT, L: L, fill: fill };
 })(window);
