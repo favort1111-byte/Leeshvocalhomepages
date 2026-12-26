@@ -378,7 +378,7 @@
     rel: function (k, v) { var e = { r: {} }; e.r[k] = v; remember(e); }, trait: function (k) { remember({ t: k }); },
     fx: function (q) { C.fx(S, T(), q); hud(); save(); },
     pick: async function (who, tx, L, o) { o = o || {}; var n = await say(who, tx, { ch: L.map(function (x) { return x[0]; }), sec: calm ? 0 : o.sec, mute: o.mute }); remember(L[n][2], o.mem); sfx("up"); return L[n][1]; },
-    game: async function (tx, hard, cnt) { await say("", tx, { next: "준비됐어요" }); return rhythm((hard || 0) + (S.life ? 1 + Math.floor((Math.min(12, DL.L.no(S.life)) - 1) / 3) : 0), cnt); },
+    game: function (tx, hard, cnt) { hud(); var base = (hard || 0) + 1 + (S.life ? Math.floor((Math.min(12, DL.L.no(S.life)) - 1) / 3) : 0); return new Promise(function (d) { put(h("div", { class: "tr__talk" }, h("p", { class: "tr__say", text: tx }), h("div", { class: "tr__foot" }, modeRow(base, function (m) { rhythm(base, cnt, m).then(d); })))); }); },
     phone: function (name, msgs, ch, label, slow) { return chat(slow ? "is-dark" : "", name, msgs.map(function (m) { return h("li", { class: m[0] === "r" ? "is-me" : "", text: m[1] }); }), ch, label, slow); },
     feed: function (t, sub, L, ch) { return chat("is-feed", [h("b", { text: t }), h("small", { text: sub })], L.map(function (m) { return h("li", {}, h("b", { text: m[0] }), h("span", { text: m[1] })); }), ch); },
     board: function (L) { return new Promise(function (d) { put(h("div", { class: "tr__board" }, h("ol", {}, L.map(function (x) { return h("li", { class: x[2] ? "is-cut" : "" }, h("i", { text: x[0] }), h("b", { text: x[1] })); })), btn("다음", d, "is-next"))); }); },
@@ -469,35 +469,41 @@
   function playPick(sub, lv) {
     return new Promise(function (done) {
       var mic = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && !root.hasAttribute("data-nomic");
-      put(h("div", { class: "tr__talk" }, h("strong", { text: "무대에 서기 직전!" }), h("p", { class: "tr__say", text: sub + " (박자 난이도 " + lvTx(lv === undefined ? Math.min(8, T().rank + 1) : lv) + ")" }), h("div", { class: "tr__foot" },
-        btn("박자에 맞춰 누르기", function () { rhythm(lv).then(done); }, "is-choice"),
-        mic ? btn("마이크로 직접 불러 주기", function () { voice().then(function (v) { if (v < 0) rhythm(lv).then(done); else done(v); }); }, "is-choice") : null,
+      put(h("div", { class: "tr__talk" }, h("strong", { text: "무대에 서기 직전!" }), h("p", { class: "tr__say", text: sub + " 박자 게임은 세 단계 중에 골라요." }), h("div", { class: "tr__foot" },
+        modeRow(lv === undefined ? T().rank + 1 : lv, function (m) { rhythm(lv, 0, m).then(done); }),
+        mic ? btn("마이크로 직접 불러 주기", function () { voice().then(function (v) { if (v < 0) rhythm(lv, 0, S.mode || "mid").then(done); else done(v); }); }, "is-choice") : null,
         lv === undefined ? btn("연습생에게 맡기기", function () { done(.45); }, "is-choice") : null)));
     });
   }
   // 세 줄 박자 게임: 낮은 · 가운데 · 높은 음. 악보와 채점은 C.chart · C.Beat
   var LANE = [["낮은 음", "#8fc1e8"], ["가운데", "#f5c518"], ["높은 음", "#f7a8bd"]], KEYS = { ArrowLeft: 0, KeyA: 0, Digit1: 0, ArrowDown: 1, KeyS: 1, Digit2: 1, ArrowRight: 2, KeyD: 2, Digit3: 2 };
-  function lvTx(lv) { var n = C.clamp(Math.ceil((lv + 1) / 2), 1, 5); return "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(n); }
-  async function rhythm(hard, cnt) {
-    actx(); C.rec(S, "stage"); mission("stage"); var lv = C.clamp(hard === undefined ? T().rank + 1 : hard, 0, 8), learn; S.seen = S.seen || {}; learn = !S.seen.beat3;
+  function lvTx(lv) { var n = C.clamp(Math.ceil((lv + 2) / 2), 1, 5); return "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(n); }
+  function modeRow(base, go) {
+    var best = S.beat || {};
+    return h("div", { class: "tr__modes", role: "group", "aria-label": "박자 게임 난이도" }, ["easy", "mid", "hard"].map(function (m) { var M = C.MODE[m]; return btn([h("b", { text: M[0] }), h("em", { text: lvTx(C.modeLv(base, m)) }), h("small", { text: M[4] }), h("small", { text: best[m] ? "최고 " + best[m] + "점" : "처음이에요" })], function () { S.mode = m; go(m); }, "is-choice is-" + m + ((S.mode || "mid") === m ? " is-last" : "")); }));
+  }
+  async function rhythm(hard, cnt, mode) {
+    actx(); C.rec(S, "stage"); mission("stage"); mode = mode || "mid"; var lv = C.modeLv(hard === undefined ? T().rank + 1 : hard, mode), learn; S.seen = S.seen || {}; learn = !S.seen.beat3;
     if (learn) { S.seen.beat3 = 1; await say("원장님", "음표가 세 줄로 내려와요. 노란 줄에 닿는 순간, 그 줄 아래 버튼을 눌러요. 아무 때나 누르면 점수가 깎여요!"); }
     if (lv >= 1 && !S.seen.beatL) { S.seen.beatL = 1; await say("원장님", "꼬리가 긴 음표는 꼬리가 끝날 때까지 꾹 누르고 있어요. 숨을 길게 쓰는 것처럼요."); }
     if (lv >= 2 && !S.seen.beatD) { S.seen.beatD = 1; await say("원장님", "음표 두 개가 나란히 오면 두 줄을 같이 눌러요. 화음이에요!"); }
     if (lv >= 3 && !S.seen.beatX) { S.seen.beatX = 1; await say("원장님", "회색 ‘쉼’은 누르지 말고 그냥 보내요. 쉬는 것도 박자예요."); }
-    var B = await beatPlay(lv, Math.round((cnt || 14) * 1.9)), v = B.value(), p = Math.round(v * 100);
+    var B = await beatPlay(lv, Math.round((cnt || 14) * 1.9), mode), raw = B.value(), v = C.clamp(raw * C.MODE[mode][3], 0, 1), p = Math.round(raw * 100), q = Math.round(v * 100), old = (S.beat = S.beat || {})[mode] || 0;
+    S.beat[mode] = Math.max(old, p);
     C.rec(S, "perfect", B.n[0]); sfx(p >= 75 ? "big" : p >= 45 ? "ok" : "no");
     await new Promise(function (d) {
       var nx = btn("다음", d, "is-next");
-      put(h("div", { class: "tr__run" }, h("h2", { text: p + "점 · " + (p >= 95 ? "완벽한 무대!" : p >= 85 ? "정말 잘했어요!" : p >= 70 ? "좋은 무대였어요" : p >= 45 ? "조금 흔들렸어요" : "박자가 어려웠어요") }),
-        h("dl", { class: "tr__beatres" }, [["완벽", B.n[0]], ["좋아요", B.n[1]], ["아슬아슬", B.n[2]], ["놓침", B.n[3]], ["헛누름", B.bad], ["최고 연속", B.best]].map(function (x) { return h("div", {}, h("dt", { text: x[0] }), h("dd", { text: x[1] })); })), h("div", { class: "tr__foot" }, nx)));
+      put(h("div", { class: "tr__run" }, h("h2", { text: C.MODE[mode][0] + " " + p + "점 · " + (p >= 95 ? "완벽한 무대!" : p >= 85 ? "정말 잘했어요!" : p >= 70 ? "좋은 무대였어요" : p >= 45 ? "조금 흔들렸어요" : "박자가 어려웠어요") }),
+        h("dl", { class: "tr__beatres" }, [["완벽", B.n[0]], ["좋아요", B.n[1]], ["아슬아슬", B.n[2]], ["놓침", B.n[3]], ["헛누름", B.bad], ["최고 연속", B.best]].map(function (x) { return h("div", {}, h("dt", { text: x[0] }), h("dd", { text: x[1] })); })),
+        h("p", { class: "tr__hint", text: (p > old && old ? "새 최고 점수예요! " : "") + (q !== p ? "무대 점수로는 " + q + "점이 들어가요. " : "") + (p < 45 && mode !== "easy" ? "다음에는 ‘" + (mode === "hard" ? "보통" : "쉬움") + "’으로 해도 좋아요." : p >= 90 && mode !== "hard" ? "다음에는 ‘" + (mode === "easy" ? "보통" : "어려움") + "’에 도전해 볼까요?" : "") }), h("div", { class: "tr__foot" }, nx)));
       nx.focus({ preventScroll: true });
     });
     save(); return v;
   }
-  function beatPlay(lv, N) {
+  function beatPlay(lv, N, mode) {
     music(false);
     return new Promise(function (done) {
-      var W = 480, H = 300, HY = 254, ch = C.chart(lv, N), B = C.Beat(ch), c = h("canvas", { width: W, height: H, class: "tr__lane is-three", role: "img", "aria-label": "세 줄로 내려오는 음표" }), x = c.getContext("2d");
+      var W = 480, H = 300, HY = 254, ch = C.chart(lv, N, mode), B = C.Beat(ch), c = h("canvas", { width: W, height: H, class: "tr__lane is-three", role: "img", "aria-label": "세 줄로 내려오는 음표" }), x = c.getContext("2d");
       var msg = h("p", { class: "tr__judge", role: "status", text: "준비…" }), start, prev, over = false, bits = [], held = [0, 0, 0], glow = [0, 0, 0], beatN = 0, t = 0, SC = [[60, 62], [67, 69], [76, 79]];
       ch.L.forEach(function (n) { n.m = SC[n.l][Math.random() < .5 ? 0 : 1]; });
       var keys = h("div", { class: "tr__keys" }, LANE.map(function (q, i) { var b = h("button", { type: "button", class: "tr__key", style: "background:" + q[1], text: q[0] }); b.addEventListener("pointerdown", function (e) { e.preventDefault(); down(i); if (b.setPointerCapture) try { b.setPointerCapture(e.pointerId); } catch (z) { } }); ["pointerup", "pointercancel", "lostpointercapture"].forEach(function (k) { b.addEventListener(k, function () { rel(i); }); }); b.addEventListener("contextmenu", function (e) { e.preventDefault(); }); return b; }));
@@ -512,7 +518,7 @@
       function rel(i) { if (!held[i]) return; held[i] = 0; keys.childNodes[i].classList.remove("is-down"); if (over) return; var n = B.release(i, clock()); if (n && n.q < 1) show("끝까지 눌러요!", 1); }
       function key(e) { var i = KEYS[e.code]; if (i === undefined) return; e.preventDefault(); if (e.type === "keyup") rel(i); else if (!e.repeat) down(i); }
       document.addEventListener("keydown", key); document.addEventListener("keyup", key);
-      put(h("div", { class: "tr__run is-beat" }, h("p", { class: "tr__beatlv", text: "난이도 " + lvTx(lv) }), msg, c, keys));
+      put(h("div", { class: "tr__run is-beat" }, h("p", { class: "tr__beatlv", text: C.MODE[mode][0] + " " + lvTx(lv) }), msg, c, keys));
       keys.scrollIntoView({ block: "nearest" });
       function go(now) {
         if (start === undefined) { start = now; prev = now; } if (now - prev > 400) start += now - prev; // 다른 앱에 다녀오면 그 자리에서 이어서

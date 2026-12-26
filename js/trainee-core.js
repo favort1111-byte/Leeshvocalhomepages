@@ -211,8 +211,11 @@
   };
   // 무대 게임 (원장님 2026-12-26 "너무 쉽네"): 세 줄 박자. 악보와 채점은 화면 없이 여기서 (lv 0~8)
   // 음표 = { t 때, l 줄(0 낮은 · 1 가운데 · 2 높은), len 길게 누르기, x 쉼표(누르면 안 됨) }
-  C.chart = function (lv, N) {
-    lv = clamp(lv, 0, 8); var beat = .5 - lv * .015, at = beat * 4 + .3, L = [], lane = 1, run = 0, half = false, i = 0;
+  // 쉬움 · 보통 · 어려움 (원장님 2026-12-26): [이름, 판정 넓이, 헛누름 감점, 점수에 곱하기, 설명]
+  C.MODE = { easy: ["쉬움", 1.35, .15, .85, "천천히 · 85점까지"], mid: ["보통", 1, .3, 1, "딱 좋은 빠르기"], hard: ["어려움", .85, .3, 1.15, "빠르게 · 점수 15% 더"] };
+  C.modeLv = function (base, m) { base = clamp(base, 1, 8); return m === "easy" ? Math.floor((base - 1) / 2.5) : m === "hard" ? base + 2 : base; };
+  C.chart = function (lv, N, mode) {
+    lv = clamp(lv, 0, 10); var beat = .5 - lv * .015, at = beat * 4 + .3, L = [], lane = 1, run = 0, half = false, i = 0;
     while (i < N) {
       var fin = i > N * .65, r = rnd(), n, wide = 1; if (rnd() > .2 || (half && lv < 5)) lane = (lane + (rnd() < .5 ? 1 : 2)) % 3;
       n = { t: at, l: lane, len: 0, x: 0 }; L.push(n); i++;
@@ -222,10 +225,10 @@
       half = !n.len && (wide === 1 || !wide) && run < (lv < 3 ? 2 : lv < 6 ? 4 : 7) && rnd() < Math.min(.7, .25 + lv * .045 + (fin ? .15 : 0)); run = half ? run + 1 : 0;
       at += n.len + beat * (half ? .5 : 1);
     }
-    return { L: L, beat: beat, end: at + .3, lv: lv, show: 1.5 - lv * .06 };
+    return { L: L, beat: beat, end: at + .3, lv: lv, mode: mode || "mid", show: 1.5 - lv * .06 };
   };
   C.Beat = function (ch) {
-    var W = ch.lv < 3 ? [.065, .12, .17] : [.055, .1, .15], B = { combo: 0, best: 0, n: [0, 0, 0, 0], bad: 0, got: 0 }, all = 0; ch.L.forEach(function (n) { if (!n.x) all += n.len ? 1.5 : 1; });
+    var M = C.MODE[ch.mode], W = (ch.lv < 3 ? [.065, .12, .17] : [.055, .1, .15]).map(function (w) { return w * M[1]; }), B = { combo: 0, best: 0, n: [0, 0, 0, 0], bad: 0, got: 0 }, all = 0; ch.L.forEach(function (n) { if (!n.x) all += n.len ? 1.5 : 1; });
     function up() { B.combo++; B.best = Math.max(B.best, B.combo); }
     // 돌려주는 값: [판정(0 완벽 · 1 좋아요 · 2 아슬아슬 · 4 헛누름 · 5 쉼표를 누름), 음표]
     B.press = function (l, t) {
@@ -235,7 +238,7 @@
     };
     B.release = function (l, t) { var o = null; ch.L.forEach(function (n) { if (n.l === l && n.on) { n.on = 0; var q = clamp((t - n.t) / n.len, 0, 1); if (q > .85) q = 1; else B.combo = 0; B.got += .5 * q; n.q = q; o = n; } }); return o; };
     B.tick = function (t) { var m = []; ch.L.forEach(function (n) { if (n.on && t >= n.t + n.len) B.release(n.l, t); if (n.r === undefined && t - n.t > W[2]) { if (n.x) { n.r = 6; return; } n.r = 3; B.n[3]++; B.combo = 0; m.push(n); } }); return m; };
-    B.value = function () { return clamp((B.got - B.bad * .3) / all, 0, 1); };
+    B.value = function () { return clamp((B.got - B.bad * M[2]) / all, 0, 1); };
     return B;
   };
   C.title = function () { return pick(D.SONG.a) + " " + pick(D.SONG.b); };
