@@ -137,7 +137,7 @@
     out.say = pick(out.ok || !a.no.length ? a.ok : a.no);
     return out;
   };
-  C.begin = function (S, T, id) { var c = C.cost(T, id); if (c < 0) S.coins += c; T.done[id] = (T.done[id] || 0) + 1; T.yr.a[id] = (T.yr.a[id] || 0) + 1; if (D.ACTS[id].cat === 0) C.rec(S, "lesson"); };
+  C.begin = function (S, T, id) { var c = C.cost(T, id); if (c < 0) S.coins += c; T.done[id] = (T.done[id] || 0) + 1; if (id !== "sick") T.yr.a[id] = (T.yr.a[id] || 0) + 1; if (D.ACTS[id].cat === 0) C.rec(S, "lesson"); };
   C.finish = function (S, T, id, okN) { var c = C.cost(T, id), got = 0; if (c > 0) { got = Math.round(c * (.5 + okN / 10)); S.coins += got; } return got; };
 
   C.fx = function (S, T, fx) {
@@ -168,6 +168,15 @@
     S.coins += pay; C.rec(S, "months"); C.recMax(S, "fans", Math.round(S.cast.reduce(function (a, t) { return a + t.fan; }, 0))); C.recMax(S, "cast", S.cast.length);
     return pay;
   };
+  // 무리하면 앓아눕기: 달 끝에 확인. 능력치 · 팬은 그대로, 월말평가와 다음 달 오디션을 놓침
+  C.illAt = { s: 90, t: 8 };
+  C.ill = function (S, T) { return T.sick === S.n; };
+  C.fall = function (S, T) {
+    var k = T.stress >= C.illAt.s ? "body" : T.throat <= C.illAt.t ? "voice" : ""; if (!k) return null;
+    var s = T.stress, t = T.throat, b = T.bond; T.sick = S.n + 1; T.ills = (T.ills || 0) + 1;
+    T.stress = Math.min(T.stress, 55); T.throat = Math.max(T.throat, 45); T.bond = clamp(T.bond - 3, 0, 100);
+    return { k: k, fx: [["스트레스", Math.round(T.stress - s), 1], ["목 상태", Math.round(T.throat - t)], ["믿음", Math.round(T.bond - b)]].filter(function (x) { return x[1]; }) };
+  };
   C.event = function (S, T) {
     var L = D.EV.filter(function (e) { return e.w(S, T) && !(S.n - (T.ev[e.id] === undefined ? -99 : T.ev[e.id]) < 36); });
     if (!L.length) return null;
@@ -189,7 +198,7 @@
     var c = D.CON.filter(function (x) { return x.id === con; })[0], b = C.ratio(T, c.w) * .65 + C.ratio(T, C.FOUR) * .35;
     return b * 82 + C.wearPts(T, con) + (T.throat - 50) / 50 * 4 - Math.max(0, T.stress - 50) / 50 * 7 + T.st.conf / C.cap(T) * 4 + 6;
   };
-  C.canUp = function (S, T) { var R = D.rank(T.rank); return { fan: T.fan >= R.fan, fresh: T.tried !== S.n, need: R.fan }; };
+  C.canUp = function (S, T) { var R = D.rank(T.rank); return { fan: T.fan >= R.fan, fresh: T.tried !== S.n && !C.ill(S, T), ill: C.ill(S, T), need: R.fan }; };
   C.pass = function (S, T) { T.rank++; T.fan = Math.max(T.fan, D.rank(T.rank - 1).fan * 1.1); var c = 100 + 60 * T.rank; S.coins += c; T.bond = clamp(T.bond + 5, 0, 100); C.recMax(S, "fans", Math.round(T.fan)); return c; };
 
   C.eval4 = function (S, T, mini) {
