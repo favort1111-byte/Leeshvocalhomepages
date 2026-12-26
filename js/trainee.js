@@ -332,8 +332,8 @@
     if (old) await say("", "지난번에는 ‘" + tx(Q.c[old.k][0]) + "’ 쪽을 골랐다. 이번에는?");
     var ok = Q.c.map(function (c, n) { return n; }).filter(function (n) { var c = Q.c[n][1]; return !c.if || c.if(x); });
     i = ok[await say(ask[0], tx(ask[1] || "어떻게 할까?"), { ch: ok.map(function (n) { return tx(Q.c[n][0]); }) })];
-    var e = Q.c[i][1], r0 = {}, r1 = S.story.r, dr = {}, g; remember({ t: e.t, r: e.m }, 0); sfx("up"); DL.L.choose(l, x, id, i);
-    if (e.go) setTimeout(function () { fly("이 일은 나중에 돌아와요"); }, 800);
+    var e = Q.c[i][1], r0 = {}, r1 = S.story.r, dr = {}, g; remember({ t: e.t, r: e.m }, 0); sfx("up"); var later = DL.L.choose(l, x, id, i);
+    if (later) setTimeout(function () { fly("이 일은 나중에 돌아와요"); }, 800);
     if (e.scene) API.scene("stage", { expr: "sing", pose: "sing2", mic: 1 }, x.v.go === "both" ? ["moka:sing"] : []);
     if (e.game) { x.v[e.game[3]] = await API.game(e.game[0], e.game[1], e.game[2]); if (Q.sc !== "stage" && !e.scene) API.scene(Q.sc, { expr: "happy", pose: "stand" }, W, { night: Q.o.night }); }
     if (e.act) { for (g in r1) r0[g] = r1[g]; e.act(x); for (g in r1) if (r1[g] !== r0[g]) { dr[g] = r1[g] - r0[g]; r1[g] = r0[g]; } remember({ r: dr }); }

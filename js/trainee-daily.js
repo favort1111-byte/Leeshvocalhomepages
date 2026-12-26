@@ -491,7 +491,7 @@
     plan: function (l, x, rnd) {
       var out = [], due, i; rnd = rnd || Math.random;
       function put(id, from) { id = L.real(id, x); if (!NODE[id] || out.indexOf(id) >= 0) return; out.push(id); l.from[id] = from; }
-      function take(ok) { for (var k = 0; k < l.q.length; k++) if (l.q[k][1] <= l.n && ok(l.q[k][0], l.n - l.q[k][1])) { var q = l.q.splice(k, 1)[0]; if (l.done[q[0]] && l.n - l.done[q[0]] < 20) { k--; continue; } put(q[0], q[2]); return true; } return false; }
+      function take(ok) { for (var k = 0; k < l.q.length; k++) if (l.q[k][1] <= l.n && ok(l.q[k][0], l.n - l.q[k][1])) { var q = l.q.splice(k, 1)[0]; if (L.again(l, q[0], l.n)) { k--; continue; } put(q[0], q[2]); return true; } return false; }
       function busy() { return l.n > 30 && out.length; } // 1장이 지나면 하루에 한 편이 기본. 겹친 일은 며칠 뒤로 (일이 몰렸다가 텅 비지 않게)
       function spine(id) { return /^(sp|c\d|y\d)/.test(id); }
       l.q.sort(function (a, b) { return a[1] - b[1]; });
@@ -517,8 +517,11 @@
     choose: function (l, x, id, k) {
       var c = NODE[id].c[k], e = c[1], q; for (q in e.set || {}) l.v[q] = e.set[q];
       l.log.push({ u: ++l.u, n: l.n, id: id, k: k, from: l.from[id] === undefined ? -1 : l.from[id] }); if (l.log.length > 1200) l.log.shift();
-      l.done[id] = l.n; if (e.go) l.q.push([e.go[0], l.n + e.go[1], l.u]);
+      l.done[id] = l.n; if (!e.go || L.again(l, e.go[0], l.n + e.go[1])) return false;
+      l.q.push([e.go[0], l.n + e.go[1], l.u]); return true;
     },
+    // 첫 해에는 한 번 본 일이 다시 오지 않음, 두 번째 해부터는 20일이 지나야
+    again: function (l, id, n) { return !!l.done[id] && (n < 356 || n - l.done[id] < 20); },
     first: function (c) { return c > 12 ? "y2_1" : "c" + c + "_1"; }, // 그 장의 첫 이야기
     no: function (l) { for (var c = 13; c > 1; c--) if (l.done[L.first(c)] || l.plan && l.plan.indexOf(L.first(c)) >= 0) return c; return 1; }, // 지금 몇 장인지 (13 = 2년째)
     chap: function (l) { var c = L.no(l); return c > 12 ? Math.max(2, Math.ceil(l.n / 360)) + "년째" : c + "장 · " + CHAP[c - 1]; },
