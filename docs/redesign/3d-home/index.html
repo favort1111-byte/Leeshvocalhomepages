@@ -2,29 +2,35 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>3D 학원 첫 화면 시안</title>
-<meta name="claude:search" content="A 3D first screen for a vocal academy website, drawn in clean toy-block shapes (with a button to switch to a rounded look) as an open-front dollhouse building with a recording booth, dance hall, practice rooms, lesson room, front desk and lounge. A visitor turns the building, taps a room, and the camera moves in and shows what that menu does with a photo and a link. Also called a voxel or toy-block building or diorama home page.">
+<title>3D 학원 홈페이지 가안</title>
+<meta name="claude:search" content="A draft of a whole 3D website for a vocal academy. The first screen is an open-front dollhouse building with a recording booth, dance hall, practice rooms, lesson room, front desk and lounge. A visitor turns the building, taps a room, the camera moves in, and a button walks into that menu page: practice room booking, audition news, lesson steps, school finder, games and a student folder, all on made-up sample data. Also called a diorama or toy-building home page.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="favicon.ico">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/system.css">
 <style>
-@font-face{font-family:"Gmarket";src:url(gmarket.woff) format("woff");font-display:swap}
-*{box-sizing:border-box;min-width:0}
+@font-face{font-family:"Gmarket";src:url(assets/fonts/GmarketSansMedium.woff) format("woff");font-display:swap}
+/* #v3 = 3D 첫 화면. 내 폴더(.scene)는 지금 홈페이지 모양을 그대로 써서 규칙이 섞이지 않게 나눔 */
+:where(#v3,#v3 *){box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
-body{word-break:keep-all;font:16px/1.55 "Gmarket","Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:#fff;background:#2f7a76;overflow:hidden;color-scheme:dark;-webkit-tap-highlight-color:transparent;transition:background .9s}
+body{word-break:keep-all;font:16px/1.55 "Gmarket","Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:#fff;background:#2f7a76;overflow:hidden;-webkit-tap-highlight-color:transparent;transition:background .9s}
 body.night{background:#0d2a2b}
-button,a{font:inherit;color:inherit}
-button{cursor:pointer;border:0;background:none;padding:0}
-:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+:where(#v3) :is(button,a){font:inherit;color:inherit}
+:where(#v3) button{cursor:pointer;border:0;background:none;padding:0}
+:where(#v3) :focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
 #gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;opacity:0;transition:opacity .8s}
 #gl.on{opacity:1}#gl.drag{cursor:grabbing}#gl.hot{cursor:pointer}
-header{position:fixed;z-index:4;top:0;left:0;right:0;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:20px clamp(16px,3.4vw,48px);pointer-events:none}
-header>*{pointer-events:auto}
-h1{margin:0;font-size:clamp(25px,3.1vw,44px);line-height:1.12;font-weight:700;letter-spacing:-.02em}
-h1+p{white-space:nowrap;margin:6px 0 0;font-size:15px;color:#dcefec}
+.top{position:fixed;z-index:4;top:0;left:0;right:0;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:20px clamp(16px,3.4vw,48px);pointer-events:none}
+.top>*{pointer-events:auto}
+.brand h1{margin:0;font-size:clamp(25px,3.1vw,44px);line-height:1.12;font-weight:700;letter-spacing:-.02em}
+.brand p{white-space:nowrap;margin:6px 0 0;font-size:15px;color:#dcefec}
 .brand{pointer-events:none}
 .tools{display:flex;gap:8px;flex:none}
 .tools button{min-height:44px;padding:0 16px;border-radius:22px;background:#123f3f;font-size:15px}
 .tools button:hover{background:#0b3030}
 #menuBtn{display:none}
+.tools #meBtn{background:#ffd23f;color:#17302f}.tools #meBtn:hover{background:#ffdf70}
+.tools #dn{display:grid;place-items:center;width:44px;padding:0}#dn svg{width:20px;height:20px}#dn .sun,body.night #dn .moon{display:none}body.night #dn .sun{display:block}
 /* 층별 안내판 */
 #board{position:fixed;z-index:3;left:clamp(16px,3.4vw,48px);top:50%;transform:translateY(-42%);width:268px;padding:20px 18px 14px;background:#1d4948;border-radius:6px;box-shadow:inset 0 0 0 7px #1d4948,inset 0 0 0 8px #ffffffb0,0 14px 0 -4px #00000022;transition:opacity .35s,transform .45s}
 #board h2{margin:0 6px 10px;font-size:17px;font-weight:700}
@@ -35,7 +41,7 @@ h1+p{white-space:nowrap;margin:6px 0 0;font-size:15px;color:#dcefec}
 #board dd button{display:block;width:100%;min-height:36px;padding:4px 8px;text-align:left;border-radius:4px;font-size:16px}
 #board dd button:hover,#board dd button.is-hot{background:#fff;color:#123f3f}
 #board .out{display:flex;flex-wrap:wrap;gap:4px 14px;padding:11px 14px 6px;border-top:1px solid #ffffff2e;font-size:14px}
-#board .out a{padding:4px 0;text-underline-offset:3px}
+#board .out :is(a,button){padding:4px 0;text-decoration:underline;text-underline-offset:3px}
 body.in #board{opacity:0;pointer-events:none;transform:translate(-30px,-42%)}
 #shut{display:none}
 /* 방 이름표 */
@@ -67,9 +73,9 @@ body.in #hint,#hint.off{opacity:0}
 body.flat{overflow:auto;background:#1d4948}body.flat #shut,body.flat #card,body.flat #gl,body.flat #pins,body.flat #hint,body.flat .tools{display:none}
 body.flat #board{position:static!important;visibility:visible!important;transform:none!important;border-radius:6px;max-height:none;width:auto;max-width:460px;margin:130px auto 30px}
 @media(max-width:860px){
- header{padding:14px 16px}
- h1{font-size:25px}h1+p{font-size:13px;margin-top:3px}
- body.in header{opacity:0;pointer-events:none}body.in header>*{pointer-events:none}header{transition:opacity .3s}
+ .top{padding:14px 16px}
+ .brand h1{font-size:23px}.brand p{font-size:13px;margin-top:3px}
+ body.in .top{opacity:0;pointer-events:none}body.in .top>*{pointer-events:none}.top{transition:opacity .3s}
  .tools button{padding:0 13px;font-size:14px;min-height:44px}
  #menuBtn{display:block}
  #board{top:auto;bottom:0;left:0;right:0;width:auto;transform:translateY(105%);visibility:hidden;border-radius:14px 14px 0 0;padding:22px 20px 18px;max-height:82vh;overflow:auto;transition:transform .4s,visibility 0s .4s}
@@ -88,31 +94,49 @@ body.flat #board{position:static!important;visibility:visible!important;transfor
 .px .tools button{border-radius:4px;box-shadow:0 4px 0 #0b2c2c}.px .tools button:active{transform:translateY(3px);box-shadow:0 1px 0 #0b2c2c}
 .px #pins button{border-radius:4px;box-shadow:0 3px 0 #123f3f}.px #pins button::after{top:calc(100% + 3px);border-top-color:#123f3f}
 .px #board{border-radius:4px}.px #card{border-radius:6px}.px #card .go{border-radius:5px;box-shadow:inset 0 -4px 0 #102f2e}.px #card nav button{border-radius:5px;box-shadow:inset 0 -3px 0 #c5d8d5}
-@media(max-width:400px){h1{font-size:21px}.tools{gap:6px}.tools button{padding:0 11px;font-size:13px}h1+p{font-size:12px}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:400px){.brand h1{font-size:19px}.tools{gap:6px}.tools button{padding:0 12px}.brand p{font-size:12px}}
+/* 방으로 걸어 들어가며 페이지가 바뀜 */
+#veil{position:fixed;inset:0;z-index:20;background:#1d4948;opacity:0;visibility:hidden;transition:opacity .45s,visibility 0s .45s}
+body.leave #veil{opacity:1;visibility:visible;transition:opacity .45s .12s}
+/* 내 폴더: 3D 건물 위에 바로 펼침 */
+body.fold .top,body.fold #board,body.fold #pins,body.fold #card,body.fold #hint{opacity:0!important;visibility:hidden!important}
+.scene--book{color-scheme:light;--manila:#ffe28a;--manila-dark:#f0bd1c;--manila-light:#ffefb8;--paper:#f1f5f1;--brown:#1d6a66;--ink:#17302f;--ink-body:#2f4645;--fibers:none;word-break:keep-all;line-height:normal}
+.scene--book .scene__photo{background:#0f3232b8}.scene--book .scene__back{min-height:44px;padding:0 18px;border:0;border-radius:22px;background:#fff;color:#123f3f;font-size:15px}.scene--book .scene__back:hover{background:#ffd23f}
+.sys-btn:where(:not([class*=kakao],[style])){background:#1d4948;color:#fff}.sys-btn:where(:not([class*=kakao],[style])):hover{background:#123433}
+.book{border-radius:4px 14px 14px 14px;box-shadow:none}.book__title{color:#17302f;font-weight:700}
+.demo-bar{background:#0f3232!important}.demo-bar b{color:#ffd23f!important}.demo-bar .demo-intro{display:none}
+.demo-bar[data-min]{left:auto!important;margin:0!important;padding:0!important;background:none!important;box-shadow:none!important}.demo-bar[data-min] .demo-min{min-height:36px;background:#0f3232;border-color:#ffffff66}
+body{padding:0!important}
+@media(max-width:860px){body.in .demo-bar,body.menu .demo-bar{display:none}#hint{left:16px;transform:none}}
+@media(prefers-reduced-motion:reduce){#v3 *,#veil{transition:none!important}}
 </style>
 </head>
-<body>
+<body data-page="home">
+<div id="v3">
 <canvas id="gl" aria-hidden="true"></canvas>
-<header>
+<header class="top">
   <div class="brand"><h1>이송희보컬레슨</h1><p>강남 선릉역 1:1 보컬학원</p></div>
-  <div class="tools"><button id="pxb" type="button">둥글게</button><button id="dn" type="button" aria-pressed="false">밤으로</button><button id="menuBtn" type="button">메뉴</button></div>
+  <div class="tools"><button id="dn" type="button" aria-label="밤으로 바꾸기"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" fill="currentColor"/></svg><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M5 5l1.7 1.7M17.3 17.3 19 19M19 5l-1.7 1.7M6.7 17.3 5 19"/></svg></button><button id="meBtn" type="button" data-scene="scene-me" aria-haspopup="dialog">내 폴더</button><button id="menuBtn" type="button">메뉴</button></div>
 </header>
 <div id="pins"></div>
 <aside id="board" aria-label="층별 안내">
   <button id="shut" type="button">닫기</button>
   <h2>층별 안내</h2>
   <dl id="dir"></dl>
-  <div class="out"><a href="https://www.youtube.com/@vocallesson1533" target="_blank" rel="noopener">유튜브</a><a href="https://www.instagram.com/leeshvocal_auditionn/" target="_blank" rel="noopener">인스타그램</a><a href="https://leeshlesson.com/" target="_blank" rel="noopener">지금 홈페이지</a></div>
+  <div class="out"><a href="https://www.youtube.com/@vocallesson1533" target="_blank" rel="noopener">유튜브</a><a href="https://www.instagram.com/leeshvocal_auditionn/" target="_blank" rel="noopener">인스타그램</a><a href="guide.html">사용법</a><a href="privacy.html">개인정보처리방침</a><button id="pxb" type="button">블록 모양으로 보기</button></div>
 </aside>
 <section id="card" aria-live="polite">
   <img id="cImg" alt="">
-  <div class="tx"><h2 id="cT"></h2><p id="cD"></p><a class="go" id="cGo" target="_blank" rel="noopener"></a>
+  <div class="tx"><h2 id="cT"></h2><p id="cD"></p><a class="go" id="cGo"></a>
   <nav><button id="prev" type="button">이전</button><button id="back" type="button">건물 전체 보기</button><button id="next" type="button">다음</button></nav></div>
 </section>
 <p id="hint">밀어서 돌려 보고, 방을 눌러 보세요</p>
 <div id="load"><b>이송희보컬레슨</b><span>학원 문을 여는 중입니다</span><i></i></div>
+</div>
+<div id="veil" aria-hidden="true"></div>
+<!-- FOLDER: build.py가 지금 홈페이지의 내 폴더와 스크립트를 여기에 넣음 -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="rooms.js"></script>
 <script src="world.js"></script>
 <script src="app.js"></script>
 </body>

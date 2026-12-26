@@ -1,34 +1,27 @@
 /* 화면 조작: 돌리기 · 확대 · 방 누르기 · 층별 안내 · 낮과 밤 */
 (function () {
   'use strict';
-  var $ = function (s) { return document.querySelector(s); }, SITE = 'https://leeshlesson.com/';
-  var ROOMS = {
-    about: ['옥상', '학원 소개', '반 소개와 선생님, 커리큘럼, 학원의 특징을 볼 수 있습니다.', 'about.html', 'sign'],
-    results: ['옥상', '합격 실적', '기획사 오디션과 입시 합격 결과를 모았습니다.', 'about-results.html', 'results-board-2026-11'],
-    tips: ['3층', '원포인트 레슨', '노래할 때 막히는 곳을 짧은 영상으로 알려 드립니다.', 'about-tips.html', 'booth-1'],
-    audition: ['3층', '오디션 소식', '이번 달 학원 내방 오디션과 기획사 오디션 일정입니다.', 'audition.html', 'chall'],
-    booking: ['2층', '연습실 예약', '24시간 열려 있습니다. 오늘과 내일, 한 번에 2시간까지 예약합니다.', 'booking.html', 'hallway'],
-    lesson: ['2층', '레슨 과정', '노래 진단부터 디테일 플래닝까지 1:1로 진행합니다.', 'about-lesson.html', 'room-2'],
-    consult: ['1층', '상담 신청', '100% 예약제입니다. 카카오톡 채널로 신청합니다.', 'consult.html', 'entrance'],
-    folder: ['1층', '내 폴더', '레슨 노트, 공지, 오디션과 월말평가 신청이 모두 여기 있습니다.', 'index.html#notes', ''],
-    school: ['1층', '입시 학교 찾기', '실용음악과가 있는 학교와 입시 일정을 찾아봅니다.', 'schools.html', ''],
-    games: ['1층', '보컬 오락실', '음정과 박자를 게임으로 연습합니다. 수강생만 쓸 수 있습니다.', 'games.html', ''],
-    contact: ['길가', '오시는 길', '서울 강남구 테헤란로55길 21, 2층. 선릉역에서 걸어서 2~3분입니다.', 'contact.html', 'outside']
-  }, ORDER = Object.keys(ROOMS), GO = { folder: '내 폴더 열기', school: '학교 찾아보기', games: '오락실 들어가기', booking: '연습실 예약하기', consult: '상담 신청하기', contact: '오시는 길 보기' };
+  var $ = function (s) { return document.querySelector(s); }, html = document.documentElement;
+  var ROOMS = window.V3ROOMS, ORDER = Object.keys(ROOMS), GO = { folder: '내 폴더 열기', school: '학교 찾아보기', games: '오락실 들어가기', booking: '연습실 예약하기', consult: '상담 신청하기', contact: '오시는 길 보기' };
   var still = matchMedia('(prefers-reduced-motion:reduce)').matches, body = document.body, load = $('#load');
 
   // 층별 안내판
-  ['옥상', '3층', '2층', '1층', '길가'].forEach(function (f) { var d = document.createElement('div'); d.className = 'fl'; var a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = f; ORDER.forEach(function (id) { if (ROOMS[id][0] !== f) return; var k = document.createElement('button'); k.type = 'button'; k.dataset.id = id; k.textContent = ROOMS[id][1]; b.appendChild(k); }); d.appendChild(a); d.appendChild(b); $('#dir').appendChild(d); });
+  window.V3FLOORS.forEach(function (f) { var d = document.createElement('div'); d.className = 'fl'; var a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = f; ORDER.forEach(function (id) { if (ROOMS[id][0] !== f) return; var k = document.createElement('button'); k.type = 'button'; k.dataset.id = id; k.textContent = ROOMS[id][1]; b.appendChild(k); }); d.appendChild(a); d.appendChild(b); $('#dir').appendChild(d); });
 
-  function flat() { body.classList.add('flat'); load.classList.add('off'); $('#dir').addEventListener('click', function (e) { var id = e.target.dataset.id; if (id) location.href = SITE + ROOMS[id][3]; }); }
+  function flat() { body.classList.add('flat'); load.classList.add('off'); $('#dir').addEventListener('click', function (e) { var id = e.target.dataset.id; if (id === 'folder') $('#meBtn').click(); else if (id) location.href = ROOMS[id][3]; }); }
   function gl() { try { var c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; } }
   if (!window.THREE || !gl()) return flat();
   load.querySelector('i').style.setProperty('--p', '45%');
   var ready = document.fonts && document.fonts.load ? Promise.race([document.fonts.load('700 40px "Gmarket"', '이송희보컬레슨'), new Promise(function (r) { setTimeout(r, 3500); })]) : Promise.resolve();
   ready.catch(function () { }).then(function () { load.querySelector('i').style.setProperty('--p', '75%'); setTimeout(function () { try { start(); } catch (err) { console.error(err); flat(); } }, 40); });
 
+  // 낮과 밤 · 모양은 다른 페이지에 다녀와도 그대로
+  function keep(k, v) { try { if (v === undefined) return sessionStorage.getItem('v3-' + k); sessionStorage.setItem('v3-' + k, v); } catch (e) { return null; } }
+  var from = (/^#at-(\w+)$/.exec(location.hash) || [])[1]; if (!ROOMS[from]) from = null;
+  if (from) try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* 미리보기 틀 */ }
+
   function start() {
-    var T = THREE, PX = true, W = buildWorld(T, PX), cv = $('#gl'), R = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, powerPreference: 'high-performance' }), phone = matchMedia('(pointer:coarse)').matches;
+    var T = THREE, PX = keep('block') === '1', W = buildWorld(T, PX), cv = $('#gl'), R = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, powerPreference: 'high-performance' }), phone = matchMedia('(pointer:coarse)').matches;
     R.outputEncoding = T.sRGBEncoding; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.18; R.shadowMap.enabled = true; R.shadowMap.autoUpdate = false;
     var cam = new T.PerspectiveCamera(26, 1, .5, 90), w = 1, h = 1, wide = true, ratio = Math.min(window.devicePixelRatio || 1, phone ? 1.75 : 2);
     var HOME = { x: 0, y: 5.05, z: -1.2 }, cur = null, hot = null;
@@ -40,8 +33,8 @@
       if (cur) { var s = cur, side = wide ? 430 : 0, low = wide ? 0 : Math.min(h * .5, ($('#card').offsetHeight || 330) + 12); g.x = s.at.x; g.y = s.at.y; g.z = s.at.z; g.dist = fit(s.r, s.r * .66, w - side, h - low - (wide ? 90 : 80)) + 1.2; g.ox = side / 2; g.oy = low / 2 - (wide ? 0 : 26); }
       else { var pad = wide ? 330 : 0; g.x = HOME.x; g.y = HOME.y; g.z = HOME.z; g.dist = fit(wide ? 15.4 : 9.7, wide ? 13.2 : 12.4, w - pad - 20, h - (wide ? 40 : 150)) * zoom + 2; g.x = wide ? 0 : .25; g.ox = -pad / 2; g.oy = wide ? 0 : -8; }
     }
-    function mode() { document.body.classList.toggle('px', PX); $('#pxb').textContent = PX ? '둥글게' : '블록으로'; R.shadowMap.type = T.PCFSoftShadowMap; if (phone) W.sun.shadow.mapSize.set(1024, 1024); hits = W.spots.map(function (s) { return s.hit; }); ln = -1; fr = Math.min(fr, 2); size(); }
-    $('#pxb').onclick = function () { PX = !PX; var old = W; W = buildWorld(T, PX); old.scene.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); if (old.sun.shadow.map) old.sun.shadow.map.dispose(); if (cur) cur = W.spots.filter(function (s) { return s.id === cur.id; })[0]; mode(); wake(); };
+    function mode() { document.body.classList.toggle('px', PX); $('#pxb').textContent = PX ? '둥근 모양으로 보기' : '블록 모양으로 보기'; R.shadowMap.type = T.PCFSoftShadowMap; if (phone) W.sun.shadow.mapSize.set(1024, 1024); hits = W.spots.map(function (s) { return s.hit; }); ln = -1; fr = Math.min(fr, 2); size(); }
+    $('#pxb').onclick = function () { PX = !PX; keep('block', PX ? '1' : '0'); body.classList.remove('menu'); var old = W; W = buildWorld(T, PX); old.scene.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); if (old.sun.shadow.map) old.sun.shadow.map.dispose(); if (cur) cur = W.spots.filter(function (s) { return s.id === cur.id; })[0]; mode(); wake(); };
     function size() { w = innerWidth; h = innerHeight; wide = w > 860;
       R.setPixelRatio(ratio); R.setSize(w, h, false);
       cam.aspect = w / h; aim(); }
@@ -57,16 +50,24 @@
     function mark(id) { if (hot === id) return; hot = id; document.querySelectorAll('[data-id]').forEach(function (b) { b.classList.toggle('is-hot', b.dataset.id === id); }); cv.classList.toggle('hot', !!id); }
 
     function open(id) {
-      var s = W.spots.filter(function (x) { return x.id === id; })[0]; if (!s) return; cur = s; var r = ROOMS[id]; $('#cImg').hidden = !r[4]; if (r[4]) $('#cImg').src = 'img/' + r[4] + '.webp'; $('#cImg').style.objectPosition = id === 'results' ? '50% 12%' : '50% 50%'; $('#cT').textContent = r[1]; $('#cD').textContent = r[2]; $('#cGo').textContent = GO[id] || r[1] + ' 보기'; $('#cGo').href = SITE + r[3];
+      var s = W.spots.filter(function (x) { return x.id === id; })[0]; if (!s) return; cur = s; var r = ROOMS[id]; $('#cImg').hidden = !r[4]; if (r[4]) $('#cImg').src = 'assets/img/blog/' + r[4] + '.webp'; $('#cImg').style.objectPosition = id === 'results' ? '50% 12%' : '50% 50%'; $('#cT').textContent = r[1]; $('#cD').textContent = r[2]; $('#cGo').textContent = GO[id] || r[1] + ' 보기'; $('#cGo').href = id === 'folder' ? '#scene-me' : r[3]; if (id === 'folder') $('#cGo').dataset.scene = 'scene-me'; else delete $('#cGo').dataset.scene;
       body.classList.remove('menu'); body.classList.add('in'); $('#hint').classList.add('off'); g.az = s.az; g.el = .07; mark(null); aim(); wake();
     }
     function close() { cur = null; body.classList.remove('in'); g.az = .3; g.el = .15; aim(); wake(); }
+    // 카드의 단추: 방 안으로 더 들어가며 페이지로 넘어감
+    $('#cGo').addEventListener('click', function (e) { if (this.dataset.scene || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); var to = this.href; body.classList.add('leave'); g.dist *= .42; g.ox = g.oy = 0; wake(); setTimeout(function () { location.href = to; }, still ? 0 : 560); });
+    addEventListener('pageshow', function (e) { if (e.persisted) { body.classList.remove('leave'); close(); } });
+    // 내 폴더: 라운지로 들어가면서 3D 위에 펼치고, 닫으면 있던 자리로
+    var before = null, folder = $('#scene-me');
+    function unfold() { before = cur ? cur.id : ''; body.classList.remove('menu'); body.classList.add('fold'); cur = W.spots.filter(function (s) { return s.id === 'folder'; })[0]; g.az = cur.az; g.el = .07; aim(); wake(); }
+    folder.addEventListener('scene:open', unfold);
+    new MutationObserver(function () { if (before === null || html.classList.contains('scene-lock')) return; var b = before; before = null; body.classList.remove('fold'); if (b) open(b); else close(); }).observe(html, { attributes: true, attributeFilter: ['class'] });
     function step(d) { open(ORDER[(ORDER.indexOf(cur ? cur.id : ORDER[0]) + d + ORDER.length) % ORDER.length]); }
     $('#back').onclick = close; $('#prev').onclick = function () { step(-1); }; $('#next').onclick = function () { step(1); };
-    addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (body.classList.contains('menu')) body.classList.remove('menu'); else if (cur) close(); } else if (cur && e.key === 'ArrowRight') step(1); else if (cur && e.key === 'ArrowLeft') step(-1); });
+    addEventListener('keydown', function (e) { if (before !== null) return; if (e.key === 'Escape') { if (body.classList.contains('menu')) body.classList.remove('menu'); else if (cur) close(); } else if (cur && e.key === 'ArrowRight') step(1); else if (cur && e.key === 'ArrowLeft') step(-1); });
     [pins, $('#dir')].forEach(function (b) { b.addEventListener('click', function (e) { if (e.target.dataset.id) open(e.target.dataset.id); }); b.addEventListener('pointerover', function (e) { if (e.pointerType === 'mouse') mark(e.target.dataset.id || null); }); b.addEventListener('pointerleave', function () { mark(null); }); });
     $('#menuBtn').onclick = function () { body.classList.add('menu'); }; $('#shut').onclick = function () { body.classList.remove('menu'); };
-    var dark = false; $('#dn').onclick = function () { dark = !dark; g.n = dark ? 1 : 0; body.classList.toggle('night', dark); this.textContent = dark ? '낮으로' : '밤으로'; this.setAttribute('aria-pressed', dark); wake(); };
+    var dark = keep('night') === '1'; function light() { g.n = dark ? 1 : 0; body.classList.toggle('night', dark); $('#dn').setAttribute('aria-label', dark ? '낮으로 바꾸기' : '밤으로 바꾸기'); } light(); c.n = g.n; $('#dn').onclick = function () { dark = !dark; keep('night', dark ? '1' : '0'); light(); wake(); };
 
     // 돌리기 · 확대 · 누르기
     var ray = new T.Raycaster(), m2 = new T.Vector2(), hits = [], pt = {}, moved = 0, pinch = 0;
@@ -96,10 +97,15 @@
       if (fr === 2) { cv.classList.add('on'); load.classList.add('off'); setTimeout(function () { pins.classList.add('on'); }, still ? 0 : 1500); }
       // 느린 폰이면 선명도를 낮춤
       if (fr > 40 && dt > .034) { if (++slow > 45 && ratio > 1) { ratio = Math.max(1, ratio - .35); slow = 0; R.setPixelRatio(ratio); R.setSize(w, h, false); } } else if (slow) slow--;
-      if (!still || left > .002) raf = requestAnimationFrame(loop);
+      // 폴더를 펼쳐 둔 동안에는 뒤의 3D를 멈춤 (휴대폰이 뜨거워지지 않게)
+      if ((!still && !(before !== null && left < .03)) || left > .002) raf = requestAnimationFrame(loop);
     }
     document.addEventListener('visibilitychange', function () { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else wake(); });
-    mode(); c.ox = g.ox; c.oy = g.oy; wake();
+    mode(); c.ox = g.ox; c.oy = g.oy;
+    // 안쪽 페이지에서 돌아오면 그 방에서 밖으로 물러나며 시작
+    if (from && !still) { var s0 = W.spots.filter(function (s) { return s.id === from; })[0]; Object.assign(c, { x: s0.at.x, y: s0.at.y, z: s0.at.z, az: s0.az, el: .07, dist: s0.r * 1.5, ox: 0, oy: 0 }); }
+    if (html.classList.contains('scene-lock')) unfold(); // 주소로 바로 폴더를 연 경우 (index.html#notes)
+    wake();
     window.LV3D = { open: open, close: close, info: R.info, cam: c, goal: g, settle: function () { Object.assign(c, g); wake(); } };
   }
 })();

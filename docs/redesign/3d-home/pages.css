@@ -1,0 +1,76 @@
+/* 3D 가안의 안쪽 페이지. 지금 홈페이지 css 위에 덮어씀 (갈색 → 청록 바꾸기는 build.py) */
+:root{--paper:#f1f5f1;--card:#fff;--cream:#fff;--cardboard:#2f7a76;--cardboard-deep:#1d4948;--manila:#ffd23f;--manila-dark:#f0bd1c;--manila-light:#ffe07a;--pink:#ffd23f;--pink-text:#17302f;--brown:#1d6a66;--ink:#17302f;--ink-body:#2f4645;--taupe:#1d4948;--grain:none;--fibers:none}
+body[data-page]{--paper:#f1f5f1;--cardboard:#2f7a76;--cardboard-deep:#1d4948;background:#f1f5f1;word-break:keep-all}
+.sys{--sys-muted:#536a68;--sys-line:#c3d3d0;--sys-card:#fff;--sys-accent:#1d6a66;--sys-accent-soft:#d9ebe8}
+body>.stage>.nav,body[data-page] .nav,.pagenav a,.booking__title,.about__title,.contact__text h1,.collage,.consult>.icons,.consult .icons,.arcade__head .arcade__kicker,.arcade__head h1,.fgroup,#consultTitle,.policy__name,.scrap__kicker{display:none!important}
+
+/* 위쪽 간판 */
+.v3top{position:sticky;top:0;z-index:24;display:flex;align-items:center;gap:8px 20px;min-height:64px;padding:0 clamp(16px,3.4vw,48px);background:#1d4948;color:#fff;font-family:var(--f-sans)}
+.v3top a{color:inherit;text-decoration:none}
+.v3top__brand{font-size:21px;font-weight:700;letter-spacing:-.02em;white-space:nowrap;margin-right:auto;padding:12px 0}
+.v3top__nav{display:flex;gap:2px}.v3top__nav a{padding:12px 13px;font-size:15.5px;border-radius:6px;white-space:nowrap}
+.v3top__nav a:hover{background:#ffffff1c}.v3top__nav a[aria-current]{background:#fff;color:#123f3f}
+.v3top__me,.v3top__menu{display:inline-flex;align-items:center;min-height:44px;padding:0 17px;border:0;border-radius:22px;font:inherit;font-size:15px;cursor:pointer;white-space:nowrap}
+.v3top__me{background:#ffd23f;color:#17302f!important}.v3top__me:hover{background:#ffdf70}.v3top__menu{display:none;background:#0f3232;color:#fff}
+.v3top :focus-visible,.v3hero a:focus-visible,.v3sheet :focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+
+/* 그 방의 그림 */
+.v3hero{position:relative;overflow:hidden;background:#2f7a76;font-family:var(--f-sans)}
+.v3hero img{display:block;width:100%;height:clamp(250px,32vw,470px);object-fit:cover}
+.v3hero__sign{position:absolute;left:clamp(16px,3.4vw,48px);bottom:clamp(16px,2.6vw,38px);max-width:min(430px,calc(100% - 32px));padding:22px 28px 22px;background:#1d4948;color:#fff;border-radius:6px;box-shadow:inset 0 0 0 7px #1d4948,inset 0 0 0 8px #ffffffb0}
+.v3hero__sign h1{margin:2px 0 0;font-size:clamp(28px,3.2vw,44px);line-height:1.12;letter-spacing:-.02em;font-weight:700}
+.v3hero__sign p{margin:8px 0 0;font-size:15.5px;line-height:1.55;color:#dcefec}.v3hero__sign .v3hero__floor{margin:0;color:#ffd23f}
+.v3hero__back{display:inline-flex;align-items:center;min-height:44px;margin:14px 0 0;padding:0 18px;border:1px solid #ffffff8c;border-radius:22px;color:#fff;text-decoration:none;font-size:15px}
+.v3hero__back:hover{background:#fff;color:#123f3f}
+
+/* 휴대폰 층별 안내 */
+.v3sheet{position:fixed;inset:0;z-index:1000;display:flex;align-items:flex-end;background:#0b2626a8;color:#fff;font-family:var(--f-sans)}.v3sheet[hidden]{display:none}
+.v3sheet__in{position:relative;width:100%;max-height:86vh;overflow:auto;padding:22px 20px calc(18px + env(safe-area-inset-bottom,0px));background:#1d4948;border-radius:14px 14px 0 0;box-shadow:inset 0 0 0 7px #1d4948,inset 0 0 0 8px #ffffffb0}
+.v3sheet h2{margin:0 6px 10px;font-size:17px}.v3sheet__row{display:grid;grid-template-columns:46px minmax(0,1fr);padding:5px 6px;border-top:1px solid #ffffff2e}
+.v3sheet__row b{padding-top:11px;font-weight:400;font-size:15px;color:#ffd23f}.v3sheet__row div{display:grid;grid-template-columns:1fr 1fr}
+.v3sheet a{display:flex;align-items:center;min-height:44px;padding:0 8px;color:#fff;text-decoration:none}
+.v3sheet__x{position:absolute;right:14px;top:12px;width:44px;height:44px;border:0;background:none;color:#fff;font:inherit;font-size:15px;cursor:pointer}
+
+/* 본문 자리 */
+.booking{min-height:0;padding:36px 0 50px;background:#f1f5f1}
+.booking__note{font-size:17px}
+.about{height:auto!important;padding:0!important;background:#2f7a76}
+.about::before,.about::after,.scrap::before,.booking::before,.wall::after,.arcade-page::before{display:none!important}
+.scrap{background:#2f7a76;color:#fff}.scrap--paper{background:#f1f5f1;color:#17302f}
+.scrap__index{top:64px;background:#1d4948;backdrop-filter:none;margin-top:0}.scrap__index a{border-color:#ffffff8c}.scrap__index a[aria-current=page]{background:#ffd23f;border-color:#ffd23f;color:#17302f}
+.scrap__head,.scrap__sub{scroll-margin-top:140px}
+.scrap__title{font-weight:700}
+body[data-page=about] .about{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;max-width:1120px;margin:0 auto;padding:44px 20px 0!important;background:none;overflow:visible}
+body[data-page=about]{background:#2f7a76}
+body[data-page=about] .fblock{display:block;width:auto;margin:0}
+body[data-page=about] .fcap{position:static;width:auto;height:100%;margin:0;padding:24px;background:#fff;color:#17302f;border-radius:10px;text-align:left}
+body[data-page=about] .fcap h2{margin:0;font-size:26px;font-weight:700;color:#1d4948}body[data-page=about] .fcap p{max-width:none;margin:8px 0 0;font-size:16px;line-height:1.6;color:#2f4645}
+.consult{min-height:0;padding:40px 16px 60px;background:#f1f5f1!important;background-image:none!important}
+.consult .consult__box{position:relative;left:auto;top:auto;transform:none;margin:0 auto;box-shadow:none;border:1px solid #c3d3d0}
+.contact{height:auto!important;min-height:0!important;background:#f1f5f1}
+.contact__text{position:static!important;width:auto!important;max-width:1080px;margin:0 auto;padding:36px 20px 0!important}
+.contact__text p{max-width:660px;margin:0 0 18px;font-size:17px!important;line-height:1.7}
+.contact__text .pill-btn{display:inline-flex;align-items:center;width:auto;height:48px;padding:0 24px;border:0;border-radius:24px;background:#1d4948;color:#fff;font-size:0}.contact__text .pill-btn::after{content:"카카오톡 채널로 문의하기";font-size:16px}
+.contact::before,.contact::after{display:none!important}
+.arcade-page{min-height:0;background:#123433}.arcade{padding-top:34px}
+.pagenav__btn{background:#1d4948;border-color:#ffffff99}.pageend__btn{background:#1d4948;border-color:#1d4948}.scrap .pageend__btn{border-color:#fff}
+.legal{padding-bottom:26px}body[data-page=about] .legal,body[data-page^=about-] .legal{background:#1d4948;color:#dcefec}body[data-page=about] .legal a,body[data-page^=about-] .legal a{color:#fff}
+body[data-page=about] .pageend,body[data-page^=about-] .pageend{margin:0;background:#2f7a76}
+/* 표: 좁은 칸에서도 잘리지 않게 */
+.policy td,.policy th{word-break:normal;overflow-wrap:anywhere}.policy tbody th{white-space:normal;min-width:110px}
+.sys-btn:where(:not([class*=kakao],[style])){background:#1d4948;color:#fff}.sys-btn:where(:not([class*=kakao],[style])):hover{background:#123433}
+.post__play{display:none}
+/* 체험 안내는 작은 단추로 */
+.demo-bar{background:#0f3232!important}.demo-bar b{color:#ffd23f!important}.demo-bar .demo-intro{display:none}
+.demo-bar[data-min]{left:auto!important;margin:0!important;padding:0!important;background:none!important;box-shadow:none!important}.demo-bar[data-min] .demo-min{min-height:36px;background:#0f3232;border-color:#ffffff66}
+body[data-page]{padding-bottom:0!important}
+@media(max-width:1080px){.v3top__nav{display:none}.v3top__menu{display:inline-flex}.v3top{gap:8px}}
+@media(max-width:700px){
+ .v3top{min-height:58px}.scrap__index{top:58px}.v3top__brand{font-size:19px}.v3top__me,.v3top__menu{padding:0 14px;font-size:14px}
+ .v3hero img{height:230px}.v3hero__sign{position:relative;left:auto;bottom:auto;max-width:none;margin:-26px 16px 0;padding:18px 22px}.v3hero{background:linear-gradient(#2f7a76 60%,#f1f5f1 60%)}
+ body[data-page^=about] .v3hero{background:#2f7a76}
+ .booking{padding-top:26px}
+ body[data-page=about] .about{grid-template-columns:minmax(0,1fr);gap:12px;padding-top:26px!important}
+}
+@keyframes v3in{from{opacity:0}}
+@media(prefers-reduced-motion:no-preference){.v3hero img{animation:v3in .5s}.v3hero__sign{animation:v3in .5s .1s both}}
