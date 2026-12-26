@@ -1,9 +1,9 @@
 /* 3D 학원 건물: 앞이 열린 인형의 집 모양. three.js r128.
-   buildWorld(THREE) → { scene, tick(t), night(k), spots } — 화면 조작은 app.js */
-function buildWorld(T) {
+   buildWorld(THREE, 픽셀 여부) → { scene, tick(t), night(k), spots } — 화면 조작은 app.js */
+function buildWorld(T, PX) {
   'use strict';
   var scene = new T.Scene(), PI = Math.PI;
-  var FONT = '"Gmarket","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+  var FONT = (PX ? '"Galmuri",' : '') + '"Gmarket","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
 
   /* ---------- 그림(텍스처) ---------- */
   function canvas(w, h, draw) { var c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; }
@@ -47,7 +47,7 @@ function buildWorld(T) {
   /* ---------- 재료 ---------- */
   var mats = [], indoor = [];
   function mat(color, o) {
-    o = o || {}; var lin = new T.Color(color).convertSRGBToLinear(), m = new T.MeshStandardMaterial({ color: lin, roughness: o.r == null ? .82 : o.r, metalness: o.m || 0, map: o.map || null });
+    o = o || {}; var lin = new T.Color(color).convertSRGBToLinear(), m = new T.MeshStandardMaterial({ color: lin, roughness: o.r == null ? .82 : o.r, metalness: o.m || 0, map: o.map || null, flatShading: !!PX });
     m.userData.ts = o.ts || null; m.userData.glow = o.glow || 0;
     if (o.em) { m.emissive = new T.Color(o.em).convertSRGBToLinear(); m.emissiveIntensity = o.ei == null ? 1 : o.ei; }
     else if (o.inn !== false) { m.emissive = lin.clone().multiply(new T.Color('#ffe0b4')); m.emissiveMap = o.map || null; m.emissiveIntensity = 0; indoor.push(m); }
@@ -58,7 +58,7 @@ function buildWorld(T) {
     stone: mat('#ffffff', { map: texStone, ts: 2.4, inn: false }), trim: mat('#f4f0e6', OUT), pave: mat('#ffffff', { map: texPave, ts: 2, inn: false }), foam: mat('#ffffff', { map: texFoam, ts: .8 }),
     wall: mat('#f3efe6'), wood: mat('#c98b4b'), woodL: mat('#e6b880'), dark: mat('#23282a', { r: .55 }), black: mat('#15181a', { r: .42 }), white: mat('#fbfaf6', { r: .5 }), grey: mat('#b9bcba'), hall: mat('#c9ccc8', { r: .35 }),
     green: mat('#1d4948'), greenO: mat('#1d4948', OUT), yellow: mat('#ffcb2e'), red: mat('#e2483a'), blue: mat('#1f8fe0'), blueD: mat('#1467ab'), pink: mat('#f08fa8'), gold: mat('#ffbf2f', { r: .25, m: .55, em: '#7a4a00', ei: .35 }),
-    metal: mat('#9aa2a4', { r: .35, m: .7 }), leaf: mat('#4d9a63', OUT), leaf2: mat('#6bb277', OUT), trunk: mat('#80583a', OUT), road: mat('#4b5557', OUT), line: mat('#f7f3e6', OUT), roof: mat('#8fa39f', OUT), base: mat('#1a5553', OUT),
+    metal: mat('#9aa2a4', { r: .35, m: .7 }), leaf: mat(PX ? '#35864a' : '#4d9a63', OUT), leaf2: mat(PX ? '#4fa95a' : '#6bb277', OUT), trunk: mat('#80583a', OUT), road: mat('#4b5557', OUT), line: mat('#f7f3e6', OUT), roof: mat('#8fa39f', OUT), base: mat('#1a5553', OUT),
     lamp: mat('#fff3cf', { em: '#ffdf9a', ei: .9, glow: 1 }), led: mat('#ffffff', { em: '#fff2d8', ei: .85, glow: 1 }), screen: mat('#0d1620', { em: '#5ad1ff', ei: .55, glow: .5 }), onair: mat('#ff4a38', { em: '#ff3a28', ei: .9, glow: 1 })
   };
 
@@ -76,14 +76,14 @@ function buildWorld(T) {
     return put(g, m, x, y + h / 2, z, o.rx, o.ry, o.rz, o.p);
   }
   function rbox(w, h, d, x, y, z, m, r, o) { // 모서리가 둥근 상자
-    o = o || {}; r = Math.min(r || .05, w / 2 - .001, h / 2 - .001); var b = Math.min(r * .6, d / 3), s = new T.Shape(), X = w / 2 - b, Y = h / 2 - b, k = Math.max(.001, r - b * .4); k = Math.min(k, X, Y);
+    o = o || {}; if (PX) return put(new T.BoxGeometry(w, h, d), m, x, y + h / 2, z, o.rx, o.ry, o.rz, o.p); r = Math.min(r || .05, w / 2 - .001, h / 2 - .001); var b = Math.min(r * .6, d / 3), s = new T.Shape(), X = w / 2 - b, Y = h / 2 - b, k = Math.max(.001, r - b * .4); k = Math.min(k, X, Y);
     s.moveTo(-X + k, -Y); s.lineTo(X - k, -Y); s.quadraticCurveTo(X, -Y, X, -Y + k); s.lineTo(X, Y - k); s.quadraticCurveTo(X, Y, X - k, Y); s.lineTo(-X + k, Y); s.quadraticCurveTo(-X, Y, -X, Y - k); s.lineTo(-X, -Y + k); s.quadraticCurveTo(-X, -Y, -X + k, -Y);
     var g = new T.ExtrudeGeometry(s, { depth: d - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 2, curveSegments: 4 }); g.translate(0, 0, -(d - 2 * b) / 2);
     return put(g, m, x, y + h / 2, z, o.rx, o.ry, o.rz, o.p);
   }
-  function cyl(r1, r2, h, x, y, z, m, o) { o = o || {}; return put(new T.CylinderGeometry(r1, r2, h, o.s || 16), m, x, y + h / 2, z, o.rx, o.ry, o.rz, o.p); }
-  function ball(r, x, y, z, m, o) { o = o || {}; var g = new T.SphereGeometry(r, o.s || 18, o.s ? o.s - 4 : 14); if (o.sc) g.scale(o.sc[0], o.sc[1], o.sc[2]); return put(g, m, x, y, z, o.rx, o.ry, o.rz, o.p); }
-  function stick(ax, ay, az, bx, by, bz, r, m, par) { var a = new T.Vector3(ax, ay, az), b = new T.Vector3(bx, by, bz), d = b.clone().sub(a), l = d.length(), g = new T.CylinderGeometry(r, r, l, 8); g.applyMatrix4(new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize()))); return put(g, m, (ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, 0, 0, 0, par); }
+  function cyl(r1, r2, h, x, y, z, m, o) { o = o || {}; if (PX) { var R = Math.max(r1, r2); return put(R < .16 ? new T.BoxGeometry(R * 1.8, h, R * 1.8) : new T.CylinderGeometry(r1, r2, h, 8), m, x, y + h / 2, z, o.rx, o.ry, o.rz, o.p); } return put(new T.CylinderGeometry(r1, r2, h, o.s || 16), m, x, y + h / 2, z, o.rx, o.ry, o.rz, o.p); }
+  function ball(r, x, y, z, m, o) { o = o || {}; if (PX) { var q3 = o.sc || [1, 1, 1], k = r > .3 ? 1.55 : 1.75; return put(new T.BoxGeometry(r * k * q3[0], r * k * q3[1], r * k * q3[2]), m, x, y, z, o.rx, o.ry, o.rz, o.p); } var g = new T.SphereGeometry(r, o.s || 18, o.s ? o.s - 4 : 14); if (o.sc) g.scale(o.sc[0], o.sc[1], o.sc[2]); return put(g, m, x, y, z, o.rx, o.ry, o.rz, o.p); }
+  function stick(ax, ay, az, bx, by, bz, r, m, par) { var a = new T.Vector3(ax, ay, az), b = new T.Vector3(bx, by, bz), d = b.clone().sub(a), l = d.length(), g = new T.CylinderGeometry(r, r, l, PX ? 4 : 8); g.applyMatrix4(new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize()))); return put(g, m, (ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, 0, 0, 0, par); }
   function decal(t, w, h, x, y, z, o) { // 글씨 · 포스터
     o = o || {}; var m = o.lit ? new T.MeshBasicMaterial({ map: t, transparent: !!o.tr }) : new T.MeshStandardMaterial({ map: t, roughness: .7, transparent: !!o.tr, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0 });
     if (o.tr) m.depthWrite = false; if (!o.lit && !o.out) indoor.push(m); var p = new T.Mesh(new T.PlaneGeometry(w, h), m); p.position.set(x, y, z); p.rotation.set(o.rx || 0, o.ry || 0, 0); p.receiveShadow = !o.lit; (o.p || root).add(p); return p;
@@ -94,7 +94,21 @@ function buildWorld(T) {
   /* ---------- 사람 ---------- */
   var tickers = [], skins = ['#f3c7a2', '#eab98f', '#f7d3b4'].map(function (c) { return mat(c, { r: .7 }); }), hairs = ['#2a1d18', '#5a3823', '#151518', '#8a5a34'].map(function (c) { return mat(c, { r: .6 }); });
   var cloth = {}; function clo(c) { return cloth[c] || (cloth[c] = mat(c)); }
+  function blockPerson(o) { // 픽셀판: 네모난 도트 사람 (움직이는 부분 이름은 person 과 같음)
+    var g = new T.Group(), sk = skins[o.sk || 0], hr = hairs[o.hr || 0], top = clo(o.top), bot = clo(o.bot || '#2f3d57'), up = new T.Group(), hd = new T.Group(); g.add(up); up.add(hd);
+    function b(w, h, d, x, y, z, m, p) { return put(new T.BoxGeometry(w, h, d), m, x, y, z, 0, 0, 0, p); }
+    [-1, 1].forEach(function (s) { if (o.sit) { b(.13, .13, .32, s * .075, .04, .16, bot, g); b(.12, .3, .12, s * .075, -.17, .27, bot, g); b(.13, .08, .19, s * .075, -.34, .3, M.white, g); } else { b(.13, .32, .14, s * .075, .22, 0, bot, g); b(.14, .08, .2, s * .075, .04, .03, M.white, g); } });
+    up.position.y = o.sit ? .06 : .36; b(.3, .34, .18, 0, .17, 0, top, up); hd.position.y = .36;
+    b(.36, .31, .3, 0, .155, 0, sk, hd); b(.41, .13, .36, 0, .31, -.01, hr, hd); b(.41, .28, .1, 0, .2, -.14, hr, hd); b(.4, .07, .05, 0, .25, .155, hr, hd); [-1, 1].forEach(function (s) { b(.045, .17, .24, s * .185, .2, -.04, hr, hd); b(.05, .08, .02, s * .085, .14, .155, M.black, hd); b(.06, .035, .015, s * .135, .075, .153, M.pink, hd); });
+    b(o.sing ? .08 : .07, o.sing ? .08 : .025, .015, 0, .05, .154, M.red, hd);
+    if (o.long) b(.41, .36, .12, 0, -.04, -.15, hr, hd); if (o.bun) b(.17, .14, .17, 0, .44, -.06, hr, hd); if (o.pony) { b(.12, .3, .12, 0, .12, -.25, hr, hd); b(.14, .05, .14, 0, .26, -.24, M.yellow, hd); }
+    if (o.phones) { b(.47, .05, .09, 0, .4, 0, M.dark, hd); [-1, 1].forEach(function (s) { b(.04, .26, .07, s * .225, .27, 0, M.dark, hd); b(.07, .16, .16, s * .22, .13, 0, M.red, hd); }); }
+    var arms = [-1, 1].map(function (s) { var a = new T.Group(), f = new T.Group(); a.position.set(s * .2, .3, 0); up.add(a); f.position.y = -.17; a.add(f); b(.1, .2, .12, 0, -.08, 0, top, a); b(.09, .19, .1, 0, -.07, 0, sk, f); a.userData.f = f; return a; });
+    var A = o.arms || [[0, .12, 0], [0, .12, 0]]; arms.forEach(function (a, i) { a.rotation.set(-(A[i][0] || 0), 0, (i ? 1 : -1) * A[i][1]); a.userData.f.rotation.x = -(A[i][2] || 0); });
+    g.position.set(o.x, o.y, o.z); g.rotation.y = o.ry || 0; if (o.s) g.scale.setScalar(o.s); (o.p || root).add(g); g.userData = { up: up, hd: hd, arms: arms }; return g;
+  }
   function person(o) {
+    if (PX) return blockPerson(o);
     var g = new T.Group(), sk = skins[o.sk || 0], hr = hairs[o.hr || 0], top = clo(o.top), bot = clo(o.bot || '#2f3d57'), up = new T.Group(); g.add(up);
     var sit = o.sit;
     [-1, 1].forEach(function (s) { if (sit) { stick(s * .075, .02, 0, s * .085, 0, .27, .058, bot, g); stick(s * .085, 0, .27, s * .085, -.32, .27, .05, bot, g); ball(.065, s * .085, -.35, .31, M.white, { p: g, sc: [1, .7, 1.4], s: 10 }); } else { stick(s * .078, .46, 0, s * .085, .05, 0, .06, bot, g); ball(.068, s * .085, .045, .035, M.white, { p: g, sc: [1, .7, 1.5], s: 10 }); } });
@@ -144,7 +158,7 @@ function buildWorld(T) {
   rbox(2.1, .86, .62, XL - .5, y, -1.75, M.green, .08); box(1.86, .02, .01, XL - .5, y + .7, -1.435, M.white); box(1.86, .02, .01, XL - .5, y + .13, -1.435, M.white); rbox(2.26, .08, .76, XL - .5, y + .86, -1.75, M.woodL, .03);
   decal(label(512, 160, null, [{ t: '상담 데스크', s: 84, c: '#ffffff', y: 84, b: 1 }]), .95, .3, XL - .5, y + .43, -1.43, { tr: true });
   rbox(.5, .34, .04, XL - 1.1, y + 1.02, -1.72, M.dark, .02, { ry: PI - .3 }); box(.06, .1, .06, XL - 1.1, y + .94, -1.75, M.dark); cyl(.07, .055, .13, XL + .3, y + .94, -1.62, M.yellow); [0, 1, 2].forEach(function (k) { ball(.06, XL + .26 + k * .05, y + 1.17 + (k % 2) * .06, -1.62, M.pink, { s: 10 }); });
-  var desk = person({ x: XL - .42, y: y, z: -2.35, top: '#f6f3ec', bot: '#23282a', hr: 0, long: 1, sk: 2, s: 1.18, arms: [[.5, .1, .9], [.5, .1, .9]] });
+  var desk = person({ x: XL - .42, y: y + (PX ? .2 : 0), z: -2.35, top: '#f6f3ec', bot: '#23282a', hr: 0, long: 1, sk: 2, s: 1.18, arms: [[.5, .1, .9], [.5, .1, .9]] });
   // 폴더 (지금 홈페이지의 파란 MY 폴더)
   var fx = XL + 1.42; rbox(.96, .42, .6, fx, y, -1.2, M.white, .05); var folder = new T.Group(); folder.position.set(fx, y + .47, -1.2); folder.rotation.y = -.18; root.add(folder);
   rbox(.92, .7, .06, 0, 0, -.07, M.blueD, .06, { p: folder }); rbox(.36, .12, .06, -.26, .64, -.07, M.blueD, .04, { p: folder }); rbox(.8, .62, .03, .02, .06, -.02, M.white, .02, { p: folder }); rbox(.94, .6, .06, 0, 0, .06, M.blue, .06, { p: folder, rx: .1 });
@@ -200,7 +214,7 @@ function buildWorld(T) {
   // 믹싱 데스크
   rbox(1.25, .7, .55, XL + 1.35, y, -1.75, M.dark, .05, { ry: -.35 }); rbox(1.2, .06, .5, XL + 1.35, y + .72, -1.75, M.black, .02, { ry: -.35, rx: .1 }); for (i = 0; i < 9; i++) { var kx = XL + .9 + i * .105, kz = -1.92 + i * .038; box(.025, .03, .07, kx, y + .8, kz + .1 + (i * 7 % 5) * .02, [M.yellow, M.white, M.red][i % 3], { ry: -.35 }); }
   // 음표
-  var noteT = ['#ffcb2e', '#ffffff', '#ff8fa8'].map(function (c, k) { return tex(96, 96, function (g) { g.fillStyle = c; g.font = '700 86px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.beginPath(); g.ellipse(34, 72, 17, 12, -.35, 0, 7); g.fill(); g.fillRect(45, 14, 7, 58); if (k % 2) { g.beginPath(); g.ellipse(78, 64, 14, 10, -.35, 0, 7); g.fill(); g.fillRect(85, 10, 6, 54); g.fillRect(45, 8, 46, 14); } else { g.beginPath(); g.moveTo(50, 12); g.quadraticCurveTo(84, 26, 72, 54); g.quadraticCurveTo(72, 34, 50, 32); g.fill(); } }); }), notes = [];
+  var noteT = ['#ffcb2e', '#ffffff', '#ff8fa8'].map(function (c, k) { return tex(96, 96, function (g) { g.fillStyle = c; if (PX) { [[6, 0, 2, 9], [2, 8, 6, 3], [1, 9, 6, 2]].concat(k % 2 ? [[12, 0, 2, 8], [6, 0, 8, 3], [8, 7, 6, 3]] : [[8, 1, 2, 2], [10, 2, 2, 4]]).forEach(function (b) { g.fillRect(b[0] * 6, 10 + b[1] * 6, b[2] * 6, b[3] * 6); }); return; } g.font = '700 86px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.beginPath(); g.ellipse(34, 72, 17, 12, -.35, 0, 7); g.fill(); g.fillRect(45, 14, 7, 58); if (k % 2) { g.beginPath(); g.ellipse(78, 64, 14, 10, -.35, 0, 7); g.fill(); g.fillRect(85, 10, 6, 54); g.fillRect(45, 8, 46, 14); } else { g.beginPath(); g.moveTo(50, 12); g.quadraticCurveTo(84, 26, 72, 54); g.quadraticCurveTo(72, 34, 50, 32); g.fill(); } }); }), notes = [];
   for (i = 0; i < 7; i++) { var ns = new T.Sprite(new T.SpriteMaterial({ map: noteT[i % 3], transparent: true, depthWrite: false })); root.add(ns); notes.push(ns); }
 
   /* ---------- 3층 오른쪽: 댄스홀 (거울 속은 뒤쪽 공간에 뒤집은 복사본) ---------- */
@@ -220,7 +234,7 @@ function buildWorld(T) {
   [-3.2, -1.55, .1].forEach(function (x) { stick(x, y + 1.72, -.3, x, y + 1.9, .06, .02, M.black); cyl(.05, .1, .16, x, y + 1.78, .1, M.black, { rx: .5 }); glow(x, y + 1.72, .06, 1.6, .9); });
   // 트로피
   var tx = 2.85, tz = -1.25; cyl(.86, .95, .24, tx, y + .04, tz, M.white, { s: 32 }); cyl(.62, .68, .26, tx, y + .28, tz, M.greenO, { s: 32 }); var cup = new T.Group(); cup.position.set(tx, y + .54, tz); root.add(cup);
-  put(new T.LatheGeometry([[0, 0], [.34, 0], [.34, .09], [.13, .17], [.075, .34], [.1, .44], [.3, .56], [.45, .86], [.49, 1.2], [.45, 1.2], [.4, .9], [.2, .66], [0, .62]].map(function (p) { return new T.Vector2(p[0], p[1]); }), 32), M.gold, 0, 0, 0, 0, 0, 0, cup); [-1, 1].forEach(function (s) { put(new T.TorusGeometry(.22, .035, 10, 20, PI * 1.15), M.gold, s * .46, .92, 0, 0, 0, s > 0 ? -PI * .58 : PI * .42, cup); });
+  put(new T.LatheGeometry([[0, 0], [.34, 0], [.34, .09], [.13, .17], [.075, .34], [.1, .44], [.3, .56], [.45, .86], [.49, 1.2], [.45, 1.2], [.4, .9], [.2, .66], [0, .62]].map(function (p) { return new T.Vector2(p[0], p[1]); }), PX ? 8 : 32), M.gold, 0, 0, 0, 0, 0, 0, cup); [-1, 1].forEach(function (s) { put(new T.TorusGeometry(.22, PX ? .05 : .035, PX ? 4 : 10, PX ? 5 : 20, PI * 1.15), M.gold, s * .46, .92, 0, 0, 0, s > 0 ? -PI * .58 : PI * .42, cup); });
   var star = new T.Shape(); for (i = 0; i < 10; i++) { var a = i * PI / 5 + PI / 2, r = i % 2 ? .13 : .3; star[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } var starM = put(new T.ExtrudeGeometry(star, { depth: .07, bevelEnabled: true, bevelSize: .02, bevelThickness: .02, bevelSegments: 2 }), M.gold, 0, 1.62, 0, 0, 0, 0, cup); glow(tx, y + 1.6, tz, 3, .55);
   person({ x: tx + 1.02, y: y + .04, z: tz + .55, ry: -.5, top: '#ffffff', bot: '#1d4948', hr: 0, pony: 1, sk: 0, s: 1.1, arms: [[2.7, .35, .2], [2.7, .35, .2]] }); person({ x: tx - 1.12, y: y + .04, z: tz + .5, ry: .5, top: '#f08fa8', bot: '#23282a', hr: 2, sk: 1, s: 1.1, arms: [[2.7, .35, .2], [.2, .2, .2]] });
   // 화분 · 전구줄
@@ -236,6 +250,10 @@ function buildWorld(T) {
   var street = person({ x: 6.1, y: .06, z: .75, ry: -1.3, top: '#38a7ef', bot: '#e9dfc8', hr: 3, sk: 0, s: 1.15, arms: [[.3, .1, .2], [-.3, .1, .4]] });
   var car = new T.Group(); root.add(car); rbox(1.9, .5, .86, 0, .2, 0, M.yellow, .14, { p: car }); rbox(1.12, .42, .76, -.08, .62, 0, M.dark, .14, { p: car }); [-.58, .58].forEach(function (x) { [-.4, .4].forEach(function (z) { cyl(.19, .19, .12, x, .13, z, M.black, { p: car, rx: PI / 2 }); }); }); [-.24, .24].forEach(function (z) { ball(.07, .95, .44, z, M.lamp, { p: car, s: 8 }); });
 
+  if (PX) { // 픽셀판에만: 떠다니는 구름
+    var cm = mat('#ffffff', OUT); [[-7.5, 9.4, -8, 1], [6.5, 7.6, -9, 1.25], [-1, 13, -10, .9], [11, 11.6, -9, .8]].forEach(function (p, n) { var cg = new T.Group(); root.add(cg); [[0, 0, 3, .6], [-.4, .5, 1.6, .6], [.5, .4, 1.3, .5], [0, -.45, 2.2, .4]].forEach(function (b) { var o = put(new T.BoxGeometry(b[2] * p[3], b[3] * p[3], .8), cm, b[0] * p[3], b[1] * p[3], 0, 0, 0, 0, cg); o.castShadow = o.receiveShadow = false; }); tickers.push(function (t) { cg.position.set(((p[0] + t * (.12 + n * .03) + 14) % 28) - 14, p[1], p[2]); }); });
+  }
+
   /* ---------- 합치기 ---------- */
   batch.forEach(function (L, m) { var n = 0; L.forEach(function (g) { n += g.attributes.position.count; }); var P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2), o = 0; L.forEach(function (g) { P.set(g.attributes.position.array, o * 3); N.set(g.attributes.normal.array, o * 3); U.set(g.attributes.uv.array, o * 2); o += g.attributes.position.count; g.dispose(); }); var G = new T.BufferGeometry(); G.setAttribute('position', new T.BufferAttribute(P, 3)); G.setAttribute('normal', new T.BufferAttribute(N, 3)); G.setAttribute('uv', new T.BufferAttribute(U, 2)); var me = new T.Mesh(G, m); me.castShadow = me.receiveShadow = true; root.add(me); });
 
@@ -243,7 +261,7 @@ function buildWorld(T) {
   var hemi = new T.HemisphereLight('#f2faf8', '#c9a57c', .95), sun = new T.DirectionalLight('#fff1d6', 1.7), fill = new T.DirectionalLight('#cfeeff', .42), spot = new T.PointLight('#ffe2b0', 0, 5.5, 1.6); sun.position.set(5.5, 14, 11); sun.target.position.set(0, 3, -1.5); fill.position.set(-9, 5, 8); scene.add(hemi, sun, sun.target, fill, spot);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); var sc = sun.shadow.camera; sc.left = -9; sc.right = 9; sc.top = 9; sc.bottom = -8; sc.near = 2; sc.far = 34; sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; sun.shadow.radius = 3;
   var dayC = new T.Color('#fff1d6'), nightC = new T.Color('#7fa6e8');
-  function night(k) { hemi.intensity = .95 - .68 * k; sun.intensity = 1.7 - 1.38 * k; fill.intensity = .42 - .26 * k; sun.color.copy(dayC).lerp(nightC, k); indoor.forEach(function (m) { m.emissiveIntensity = .2 + .5 * k; }); mats.forEach(function (m) { if (m.userData.glow) m.emissiveIntensity = .75 + 1.1 * k * m.userData.glow; }); glows.forEach(function (s) { s.material.opacity = s.userData.a * (.1 + .62 * k); }); sign.material.emissiveIntensity = .75 * k; }
+  function night(k) { hemi.intensity = .95 - .68 * k; sun.intensity = (PX ? 1.18 : 1.7) - (PX ? .86 : 1.38) * k; fill.intensity = .42 - .26 * k; sun.color.copy(dayC).lerp(nightC, k); indoor.forEach(function (m) { m.emissiveIntensity = .2 + .5 * k; }); mats.forEach(function (m) { if (m.userData.glow) m.emissiveIntensity = .75 + 1.1 * k * m.userData.glow; }); glows.forEach(function (s) { s.material.opacity = s.userData.a * (.1 + .62 * k); }); sign.material.emissiveIntensity = (PX ? .45 : 0) + .6 * k; }
   night(0);
 
   /* ---------- 움직임 ---------- */

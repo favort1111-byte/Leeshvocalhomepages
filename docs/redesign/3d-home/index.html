@@ -3,10 +3,11 @@
 <head>
 <meta charset="utf-8">
 <title>3D 학원 첫 화면 시안</title>
-<meta name="claude:search" content="A 3D first screen for a vocal academy website, drawn as an open-front dollhouse building with a recording booth, dance hall, practice rooms, lesson room, front desk and lounge. A visitor turns the building, taps a room, and the camera moves in and shows what that menu does with a photo and a link. Also called a 3D landing page, isometric building or diorama home page.">
+<meta name="claude:search" content="A 3D first screen for a vocal academy website, drawn in chunky retro pixel art (with a button to switch to a smooth 3D look) as an open-front dollhouse building with a recording booth, dance hall, practice rooms, lesson room, front desk and lounge. A visitor turns the building, taps a room, and the camera moves in and shows what that menu does with a photo and a link. Also called a pixel art 3D landing page, voxel building or diorama home page.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 @font-face{font-family:"Gmarket";src:url(gmarket.woff) format("woff");font-display:swap}
+@font-face{font-family:"Galmuri";src:url(galmuri.woff2) format("woff2");font-display:swap}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
 body{word-break:keep-all;font:16px/1.55 "Gmarket","Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:#fff;background:#2f7a76;overflow:hidden;color-scheme:dark;-webkit-tap-highlight-color:transparent;transition:background .9s}
@@ -19,7 +20,7 @@ button{cursor:pointer;border:0;background:none;padding:0}
 header{position:fixed;z-index:4;top:0;left:0;right:0;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:20px clamp(16px,3.4vw,48px);pointer-events:none}
 header>*{pointer-events:auto}
 h1{margin:0;font-size:clamp(25px,3.1vw,44px);line-height:1.12;font-weight:700;letter-spacing:-.02em}
-h1+p{margin:6px 0 0;font-size:15px;color:#dcefec}
+h1+p{white-space:nowrap;margin:6px 0 0;font-size:15px;color:#dcefec}
 .brand{pointer-events:none}
 .tools{display:flex;gap:8px;flex:none}
 .tools button{min-height:44px;padding:0 16px;border-radius:22px;background:#123f3f;font-size:15px}
@@ -84,6 +85,25 @@ body.flat #board{position:static!important;visibility:visible!important;transfor
  #hint{bottom:18px;font-size:13px}
 }
 @media(max-width:860px) and (max-height:560px){#card img{display:none}}
+/* 픽셀판 */
+body.px{font-family:"Galmuri","Gmarket",sans-serif;-webkit-font-smoothing:none}
+.px #gl{image-rendering:pixelated;right:auto;bottom:auto}
+.px h1{font-size:clamp(24px,2.7vw,36px);letter-spacing:0;font-weight:400;text-shadow:3px 3px 0 #0b1a22}.px h1+p{text-shadow:2px 2px 0 #0b1a22}
+.px h2,.px b{font-weight:400}
+.px .tools button{border-radius:0;background:#1d4948;box-shadow:0 -3px 0 #0b1a22,0 3px 0 #0b1a22,-3px 0 0 #0b1a22,3px 0 0 #0b1a22,inset 0 -4px 0 #10292e,inset 3px 3px 0 #459a92}
+.px .tools{gap:12px}.px .tools button:active,.px #card nav button:active,.px #card .go:active{transform:translateY(3px)}
+.px #board{border-radius:0;box-shadow:0 -4px 0 #0b1a22,0 4px 0 #0b1a22,-4px 0 0 #0b1a22,4px 0 0 #0b1a22,inset 0 0 0 4px #1d4948,inset 0 0 0 7px #dff3ea,8px 12px 0 #0b1a2255}
+.px #board .fl,.px #board .out{border-top:3px dotted #459a92}.px #board dd button{border-radius:0;font-size:15px}.px #board dd button:hover,.px #board dd button.is-hot{background:#ffcb2e;color:#0b1a22}
+.px #board dt{color:#ffcb2e}
+.px #pins button{border-radius:0;color:#0b1a22;font-size:13px;padding:5px 8px;box-shadow:0 -3px 0 #0b1a22,0 3px 0 #0b1a22,-3px 0 0 #0b1a22,3px 0 0 #0b1a22}
+.px #pins button::after{margin-left:-3px;top:calc(100% + 3px);border:0;width:6px;height:6px;background:#0b1a22}
+.px #card{border-radius:0;overflow:visible;color:#0b1a22;background:#f4ecd8;box-shadow:0 -4px 0 #0b1a22,0 4px 0 #0b1a22,-4px 0 0 #0b1a22,4px 0 0 #0b1a22,8px 12px 0 #0b1a2255}
+.px #card img{image-rendering:pixelated;border-bottom:4px solid #0b1a22}.px #card h2{font-size:24px;letter-spacing:0}.px #card p{color:#2c3438;font-size:15px}
+.px #card .go,.px #card nav button{border-radius:0}.px #card .go{background:#e2483a;box-shadow:inset 0 -5px 0 #a82a2a,inset 0 4px 0 #ff8f7a}.px #card .go:hover{background:#c93b2f}
+.px #card nav button{background:#e4d6b8;box-shadow:inset 0 -4px 0 #c9b48f}.px #card nav button{font-size:14px}
+.px #hint{border-radius:0;background:#0b1a22}
+@media(max-width:860px){.px #pins button{font-size:12px;padding:3px 5px;box-shadow:0 -2px 0 #0b1a22,0 2px 0 #0b1a22,-2px 0 0 #0b1a22,2px 0 0 #0b1a22}.px #card h2{font-size:22px}.px .tools{gap:9px}.px h1{font-size:22px}.px .tools button{padding:0 9px;font-size:13px}.px h1+p{font-size:12px}}
+@media(max-width:400px){.px h1{font-size:19px}.px .tools{gap:8px}.px .tools button{padding:0 7px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -91,7 +111,7 @@ body.flat #board{position:static!important;visibility:visible!important;transfor
 <canvas id="gl" aria-hidden="true"></canvas>
 <header>
   <div class="brand"><h1>이송희보컬레슨</h1><p>강남 선릉역 1:1 보컬학원</p></div>
-  <div class="tools"><button id="dn" type="button" aria-pressed="false">밤으로</button><button id="menuBtn" type="button">전체 메뉴</button></div>
+  <div class="tools"><button id="pxb" type="button">부드럽게</button><button id="dn" type="button" aria-pressed="false">밤으로</button><button id="menuBtn" type="button">메뉴</button></div>
 </header>
 <div id="pins"></div>
 <aside id="board" aria-label="층별 안내">

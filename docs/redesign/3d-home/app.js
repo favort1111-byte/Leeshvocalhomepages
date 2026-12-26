@@ -24,12 +24,12 @@
   function gl() { try { var c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; } }
   if (!window.THREE || !gl()) return flat();
   load.querySelector('i').style.setProperty('--p', '45%');
-  var ready = document.fonts && document.fonts.load ? Promise.race([document.fonts.load('700 40px "Gmarket"', '이송희보컬레슨'), new Promise(function (r) { setTimeout(r, 3500); })]) : Promise.resolve();
+  var ready = document.fonts && document.fonts.load ? Promise.race([Promise.all([document.fonts.load('700 40px "Gmarket"', '이송희보컬레슨'), document.fonts.load('24px "Galmuri"', '이송희보컬레슨')]), new Promise(function (r) { setTimeout(r, 3500); })]) : Promise.resolve();
   ready.catch(function () { }).then(function () { load.querySelector('i').style.setProperty('--p', '75%'); setTimeout(function () { try { start(); } catch (err) { console.error(err); flat(); } }, 40); });
 
   function start() {
-    var T = THREE, W = buildWorld(T), cv = $('#gl'), R = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, powerPreference: 'high-performance' }), phone = matchMedia('(pointer:coarse)').matches;
-    R.outputEncoding = T.sRGBEncoding; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.18; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.shadowMap.autoUpdate = false; if (phone) W.sun.shadow.mapSize.set(1024, 1024);
+    var T = THREE, PX = true, W = buildWorld(T, PX), cv = $('#gl'), R = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, powerPreference: 'high-performance' }), phone = matchMedia('(pointer:coarse)').matches;
+    R.outputEncoding = T.sRGBEncoding; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.18; R.shadowMap.enabled = true; R.shadowMap.autoUpdate = false;
     var cam = new T.PerspectiveCamera(26, 1, .5, 90), w = 1, h = 1, wide = true, ratio = Math.min(window.devicePixelRatio || 1, phone ? 1.75 : 2);
     var HOME = { x: 0, y: 5.05, z: -1.2 }, cur = null, hot = null;
     // 지금 값 → 목표 값 (매 장면 조금씩 다가감)
@@ -40,7 +40,27 @@
       if (cur) { var s = cur, side = wide ? 430 : 0, low = wide ? 0 : Math.min(h * .5, ($('#card').offsetHeight || 330) + 12); g.x = s.at.x; g.y = s.at.y; g.z = s.at.z; g.dist = fit(s.r, s.r * .66, w - side, h - low - (wide ? 90 : 80)) + 1.2; g.ox = side / 2; g.oy = low / 2 - (wide ? 0 : 26); }
       else { var pad = wide ? 330 : 0; g.x = HOME.x; g.y = HOME.y; g.z = HOME.z; g.dist = fit(wide ? 15.4 : 9.7, wide ? 13.2 : 12.4, w - pad - 20, h - (wide ? 40 : 150)) * zoom + 2; g.x = wide ? 0 : .25; g.ox = -pad / 2; g.oy = wide ? 0 : -8; }
     }
-    function size() { w = innerWidth; h = innerHeight; wide = w > 860; R.setPixelRatio(ratio); R.setSize(w, h, false); cam.aspect = w / h; aim(); }
+    /* 픽셀 화면: 작게 그린 뒤 → 테두리 → 정해진 색으로만 칠하고 → 크게 늘림 */
+    var PAL = '0b1a22 10292e 15393c 1d4948 24605f 2f7a76 459a92 6fbdb0 a9ddcf dff3ea ffffff f4ecd8 e4d6b8 c9b48f a48a68 7a6148 4e3b2e 2a1d18 15181a 2c3438 4b5557 717d7f 9aa6a5 c6cfcb e8b06a d08f4a aa6a32 7d4823 f7d3b4 f0b98e cf8a64 ffe27a ffcb2e e09a1c a8640f ff8f7a e2483a a82a2a 6b1a22 f7a8bc d9708c a889e6 7c5cc4 4a3488 8fd4f5 38a7ef 1c6fc0 173f7a 9bd86e 5cab55 34794a 1d5038'.split(' ');
+    var post = null; function makePost() {
+      var U = { t: { value: null }, z: { value: null }, s: { value: new T.Vector2() }, n: { value: 0 }, k: { value: 0 }, p: { value: PAL.map(function (x) { return new T.Color('#' + x); }) } };
+      var m = new T.ShaderMaterial({ toneMapped: false, depthTest: false, depthWrite: false, uniforms: U, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader:
+        'uniform sampler2D t,z;uniform vec2 s;uniform float n,k;uniform vec3 p[' + PAL.length + '];varying vec2 v;' +
+        'float D(vec2 o){float d=texture2D(z,v+o/s).x*2.-1.;return 90./(90.5-d*89.5);}' + // 깊이 → 실제 거리
+        'float B(vec2 a){a=mod(floor(a),4.);float x=a.x,y=a.y;float q=mod(x,2.),r=mod(y,2.),e=floor(x*.5),f=floor(y*.5);return(4.*(2.*mod(q+r,2.)+r)+2.*mod(e+f,2.)+f+.5)/16.;}' +
+        'float H(vec2 a){return fract(sin(dot(a,vec2(12.9898,78.233)))*43758.5453);}' +
+        'void main(){vec2 c=floor(v*s);vec4 a=texture2D(t,v);float d=D(vec2(0.)),l=D(vec2(-1.,0.)),r=D(vec2(1.,0.)),u=D(vec2(0.,1.)),b=D(vec2(0.,-1.));' +
+        'float e=max(l+r-2.*d,u+b-2.*d);vec3 sky=mix(mix(vec3(.37,.68,.64),vec3(.16,.44,.44),v.y),mix(vec3(.08,.27,.29),vec3(.03,.09,.13),v.y),n);' +
+        'float w=H(c);if(w>.9982)sky+=n*(.45+.4*sin(k*2.+w*9e3));vec3 h=a.rgb;h=mix(vec3(dot(h,vec3(.3,.59,.11))),h,1.45-.2*n);h=max(h,0.)*(1.+.02*n);h=mix(h,h*h*(3.-2.*h),.35);vec3 g=sky*(1.-a.a)+h;if(d<80.&&e>.16)g*=.36;else if(d<80.&&e>.028)g=g*1.1+.03;' +
+        'g+=(B(c)-.5)*.036;float m=9.;vec3 o=g;for(int i=0;i<' + PAL.length + ';i++){vec3 q=(p[i]-g)*vec3(.9,1.2,.75);float f=dot(q,q);if(f<m){m=f;o=p[i];}}gl_FragColor=vec4(o,1.);}' });
+      var sc = new T.Scene(), q = new T.Mesh(new T.PlaneGeometry(2, 2), m); q.frustumCulled = false; sc.add(q); return { U: U, scene: sc, cam: new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), rt: null };
+    }
+    function mode() { document.body.classList.toggle('px', PX); $('#pxb').textContent = PX ? '부드럽게' : '픽셀로'; R.shadowMap.type = PX ? T.BasicShadowMap : T.PCFSoftShadowMap; W.sun.shadow.mapSize.set(phone && !PX ? 1024 : 2048, phone && !PX ? 1024 : 2048); hits = W.spots.map(function (s) { return s.hit; }); ln = -1; fr = Math.min(fr, 2); size(); }
+    $('#pxb').onclick = function () { PX = !PX; var old = W; W = buildWorld(T, PX); old.scene.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); if (old.sun.shadow.map) old.sun.shadow.map.dispose(); if (cur) cur = W.spots.filter(function (s) { return s.id === cur.id; })[0]; mode(); wake(); };
+    function size() { w = innerWidth; h = innerHeight; wide = w > 860;
+      if (PX) { var u = wide ? 3 : 2, W2 = Math.ceil(w / u), H2 = Math.ceil(h / u); post = post || makePost(); if (post.rt) { post.rt.depthTexture.dispose(); post.rt.dispose(); } post.rt = new T.WebGLRenderTarget(W2, H2, { minFilter: T.NearestFilter, magFilter: T.NearestFilter, encoding: T.sRGBEncoding, depthTexture: new T.DepthTexture(W2, H2, T.UnsignedIntType) }); post.U.t.value = post.rt.texture; post.U.z.value = post.rt.depthTexture; post.U.s.value.set(W2, H2); R.setPixelRatio(1); R.setSize(W2, H2, false); cv.style.width = W2 * u + 'px'; cv.style.height = H2 * u + 'px'; }
+      else { cv.style.width = cv.style.height = ''; R.setPixelRatio(ratio); R.setSize(w, h, false); }
+      cam.aspect = w / h; aim(); }
     addEventListener('resize', size);
 
     // 이름표
@@ -65,7 +85,7 @@
     var dark = false; $('#dn').onclick = function () { dark = !dark; g.n = dark ? 1 : 0; body.classList.toggle('night', dark); this.textContent = dark ? '낮으로' : '밤으로'; this.setAttribute('aria-pressed', dark); wake(); };
 
     // 돌리기 · 확대 · 누르기
-    var ray = new T.Raycaster(), m2 = new T.Vector2(), hits = W.spots.map(function (s) { return s.hit; }), pt = {}, moved = 0, pinch = 0;
+    var ray = new T.Raycaster(), m2 = new T.Vector2(), hits = [], pt = {}, moved = 0, pinch = 0;
     function pick(x, y) { m2.set(x / w * 2 - 1, -(y / h) * 2 + 1); ray.setFromCamera(m2, cam); var r = ray.intersectObjects(hits)[0]; return r ? r.object.userData.id : null; }
     cv.addEventListener('pointerdown', function (e) { pt[e.pointerId] = [e.clientX, e.clientY]; if (Object.keys(pt).length === 1) moved = 0; else moved = 99; pinch = 0; cv.setPointerCapture(e.pointerId); cv.classList.add('drag'); body.classList.remove('menu'); });
     cv.addEventListener('pointermove', function (e) {
@@ -84,18 +104,18 @@
     function loop(now) {
       raf = 0; var dt = Math.min(.05, (now - last) / 1000); last = now; time += dt; fr++;
       var k = still ? 1 : 1 - Math.exp(-dt * (time < 3 ? 2.1 : 4.2)), left = 0; for (var i in g) { var d = g[i] - c[i]; c[i] += d * k; left += Math.abs(d) * (i === 'ox' || i === 'oy' ? .01 : 1); }
-      var sway = still || cur ? 0 : Math.sin(time * .25) * .05, az = c.az + sway, ce = Math.cos(c.el); cam.position.set(c.x + Math.sin(az) * ce * c.dist, c.y + Math.sin(c.el) * c.dist, c.z + Math.cos(az) * ce * c.dist); cam.lookAt(c.x, c.y, c.z); cam.setViewOffset(w, h, c.ox, c.oy, w, h);
+      var sway = still || cur || PX ? 0 : Math.sin(time * .25) * .05, az = c.az + sway, ce = Math.cos(c.el); cam.position.set(c.x + Math.sin(az) * ce * c.dist, c.y + Math.sin(c.el) * c.dist, c.z + Math.cos(az) * ce * c.dist); cam.lookAt(c.x, c.y, c.z); cam.setViewOffset(w, h, c.ox, c.oy, w, h);
       if (Math.abs(c.n - ln) > .002) { W.night(c.n); ln = c.n; }
       if (!still || fr < 3) W.tick(time); if (fr < 4 || (!still && fr % (phone ? 3 : 2) === 0)) R.shadowMap.needsUpdate = true;
       W.spot.intensity += ((cur ? .25 + .5 * c.n : 0) - W.spot.intensity) * k; if (cur) W.spot.position.set(cur.at.x, cur.at.y + .9, cur.at.z + 1.7);
-      R.render(W.scene, cam); place();
+      if (PX) { post.U.n.value = c.n; post.U.k.value = still ? 0 : time; R.setRenderTarget(post.rt); R.clear(); R.render(W.scene, cam); R.setRenderTarget(null); R.render(post.scene, post.cam); } else R.render(W.scene, cam); place();
       if (fr === 2) { cv.classList.add('on'); load.classList.add('off'); setTimeout(function () { pins.classList.add('on'); }, still ? 0 : 1500); }
       // 느린 폰이면 선명도를 낮춤
-      if (fr > 40 && dt > .034) { if (++slow > 45 && ratio > 1) { ratio = Math.max(1, ratio - .35); slow = 0; R.setPixelRatio(ratio); R.setSize(w, h, false); } } else if (slow) slow--;
+      if (!PX && fr > 40 && dt > .034) { if (++slow > 45 && ratio > 1) { ratio = Math.max(1, ratio - .35); slow = 0; R.setPixelRatio(ratio); R.setSize(w, h, false); } } else if (slow) slow--;
       if (!still || left > .002) raf = requestAnimationFrame(loop);
     }
     document.addEventListener('visibilitychange', function () { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else wake(); });
-    size(); c.ox = g.ox; c.oy = g.oy; wake();
+    mode(); c.ox = g.ox; c.oy = g.oy; wake();
     window.LV3D = { open: open, close: close, info: R.info, cam: c, goal: g, settle: function () { Object.assign(c, g); wake(); } };
   }
 })();
