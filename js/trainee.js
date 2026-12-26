@@ -378,7 +378,7 @@
     rel: function (k, v) { var e = { r: {} }; e.r[k] = v; remember(e); }, trait: function (k) { remember({ t: k }); },
     fx: function (q) { C.fx(S, T(), q); hud(); save(); },
     pick: async function (who, tx, L, o) { o = o || {}; var n = await say(who, tx, { ch: L.map(function (x) { return x[0]; }), sec: calm ? 0 : o.sec, mute: o.mute }); remember(L[n][2], o.mem); sfx("up"); return L[n][1]; },
-    game: async function (tx, hard, cnt) { await say("", tx, { next: "준비됐어요" }); return rhythm(hard, cnt); },
+    game: async function (tx, hard, cnt) { await say("", tx, { next: "준비됐어요" }); return rhythm((hard || 0) + (S.life ? 1 + Math.floor((Math.min(12, DL.L.no(S.life)) - 1) / 3) : 0), cnt); },
     phone: function (name, msgs, ch, label, slow) { return chat(slow ? "is-dark" : "", name, msgs.map(function (m) { return h("li", { class: m[0] === "r" ? "is-me" : "", text: m[1] }); }), ch, label, slow); },
     feed: function (t, sub, L, ch) { return chat("is-feed", [h("b", { text: t }), h("small", { text: sub })], L.map(function (m) { return h("li", {}, h("b", { text: m[0] }), h("span", { text: m[1] })); }), ch); },
     board: function (L) { return new Promise(function (d) { put(h("div", { class: "tr__board" }, h("ol", {}, L.map(function (x) { return h("li", { class: x[2] ? "is-cut" : "" }, h("i", { text: x[0] }), h("b", { text: x[1] })); })), btn("다음", d, "is-next"))); }); },
@@ -469,34 +469,69 @@
   function playPick(sub, lv) {
     return new Promise(function (done) {
       var mic = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && !root.hasAttribute("data-nomic");
-      put(h("div", { class: "tr__talk" }, h("strong", { text: "무대에 서기 직전!" }), h("p", { class: "tr__say", text: sub }), h("div", { class: "tr__foot" },
+      put(h("div", { class: "tr__talk" }, h("strong", { text: "무대에 서기 직전!" }), h("p", { class: "tr__say", text: sub + " (박자 난이도 " + lvTx(lv === undefined ? Math.min(8, T().rank + 1) : lv) + ")" }), h("div", { class: "tr__foot" },
         btn("박자에 맞춰 누르기", function () { rhythm(lv).then(done); }, "is-choice"),
         mic ? btn("마이크로 직접 불러 주기", function () { voice().then(function (v) { if (v < 0) rhythm(lv).then(done); else done(v); }); }, "is-choice") : null,
         lv === undefined ? btn("연습생에게 맡기기", function () { done(.45); }, "is-choice") : null)));
     });
   }
-  function rhythm(hard, cnt) {
-    actx(); C.rec(S, "stage"); mission("stage");
+  // 세 줄 박자 게임: 낮은 · 가운데 · 높은 음. 악보와 채점은 C.chart · C.Beat
+  var LANE = [["낮은 음", "#8fc1e8"], ["가운데", "#f5c518"], ["높은 음", "#f7a8bd"]], KEYS = { ArrowLeft: 0, KeyA: 0, Digit1: 0, ArrowDown: 1, KeyS: 1, Digit2: 1, ArrowRight: 2, KeyD: 2, Digit3: 2 };
+  function lvTx(lv) { var n = C.clamp(Math.ceil((lv + 1) / 2), 1, 5); return "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(n); }
+  async function rhythm(hard, cnt) {
+    actx(); C.rec(S, "stage"); mission("stage"); var lv = C.clamp(hard === undefined ? T().rank + 1 : hard, 0, 8), learn; S.seen = S.seen || {}; learn = !S.seen.beat3;
+    if (learn) { S.seen.beat3 = 1; await say("원장님", "음표가 세 줄로 내려와요. 노란 줄에 닿는 순간, 그 줄 아래 버튼을 눌러요. 아무 때나 누르면 점수가 깎여요!"); }
+    if (lv >= 1 && !S.seen.beatL) { S.seen.beatL = 1; await say("원장님", "꼬리가 긴 음표는 꼬리가 끝날 때까지 꾹 누르고 있어요. 숨을 길게 쓰는 것처럼요."); }
+    if (lv >= 2 && !S.seen.beatD) { S.seen.beatD = 1; await say("원장님", "음표 두 개가 나란히 오면 두 줄을 같이 눌러요. 화음이에요!"); }
+    if (lv >= 3 && !S.seen.beatX) { S.seen.beatX = 1; await say("원장님", "회색 ‘쉼’은 누르지 말고 그냥 보내요. 쉬는 것도 박자예요."); }
+    var B = await beatPlay(lv, Math.round((cnt || 14) * 1.9)), v = B.value(), p = Math.round(v * 100);
+    C.rec(S, "perfect", B.n[0]); sfx(p >= 75 ? "big" : p >= 45 ? "ok" : "no");
+    await new Promise(function (d) {
+      var nx = btn("다음", d, "is-next");
+      put(h("div", { class: "tr__run" }, h("h2", { text: p + "점 · " + (p >= 95 ? "완벽한 무대!" : p >= 85 ? "정말 잘했어요!" : p >= 70 ? "좋은 무대였어요" : p >= 45 ? "조금 흔들렸어요" : "박자가 어려웠어요") }),
+        h("dl", { class: "tr__beatres" }, [["완벽", B.n[0]], ["좋아요", B.n[1]], ["아슬아슬", B.n[2]], ["놓침", B.n[3]], ["헛누름", B.bad], ["최고 연속", B.best]].map(function (x) { return h("div", {}, h("dt", { text: x[0] }), h("dd", { text: x[1] })); })), h("div", { class: "tr__foot" }, nx)));
+      nx.focus({ preventScroll: true });
+    });
+    save(); return v;
+  }
+  function beatPlay(lv, N) {
+    music(false);
     return new Promise(function (done) {
-      var c = h("canvas", { width: 640, height: 150, class: "tr__lane", role: "img", "aria-label": "오른쪽에서 오는 음표가 동그라미에 겹칠 때 누르세요" }), x = c.getContext("2d");
-      var msg = h("p", { class: "tr__judge", role: "status", text: "준비…" }), N = cnt || 14, lv = hard === undefined ? Math.min(T().rank, 8) : hard, beat = .62 - lv * .022, notes = [], at = 1.7, m = 3, i, start, score = 0, combo = 0, over = false, flash = 0, bits = [];
-      for (i = 0; i < N; i++) { m = C.clamp(m + [-2, -1, 1, 2, 0][Math.floor(Math.random() * 5)], 0, 5); notes.push({ t: at, m: PEN[m], y: 118 - m * 15 }); at += beat * (Math.random() < .18 + lv * .03 ? .5 : 1); }
-      var HX = 92, V = 250 + lv * 14, hit = btn("지금!", function () { }, "is-main is-hit");
-      function tap(e) { if (e && e.cancelable) e.preventDefault(); if (over || !start) return; var now = (performance.now() - start) / 1000, b = null; notes.forEach(function (n) { if (!n.r && (!b || Math.abs(n.t - now) < Math.abs(b.t - now))) b = n; }); if (!b || Math.abs(b.t - now) > .24) return; var d = Math.abs(b.t - now); b.r = d < .075 ? 2 : d < .15 ? 1.4 : .7; judge(b, b.r === 2 ? "완벽!" : b.r > 1 ? "좋아요!" : "아슬아슬!"); tone(hz(b.m), 0, .4, .14); tone(hz(b.m - 12), 0, .3, .06, "square"); }
-      function judge(n, w) { if (n.r) { combo++; score += n.r / 2; flash = 1; for (var q = 0; q < 6; q++) bits.push([HX, n.y, (Math.random() - .5) * 240, (Math.random() - .7) * 220, 1]); if (n.r === 2) C.rec(S, "perfect"); } else combo = 0; msg.textContent = w + (combo > 2 ? "  " + combo + "연속" : ""); view.who.expr = n.r ? "sing" : "wow"; }
-      function key(e) { if (e.code === "Space" || e.code === "Enter") { if (e.repeat) return e.preventDefault(); tap(e); } }
-      hit.addEventListener("pointerdown", tap); c.addEventListener("pointerdown", tap); document.addEventListener("keydown", key);
-      put(h("div", { class: "tr__run" }, msg, c, hit, h("p", { class: "tr__hint", text: "음표가 노란 동그라미에 겹칠 때 버튼을 누르세요. 스페이스바도 돼요." })));
-      var prev = 0;
+      var W = 480, H = 300, HY = 254, ch = C.chart(lv, N), B = C.Beat(ch), c = h("canvas", { width: W, height: H, class: "tr__lane is-three", role: "img", "aria-label": "세 줄로 내려오는 음표" }), x = c.getContext("2d");
+      var msg = h("p", { class: "tr__judge", role: "status", text: "준비…" }), start, prev, over = false, bits = [], held = [0, 0, 0], glow = [0, 0, 0], beatN = 0, t = 0, SC = [[60, 62], [67, 69], [76, 79]];
+      ch.L.forEach(function (n) { n.m = SC[n.l][Math.random() < .5 ? 0 : 1]; });
+      var keys = h("div", { class: "tr__keys" }, LANE.map(function (q, i) { var b = h("button", { type: "button", class: "tr__key", style: "background:" + q[1], text: q[0] }); b.addEventListener("pointerdown", function (e) { e.preventDefault(); down(i); if (b.setPointerCapture) try { b.setPointerCapture(e.pointerId); } catch (z) { } }); ["pointerup", "pointercancel", "lostpointercapture"].forEach(function (k) { b.addEventListener(k, function () { rel(i); }); }); b.addEventListener("contextmenu", function (e) { e.preventDefault(); }); return b; }));
+      function clock() { return start === undefined ? -9 : (performance.now() - start) / 1000; }
+      function show(w, bad) { msg.textContent = w + (B.combo > 4 ? "  " + B.combo + "연속" : ""); msg.className = "tr__judge" + (bad ? " is-bad" : ""); view.who.expr = bad ? "wow" : B.combo > 9 ? "happy" : "sing"; }
+      function down(i) {
+        if (over || held[i]) return; held[i] = 1; keys.childNodes[i].classList.add("is-down"); var now = clock(); if (now < ch.L[0].t - .4) return; var r = B.press(i, now);
+        if (r[0] > 2) { show(r[0] === 5 ? "쉼표예요! 누르지 않아요" : "헛눌렀어요", 1); tone(110, 0, .12, .07, "square"); return; }
+        show(["완벽!", "좋아요!", "아슬아슬!"][r[0]]); glow[i] = 1; tone(hz(r[1].m), 0, r[1].len ? r[1].len : .35, .14); tone(hz(r[1].m - 12), 0, .25, .05, "square");
+        if (!calm) for (var q = 0; q < (r[0] ? 4 : 9); q++) bits.push([80 + i * 160, HY, (Math.random() - .5) * 260, (Math.random() - .8) * 260, 1, LANE[i][1]]);
+      }
+      function rel(i) { if (!held[i]) return; held[i] = 0; keys.childNodes[i].classList.remove("is-down"); if (over) return; var n = B.release(i, clock()); if (n && n.q < 1) show("끝까지 눌러요!", 1); }
+      function key(e) { var i = KEYS[e.code]; if (i === undefined) return; e.preventDefault(); if (e.type === "keyup") rel(i); else if (!e.repeat) down(i); }
+      document.addEventListener("keydown", key); document.addEventListener("keyup", key);
+      put(h("div", { class: "tr__run is-beat" }, h("p", { class: "tr__beatlv", text: "난이도 " + lvTx(lv) }), msg, c, keys));
+      keys.scrollIntoView({ block: "nearest" });
       function go(now) {
-        if (!start) { start = now; prev = now; } var t = (now - start) / 1000, dt = Math.min(.05, (now - prev) / 1000); prev = now;
-        x.fillStyle = "#12302f"; x.fillRect(0, 0, 640, 150); x.strokeStyle = "#2f6b66"; x.lineWidth = 2; for (var q = 0; q < 5; q++) { x.beginPath(); x.moveTo(0, 35 + q * 20); x.lineTo(640, 35 + q * 20); x.stroke(); }
-        x.fillStyle = "rgba(245,197,24," + (.16 + flash * .4) + ")"; x.fillRect(HX - 24, 0, 48, 150); flash = Math.max(0, flash - dt * 4); x.strokeStyle = "#f5c518"; x.lineWidth = 5;
-        notes.forEach(function (n) { if (n.r === undefined && t - n.t > .17) { n.r = 0; judge(n, "놓쳤어요"); } if (n.r) return; var X = HX + (n.t - t) * V; if (X > 670 || X < -20) return; x.globalAlpha = n.r === 0 ? .3 : 1; A.k.circ(x, X, n.y, 13, "#f5c518", "#fff4bf", 10); x.fillStyle = "#f5c518"; x.fillRect(X + 9, n.y - 40, 4, 40); x.globalAlpha = 1; });
-        var nx = notes.filter(function (n) { return n.r === undefined; })[0]; if (nx) { x.strokeStyle = "#fff8ec"; x.lineWidth = 4; x.beginPath(); x.arc(HX, nx.y, 19, 0, 7); x.stroke(); }
-        bits = bits.filter(function (b) { b[0] += b[2] * dt; b[1] += b[3] * dt; b[3] += 400 * dt; b[4] -= dt * 1.8; if (b[4] > 0) { x.globalAlpha = b[4]; x.fillStyle = "#fbe27a"; x.fillRect(b[0], b[1], 5, 5); x.globalAlpha = 1; } return b[4] > 0; });
-        if (t < notes[0].t - .2) msg.textContent = t < .7 ? "준비…" : "시작!";
-        if (t > at + .5) { over = true; document.removeEventListener("keydown", key); return done(C.clamp(score / N, 0, 1)); }
+        if (start === undefined) { start = now; prev = now; } if (now - prev > 400) start += now - prev; // 다른 앱에 다녀오면 그 자리에서 이어서
+        var dt = Math.min(.05, (now - prev) / 1000); prev = now; t = (now - start) / 1000;
+        var tb = .3 + beatN * ch.beat; if (tb < t + .05 && t < ch.end) { var b4 = beatN % 4; tone(b4 % 2 ? 190 : 82, Math.max(0, tb - t), .09, b4 % 2 ? .05 : .12, b4 % 2 ? "square" : "sine"); if (b4 === 0) tone(hz([36, 33, 41, 43][(beatN >> 2) % 4] + 12), Math.max(0, tb - t), ch.beat * 1.6, .06, "square"); if (beatN < 4) msg.textContent = ["셋", "둘", "하나", "시작!"][beatN]; beatN++; }
+        B.tick(t).slice(-1).forEach(function () { show("놓쳤어요", 1); });
+        x.fillStyle = "#12302f"; x.fillRect(0, 0, W, H);
+        for (var i = 0; i < 3; i++) { x.globalAlpha = held[i] ? .32 : .1; x.fillStyle = LANE[i][1]; x.fillRect(i * 160 + 4, 0, 152, H); x.globalAlpha = 1; }
+        x.fillStyle = "#f5c518"; x.fillRect(0, HY - 3, W, 6);
+        for (i = 0; i < 3; i++) { x.strokeStyle = "#fff8ec"; x.lineWidth = 3 + glow[i] * 5; x.strokeRect(i * 160 + 18, HY - 15, 124, 30); glow[i] = Math.max(0, glow[i] - dt * 5); }
+        ch.L.forEach(function (n) {
+          if (n.r !== undefined && n.r !== 3 && !n.on && n.r !== 6) return; var y = HY - (n.t - t) / ch.show * HY, X = n.l * 160 + 22, tail = n.len / ch.show * HY; if (y < -20 || y - tail > H + 20) return;
+          var col = n.x ? "#8b8f94" : LANE[n.l][1]; x.globalAlpha = n.r === 3 || n.r === 6 ? .28 : 1; if (n.on) y = HY;
+          if (n.len) { var y2 = HY - (n.t + n.len - t) / ch.show * HY; x.fillStyle = "#33202e"; x.fillRect(X + 34, y2 - 3, 48, y - y2 + 3); x.fillStyle = col; x.fillRect(X + 38, y2, 40, y - y2); }
+          x.fillStyle = "#33202e"; x.fillRect(X - 3, y - 14, 122, 28); x.fillStyle = col; x.fillRect(X, y - 11, 116, 22); x.fillStyle = "rgba(255,255,255,.55)"; x.fillRect(X + 4, y - 8, 108, 5);
+          if (n.x) { x.fillStyle = "#fff"; x.font = 'bold 22px "Galmuri11",sans-serif'; x.textAlign = "center"; x.fillText("쉼", X + 58, y + 8); } x.globalAlpha = 1;
+        });
+        bits = bits.filter(function (b) { b[0] += b[2] * dt; b[1] += b[3] * dt; b[3] += 500 * dt; b[4] -= dt * 2; if (b[4] > 0) { x.globalAlpha = b[4]; x.fillStyle = b[5]; x.fillRect(b[0], b[1], 6, 6); x.globalAlpha = 1; } return b[4] > 0; });
+        if (t > ch.end + .3) { over = true; document.removeEventListener("keydown", key); document.removeEventListener("keyup", key); music(true); return done(B); }
         requestAnimationFrame(go);
       }
       requestAnimationFrame(go);
@@ -589,7 +624,7 @@
   }
   async function trip(i) {
     var c = D.CITY[i], tr = T(); show(c[2], { pose: "wave", expr: "happy", front: 1 }, { crowd: 0 }); await say(c[0], c[3]);
-    show(c[2], { pose: "sing2", expr: "sing", mic: 1, front: 1 }); var v = await playPick("박자를 50점, 75점, 90점 넘게 맞추면 별이 하나씩 늘어요.", Math.min(8, Math.floor(i / 3))), r = C.trip(S, tr, i, v); mission("trip"); save(); hud();
+    show(c[2], { pose: "sing2", expr: "sing", mic: 1, front: 1 }); var v = await playPick("박자를 50점, 75점, 90점 넘게 맞추면 별이 하나씩 늘어요.", Math.min(8, 1 + Math.floor(i / 3))), r = C.trip(S, tr, i, v); mission("trip"); save(); hud();
     show(c[2], { pose: r.star ? "cheer" : "shy", expr: r.star ? "happy" : "calm", front: 1 }); sfx(r.star ? "big" : "ok");
     await say(c[0], Math.round(v * 100) + "점! " + starTx(r.star) + (r.more ? " 새 별 " + r.more + "개를 얻었어요." : r.star === 3 ? " 완벽한 공연이었어요!" : " 다시 도전하면 별을 더 모을 수 있어요."), { fx: r.fx }); if (r.box) await say("선물 상자", r.box);
     await lvCheck(); room(); tourView();

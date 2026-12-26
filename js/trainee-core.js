@@ -209,6 +209,35 @@
     S.coins += Math.round(coin * (1 + .3 * T.rank)); if (place === 1) T.yr.one++;
     return { four: r, total: tot, place: place, coin: Math.round(coin * (1 + .3 * T.rank)) };
   };
+  // 무대 게임 (원장님 2026-12-26 "너무 쉽네"): 세 줄 박자. 악보와 채점은 화면 없이 여기서 (lv 0~8)
+  // 음표 = { t 때, l 줄(0 낮은 · 1 가운데 · 2 높은), len 길게 누르기, x 쉼표(누르면 안 됨) }
+  C.chart = function (lv, N) {
+    lv = clamp(lv, 0, 8); var beat = .5 - lv * .015, at = beat * 4 + .3, L = [], lane = 1, run = 0, half = false, i = 0;
+    while (i < N) {
+      var fin = i > N * .65, r = rnd(), n, wide = 1; if (rnd() > .2 || (half && lv < 5)) lane = (lane + (rnd() < .5 ? 1 : 2)) % 3;
+      n = { t: at, l: lane, len: 0, x: 0 }; L.push(n); i++;
+      if (lv >= 1 && r < .1 + lv * .008) n.len = beat * (rnd() < .5 ? 1 : 1.5);
+      else if (lv >= 2 && !half && r < .16 + lv * .024) { L.push({ t: at, l: (lane + (rnd() < .5 ? 1 : 2)) % 3, len: 0, x: 0 }); i++; wide = lv < 6; }
+      else if (lv >= 3 && r > .91) { n.x = 1; i--; }
+      half = !n.len && (wide === 1 || !wide) && run < (lv < 3 ? 2 : lv < 6 ? 4 : 7) && rnd() < Math.min(.7, .25 + lv * .045 + (fin ? .15 : 0)); run = half ? run + 1 : 0;
+      at += n.len + beat * (half ? .5 : 1);
+    }
+    return { L: L, beat: beat, end: at + .3, lv: lv, show: 1.5 - lv * .06 };
+  };
+  C.Beat = function (ch) {
+    var W = ch.lv < 3 ? [.065, .12, .17] : [.055, .1, .15], B = { combo: 0, best: 0, n: [0, 0, 0, 0], bad: 0, got: 0 }, all = 0; ch.L.forEach(function (n) { if (!n.x) all += n.len ? 1.5 : 1; });
+    function up() { B.combo++; B.best = Math.max(B.best, B.combo); }
+    // 돌려주는 값: [판정(0 완벽 · 1 좋아요 · 2 아슬아슬 · 4 헛누름 · 5 쉼표를 누름), 음표]
+    B.press = function (l, t) {
+      var b = null, x = null; ch.L.forEach(function (n) { if (n.l !== l || n.r !== undefined || Math.abs(n.t - t) > W[2]) return; if (n.x) x = x || n; else if (!b || Math.abs(n.t - t) < Math.abs(b.t - t)) b = n; });
+      if (b) { var d = Math.abs(b.t - t); b.r = d <= W[0] ? 0 : d <= W[1] ? 1 : 2; B.n[b.r]++; B.got += [1, .7, .35][b.r]; if (b.len) b.on = 1; up(); return [b.r, b]; }
+      B.combo = 0; B.bad++; if (x) { x.r = 5; return [5, x]; } return [4, null];
+    };
+    B.release = function (l, t) { var o = null; ch.L.forEach(function (n) { if (n.l === l && n.on) { n.on = 0; var q = clamp((t - n.t) / n.len, 0, 1); if (q > .85) q = 1; else B.combo = 0; B.got += .5 * q; n.q = q; o = n; } }); return o; };
+    B.tick = function (t) { var m = []; ch.L.forEach(function (n) { if (n.on && t >= n.t + n.len) B.release(n.l, t); if (n.r === undefined && t - n.t > W[2]) { if (n.x) { n.r = 6; return; } n.r = 3; B.n[3]++; B.combo = 0; m.push(n); } }); return m; };
+    B.value = function () { return clamp((B.got - B.bad * .3) / all, 0, 1); };
+    return B;
+  };
   C.title = function () { return pick(D.SONG.a) + " " + pick(D.SONG.b); };
   C.release = function (S, T, con, title, mini) {
     var p = C.stage(S, T, con, mini, 1), x = p.total, pos = x >= 88 ? 1 : Math.max(2, Math.round(2 + Math.pow((88 - x) / 60, 1.3) * 90)); pos = Math.min(pos, 100);
