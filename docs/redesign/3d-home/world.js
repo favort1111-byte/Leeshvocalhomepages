@@ -1,9 +1,9 @@
 /* 3D 학원 건물: 앞이 열린 인형의 집 모양. three.js r128.
-   buildWorld(THREE, 픽셀 여부) → { scene, tick(t), night(k), spots } — 화면 조작은 app.js */
+   buildWorld(THREE, 블록 여부) → { scene, tick(t), night(k), spots } — 화면 조작은 app.js */
 function buildWorld(T, PX) {
   'use strict';
   var scene = new T.Scene(), PI = Math.PI;
-  var FONT = (PX ? '"Galmuri",' : '') + '"Gmarket","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+  var FONT = '"Gmarket","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
 
   /* ---------- 그림(텍스처) ---------- */
   function canvas(w, h, draw) { var c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; }
@@ -58,7 +58,7 @@ function buildWorld(T, PX) {
     stone: mat('#ffffff', { map: texStone, ts: 2.4, inn: false }), trim: mat('#f4f0e6', OUT), pave: mat('#ffffff', { map: texPave, ts: 2, inn: false }), foam: mat('#ffffff', { map: texFoam, ts: .8 }),
     wall: mat('#f3efe6'), wood: mat('#c98b4b'), woodL: mat('#e6b880'), dark: mat('#23282a', { r: .55 }), black: mat('#15181a', { r: .42 }), white: mat('#fbfaf6', { r: .5 }), grey: mat('#b9bcba'), hall: mat('#c9ccc8', { r: .35 }),
     green: mat('#1d4948'), greenO: mat('#1d4948', OUT), yellow: mat('#ffcb2e'), red: mat('#e2483a'), blue: mat('#1f8fe0'), blueD: mat('#1467ab'), pink: mat('#f08fa8'), gold: mat('#ffbf2f', { r: .25, m: .55, em: '#7a4a00', ei: .35 }),
-    metal: mat('#9aa2a4', { r: .35, m: .7 }), leaf: mat(PX ? '#35864a' : '#4d9a63', OUT), leaf2: mat(PX ? '#4fa95a' : '#6bb277', OUT), trunk: mat('#80583a', OUT), road: mat('#4b5557', OUT), line: mat('#f7f3e6', OUT), roof: mat('#8fa39f', OUT), base: mat('#1a5553', OUT),
+    metal: mat('#9aa2a4', { r: .35, m: .7 }), leaf: mat(PX ? '#3f9150' : '#4d9a63', OUT), leaf2: mat(PX ? '#5cb062' : '#6bb277', OUT), trunk: mat('#80583a', OUT), road: mat('#4b5557', OUT), line: mat('#f7f3e6', OUT), roof: mat('#8fa39f', OUT), base: mat('#1a5553', OUT),
     lamp: mat('#fff3cf', { em: '#ffdf9a', ei: .9, glow: 1 }), led: mat('#ffffff', { em: '#fff2d8', ei: .85, glow: 1 }), screen: mat('#0d1620', { em: '#5ad1ff', ei: .55, glow: .5 }), onair: mat('#ff4a38', { em: '#ff3a28', ei: .9, glow: 1 })
   };
 
@@ -94,7 +94,7 @@ function buildWorld(T, PX) {
   /* ---------- 사람 ---------- */
   var tickers = [], skins = ['#f3c7a2', '#eab98f', '#f7d3b4'].map(function (c) { return mat(c, { r: .7 }); }), hairs = ['#2a1d18', '#5a3823', '#151518', '#8a5a34'].map(function (c) { return mat(c, { r: .6 }); });
   var cloth = {}; function clo(c) { return cloth[c] || (cloth[c] = mat(c)); }
-  function blockPerson(o) { // 픽셀판: 네모난 도트 사람 (움직이는 부분 이름은 person 과 같음)
+  function blockPerson(o) { // 블록판: 네모난 사람 (움직이는 부분 이름은 person 과 같음)
     var g = new T.Group(), sk = skins[o.sk || 0], hr = hairs[o.hr || 0], top = clo(o.top), bot = clo(o.bot || '#2f3d57'), up = new T.Group(), hd = new T.Group(); g.add(up); up.add(hd);
     function b(w, h, d, x, y, z, m, p) { return put(new T.BoxGeometry(w, h, d), m, x, y, z, 0, 0, 0, p); }
     [-1, 1].forEach(function (s) { if (o.sit) { b(.13, .13, .32, s * .075, .04, .16, bot, g); b(.12, .3, .12, s * .075, -.17, .27, bot, g); b(.13, .08, .19, s * .075, -.34, .3, M.white, g); } else { b(.13, .32, .14, s * .075, .22, 0, bot, g); b(.14, .08, .2, s * .075, .04, .03, M.white, g); } });
@@ -250,7 +250,7 @@ function buildWorld(T, PX) {
   var street = person({ x: 6.1, y: .06, z: .75, ry: -1.3, top: '#38a7ef', bot: '#e9dfc8', hr: 3, sk: 0, s: 1.15, arms: [[.3, .1, .2], [-.3, .1, .4]] });
   var car = new T.Group(); root.add(car); rbox(1.9, .5, .86, 0, .2, 0, M.yellow, .14, { p: car }); rbox(1.12, .42, .76, -.08, .62, 0, M.dark, .14, { p: car }); [-.58, .58].forEach(function (x) { [-.4, .4].forEach(function (z) { cyl(.19, .19, .12, x, .13, z, M.black, { p: car, rx: PI / 2 }); }); }); [-.24, .24].forEach(function (z) { ball(.07, .95, .44, z, M.lamp, { p: car, s: 8 }); });
 
-  if (PX) { // 픽셀판에만: 떠다니는 구름
+  if (PX) { // 블록판에만: 떠다니는 구름
     var cm = mat('#ffffff', OUT); [[-7.5, 9.4, -8, 1], [6.5, 7.6, -9, 1.25], [-1, 13, -10, .9], [11, 11.6, -9, .8]].forEach(function (p, n) { var cg = new T.Group(); root.add(cg); [[0, 0, 3, .6], [-.4, .5, 1.6, .6], [.5, .4, 1.3, .5], [0, -.45, 2.2, .4]].forEach(function (b) { var o = put(new T.BoxGeometry(b[2] * p[3], b[3] * p[3], .8), cm, b[0] * p[3], b[1] * p[3], 0, 0, 0, 0, cg); o.castShadow = o.receiveShadow = false; }); tickers.push(function (t) { cg.position.set(((p[0] + t * (.12 + n * .03) + 14) % 28) - 14, p[1], p[2]); }); });
   }
 
@@ -261,7 +261,7 @@ function buildWorld(T, PX) {
   var hemi = new T.HemisphereLight('#f2faf8', '#c9a57c', .95), sun = new T.DirectionalLight('#fff1d6', 1.7), fill = new T.DirectionalLight('#cfeeff', .42), spot = new T.PointLight('#ffe2b0', 0, 5.5, 1.6); sun.position.set(5.5, 14, 11); sun.target.position.set(0, 3, -1.5); fill.position.set(-9, 5, 8); scene.add(hemi, sun, sun.target, fill, spot);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); var sc = sun.shadow.camera; sc.left = -9; sc.right = 9; sc.top = 9; sc.bottom = -8; sc.near = 2; sc.far = 34; sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; sun.shadow.radius = 3;
   var dayC = new T.Color('#fff1d6'), nightC = new T.Color('#7fa6e8');
-  function night(k) { hemi.intensity = .95 - .68 * k; sun.intensity = (PX ? 1.18 : 1.7) - (PX ? .86 : 1.38) * k; fill.intensity = .42 - .26 * k; sun.color.copy(dayC).lerp(nightC, k); indoor.forEach(function (m) { m.emissiveIntensity = .2 + .5 * k; }); mats.forEach(function (m) { if (m.userData.glow) m.emissiveIntensity = .75 + 1.1 * k * m.userData.glow; }); glows.forEach(function (s) { s.material.opacity = s.userData.a * (.1 + .62 * k); }); sign.material.emissiveIntensity = (PX ? .45 : 0) + .6 * k; }
+  function night(k) { hemi.intensity = .95 - .68 * k; sun.intensity = 1.7 - 1.38 * k; fill.intensity = .42 - .26 * k; sun.color.copy(dayC).lerp(nightC, k); indoor.forEach(function (m) { m.emissiveIntensity = .2 + .5 * k; }); mats.forEach(function (m) { if (m.userData.glow) m.emissiveIntensity = .75 + 1.1 * k * m.userData.glow; }); glows.forEach(function (s) { s.material.opacity = s.userData.a * (.1 + .62 * k); }); sign.material.emissiveIntensity = .75 * k; }
   night(0);
 
   /* ---------- 움직임 ---------- */
@@ -270,12 +270,12 @@ function buildWorld(T, PX) {
     tickers.forEach(function (f) { f(t); });
     singer.userData.up.rotation.z = Math.sin(t * 1.5) * .06; singer.userData.hd.rotation.x = -.1 + Math.sin(t * 1.5) * .09; arm(singer, 1, .7 + Math.sin(t * 1.5) * .35, .35, .8);
     notes.forEach(function (n, k) { var u = (t * .16 + k / 7) % 1; n.position.set(XL - .1 + Math.sin(k * 2.3 + t * .6) * .5 + u * .7, fy(3) + 1.35 + u * 1.15, -1.05 + (k % 3) * .25); var s = .14 + .2 * Math.sin(Math.min(1, u * 3) * PI / 2); n.scale.set(s, s, 1); n.material.opacity = Math.min(1, u * 6) * Math.min(1, (1 - u) * 4); });
-    var b = t * 3.6; dancers.forEach(function (d) { var s = Math.sin(b), c = Math.sin(b / 2); d.userData.up.rotation.z = s * .14; d.userData.up.rotation.y = c * .3; d.userData.up.position.x = s * .05; d.userData.hd.rotation.z = -s * .12; arm(d, 0, 1.4 + 1.25 * c, .35 + .25 * s, .5); arm(d, 1, 1.4 - 1.25 * c, .35 - .25 * s, .5); });
+    var b = t * 2.6; dancers.forEach(function (d) { var s = Math.sin(b), c = Math.sin(b / 2); d.userData.up.rotation.z = s * .14; d.userData.up.rotation.y = c * .3; d.userData.up.position.x = s * .05; d.userData.hd.rotation.z = -s * .12; arm(d, 0, 1.4 + 1.25 * c, .35 + .25 * s, .5); arm(d, 1, 1.4 - 1.25 * c, .35 - .25 * s, .5); });
     arm(teacher, 0, .95 + Math.max(0, Math.sin(t * 5)) * .1, .1 + Math.sin(t * 1.3) * .15, .55); arm(teacher, 1, .95 + Math.max(0, Math.sin(t * 5 + 2)) * .1, .1 - Math.sin(t * 1.1) * .15, .55); teacher.userData.hd.rotation.y = .3 + Math.sin(t * .7) * .3;
     pupil.userData.up.rotation.z = Math.sin(t * 1.2) * .05; arm(pupil, 0, .5 + Math.sin(t * 1.2) * .4, .4, .4); desk.userData.hd.rotation.y = Math.sin(t * .6) * .3; desk.userData.hd.rotation.x = Math.sin(t * 1.4) * .05;
     arm(gamer, 0, 1 + Math.sin(t * 9) * .06, .1, .5); arm(gamer, 1, 1 + Math.sin(t * 11) * .08, .1, .5); walker.userData.hd.rotation.y = Math.sin(t * .8) * .35;
     folder.position.y = fy(1) + .5 + Math.sin(t * 1.8) * .035; folder.rotation.y = -.18 + Math.sin(t * .9) * .12; starM.rotation.y = t * 1.1; starM.position.y = 1.62 + Math.sin(t * 1.6) * .05;
-    var cx = ((t * 1.5 + 3) % 26) - 13; car.position.set(Math.max(-6.6, Math.min(6.6, cx)), .04, 3.95); var cs = Math.min(1, Math.max(0, (7.4 - Math.abs(cx)) * 1.2)); car.scale.setScalar(Math.max(.001, cs)); street.userData.hd.rotation.y = Math.sin(t * .5) * .5;
+    var cx = ((t * .9 + 3) % 26) - 13; car.position.set(Math.max(-6.6, Math.min(6.6, cx)), .04, 3.95); var cs = Math.min(1, Math.max(0, (7.4 - Math.abs(cx)) * 1.2)); car.scale.setScalar(Math.max(.001, cs)); street.userData.hd.rotation.y = Math.sin(t * .5) * .5;
     if (tick.n++ % 6 === 0) { gg.fillStyle = '#101b3a'; gg.fillRect(0, 0, 192, 160); for (var i = 0; i < 12; i++) { var h = 18 + 58 * Math.abs(Math.sin(t * 2.2 + i * .9)); gg.fillStyle = ['#ffcb2e', '#5ee0c8', '#ff7f96'][i % 3]; gg.fillRect(8 + i * 15, 150 - h, 11, h); } gg.fillStyle = '#fff'; gg.font = '700 30px ' + FONT; gg.textAlign = 'center'; gg.fillText('도레미', 96, 42 + Math.sin(t * 3) * 5); gt.needsUpdate = true; }
   }
   tick.n = 0;
