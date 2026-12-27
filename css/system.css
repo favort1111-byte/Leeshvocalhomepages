@@ -493,6 +493,8 @@
 .cn__htab.is-on small{color:#D9E8E3;}
 .cn__hpane{padding:10px 0 0;min-width:0;}
 .cn__hpane .cs__card{margin:0;}
+.cn__leafhead{margin-bottom:8px}.cn__leafhead .cn__state{margin:0}.cn__leaf{min-width:0}.cn__leaf .cn__moved{margin:10px 0 0}.cn__back{color:#1F3B73}
+@media(max-width:700px){.cn__leaf .rs-tabs{flex-wrap:wrap;height:auto}.cn__leaf .rs-tabs__list{order:-1;flex:1 0 100%}}
 .cn__order{margin:0 0 6px;padding:8px 10px;border-radius:8px;background:#FFF6CC;font-size:14px;line-height:1.5;font-weight:700;color:#3B3323;}
 .tch__rvbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0;}
 .tch__rvbar .tch__find{flex:1 1 220px;margin:0;}

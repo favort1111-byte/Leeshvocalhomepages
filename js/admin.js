@@ -2913,16 +2913,11 @@
       var r = res.data || {};
       box.textContent = "";
       if (!res.ok || !r.ok) { box.appendChild(el("p", "sys-msg sys-msg--error", r.error || friendly(res, "불러오지 못했어요."))); return; }
-      var times = (r.rows || []).filter(function (row) { return String(row[0] || "").trim(); }).length;
-      // 시트에 탭이 없는 학생(일반 학생 신청 등, 2026-11-27)은 홈페이지에 쓴 결과만
-      box.appendChild(el("h4", "cs__who", r.name + (r.klass ? " · " + r.klass : "") + (r.sheetless ? " · 홈페이지 컨설팅 결과" : " · 시트 기록 " + times + "회")));
-      if (r.member && window.LeeshConsultNote) {
-        var cn = el("div");
-        box.appendChild(cn);
-        LeeshConsultNote.list(cn, { call: rpcCall, member: r.member, name: r.name });
-        if (!r.sheetless) box.appendChild(el("p", "rv__label", "📒 원장님 구글시트 기록 (지난 컨설팅 · 1시간마다 저절로 들어와요)"));
-      }
-      if (!r.sheetless) LeeshConsultNote.sheetCards(box, r);
+      box.appendChild(el("h4", "cs__who", r.name + (r.klass ? " · " + r.klass : "")));
+      // 홈페이지에 쓴 결과 + 구글시트에서 온 지난 기록을 한 묶음으로, 모두 고칠 수 있게 (원장님 2026-12-27)
+      var cn = el("div");
+      box.appendChild(cn);
+      LeeshConsultNote.list(cn, { call: rpcCall, member: r.member, gid: r.sheetless ? null : r.gid, name: r.name });
       box.scrollIntoView({ behavior: "smooth", block: "start" });
     });
   }

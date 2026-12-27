@@ -1329,10 +1329,22 @@
       var pres = { S001: { who: "김시우 (09) / 유정쌤", body: "09년생 / 고2\n무대 긴장", term: "26.01 부터 수강\n약 10개월\n\n1차 합격 1회" },
         S900: { who: "박하늘 (10) / 수빈쌤", body: "10년생 / 고1\n고음에서 목이 조임", term: "26.03 부터 수강\n약 7개월\n\n합격이력없음" } };
       var mm = (db.members || []).filter(function (x) { return x.id === a.p_member; })[0];
-      var gidOf = { S001: "1", S900: "2" }, sh = dir && gidOf[a.p_member] ? fns.teacher_consult({ p_gid: gidOf[a.p_member] }) : null;
-      return { ok: true, write: dir, name: mm ? mm.name : null, teacher: mm && /담당\s*(\S+)/.test(mm.memo || "") ? RegExp.$1 : null, pre: dir ? pres[a.p_member] || null : null,
-        sheets: dir ? (sh ? [{ title: sh.name, section: "평일", klass: sh.klass, head: sh.head, rows: sh.rows }] : []) : null,
-        items: (db.cnotes || []).filter(function (n) { return n.member === a.p_member; }).map(function (n) {
+      var gid = a.p_gid || { S001: "1", S900: "2" }[a.p_member], sh = gid && (dir || gid === "1") ? fns.teacher_consult({ p_gid: gid }) : null, recs = [], memo = [];
+      if (sh && sh.ok && !sh.sheetless) {
+        sh.rows.forEach(function (row, k) {
+          if (!row[0]) { memo.push(row); return; }
+          recs.push({ gid: gid, key: "k" + k, memo: false, time: row[0], row: row, head: sh.head, section: gid === "3" ? "퇴원" : "평일" });
+        });
+        if (memo.length) recs.push({ gid: gid, key: "memo", memo: true, time: "", row: memo, head: sh.head, section: "평일" });
+        recs = recs.filter(function (e) {
+          var n = (db.cnotes || []).filter(function (x) { return x.gid === e.gid && x.key === e.key; })[0];
+          e.note = n && !n.gone ? { id: n.id, day: n.day, sheet: n.sheet, updated: n.updated, moved: dir ? movedOf("note", n.id) : null } : null;
+          return !(n && n.gone);
+        });
+      }
+      return { ok: true, write: dir, name: mm ? mm.name : sh ? sh.name : null, teacher: mm && /담당\s*(\S+)/.test(mm.memo || "") ? RegExp.$1 : null, pre: dir ? pres[a.p_member] || null : null,
+        recs: recs,
+        items: (db.cnotes || []).filter(function (n) { return n.member === a.p_member && !n.gid; }).map(function (n) {
         var b = db.fb.bookings.filter(function (y) { return y.id === n.booking; })[0], sl = b && db.fb.slots.filter(function (x) { return x.id === b.slot; })[0];
         return { id: n.id, day: n.day, sheet: n.sheet, booking: n.booking, when: sl ? fbWhen(sl.at) : null, kind: b ? b.kind : null, updated: n.updated, moved: dir ? movedOf("note", n.id) : null };
       }).sort(function (x, y) { return x.day < y.day ? 1 : -1; }) };
@@ -1340,13 +1352,20 @@
     consult_note_save: function (a, uid) {
       if (uid && (myTeacher(uid) || {}).name !== "원장님") return fail("원장님 · 관리자만 쓸 수 있어요.");
       db.cnotes = db.cnotes || [];
-      var n = a.p_id ? db.cnotes.filter(function (x) { return x.id === a.p_id; })[0] : a.p_booking ? db.cnotes.filter(function (x) { return x.booking === a.p_booking; })[0] : null;
-      if (!n) { n = { id: ++db.next, member: a.p_member, booking: a.p_booking || null }; db.cnotes.push(n); }
+      var n = a.p_id ? db.cnotes.filter(function (x) { return x.id === a.p_id; })[0] : a.p_gid ? db.cnotes.filter(function (x) { return x.gid === a.p_gid && x.key === a.p_key; })[0] : a.p_booking ? db.cnotes.filter(function (x) { return x.booking === a.p_booking; })[0] : null;
+      if (!n) { n = { id: ++db.next, member: a.p_member, booking: a.p_booking || null }; if (a.p_gid) { n.gid = a.p_gid; n.key = a.p_key; } db.cnotes.push(n); }
       n.day = a.p_day; n.sheet = a.p_sheet; n.updated = new Date().toISOString();
       var mvd = movedRow("note", n.id);
       if (mvd && !mvd.site_edited) { mvd.sheet = JSON.parse(JSON.stringify(n.sheet)); mvd.title = movedTitle("note", n.day); mvd.updated_at = n.updated; }
       save();
       return { ok: true, id: n.id };
+    },
+    consult_src_hide: function (a, uid) {
+      if (uid && (myTeacher(uid) || {}).name !== "원장님") return fail("원장님 · 관리자만 지울 수 있어요.");
+      db.cnotes = (db.cnotes || []).filter(function (x) { return !(x.gid === a.p_gid && x.key === a.p_key); });
+      db.cnotes.push({ id: ++db.next, gid: a.p_gid, key: a.p_key, gone: true, day: "2026-01-01", sheet: { c: {} } });
+      save();
+      return { ok: true };
     },
     consult_note_delete: function (a, uid) {
       if (uid && (myTeacher(uid) || {}).name !== "원장님") return fail("원장님 · 관리자만 지울 수 있어요.");

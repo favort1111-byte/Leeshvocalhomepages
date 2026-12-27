@@ -529,7 +529,7 @@
   }
 
   /* 원장 컨설팅 (원장님 2026-11-11 "심화반만 하는 원장님 특별 컨설팅, 선생님들만 볼 수 있게 · 학생은 보면 안 됨 · 학생별로"):
-     원장님 구글시트(학생마다 탭 하나, 컨설팅 한 번 = 한 줄)를 서버가 1시간마다 가져와요. 보기만. 서버 teacher_consults · teacher_consult. */
+     원장님 구글시트(학생마다 탭 하나, 컨설팅 한 번 = 한 줄)를 서버가 1시간마다 가져와요. 지난 기록도 원장님 · 관리자는 고칠 수 있음 (2026-12-27, js/consultnote.js). 서버 teacher_consults · teacher_consult. */
   function consultPage() {
     clear();
     app.appendChild(header());
@@ -553,7 +553,7 @@
         var fbs = el("div");
         box.appendChild(fbs);
         LeeshFbStatus.render(fbs, function (m) { return LeeshAPI.rpc("director_feedback", { p_month: m }); }, null, function (fn, args) { return LeeshAPI.rpc(fn, args); });
-        box.appendChild(el("p", "rv__label", "📒 컨설팅 기록 · 학생을 고르면 지난 기록(원장님 시트)을 보고, 같은 순서로 새 기록을 쓸 수 있어요"));
+        box.appendChild(el("p", "rv__label", "📒 컨설팅 기록 · 학생을 고르면 지난 기록을 레슨 노트처럼 탭으로 열어 바로 고치고, 새 기록도 쓸 수 있어요"));
       }
       if (!items.length) { box.appendChild(el("p", "book__empty", res.director ? "아직 컨설팅 기록이 없어요." : "담당 학생 중 원장님 컨설팅을 받은 학생이 아직 없어요.")); return; }
       // 원장님은 모든 선생님 학생이 다 보여서 너무 많음 → 선생님별로 묶은 드롭다운 하나 (원장님 2026-11-11)
@@ -641,17 +641,11 @@
     LeeshAPI.rpc("teacher_consult", { p_gid: x.gid }).then(function (r) {
       detail.textContent = "";
       if (!r.ok) { detail.appendChild(el("p", "sys-msg sys-msg--error", r.error || "불러오지 못했어요.")); return; }
-      var times = (r.rows || []).filter(function (row) { return String(row[0] || "").trim(); }).length;
-      // 시트에 탭이 없는 학생(일반 학생 신청 등, 2026-11-27)은 홈페이지에 쓴 결과만
-      detail.appendChild(el("h4", "cs__who", r.name + (r.klass ? " · " + r.klass : "") + (r.sheetless ? " · 홈페이지 컨설팅 결과" : " · 시트 기록 " + times + "회")));
-      // 홈페이지에서 쓴 컨설팅 결과 (원장님 2026-11-16) — 원장님은 쓰기 · 고치기, 담당 선생님은 보기만
-      if (r.member && window.LeeshConsultNote) {
-        var cn = el("div");
-        detail.appendChild(cn);
-        LeeshConsultNote.list(cn, { call: function (fn, args) { return LeeshAPI.rpc(fn, args); }, member: r.member, name: r.name });
-        if (!r.sheetless) detail.appendChild(el("p", "rv__label", "📒 원장님 구글시트 기록 (지난 컨설팅 · 1시간마다 저절로 들어와요)"));
-      }
-      if (!r.sheetless) LeeshConsultNote.sheetCards(detail, r);
+      detail.appendChild(el("h4", "cs__who", r.name + (r.klass ? " · " + r.klass : "")));
+      // 홈페이지에 쓴 결과 + 구글시트에서 온 지난 기록을 한 묶음으로 (원장님 2026-12-27) — 원장님은 고치기, 담당 선생님은 보기만
+      var cn = el("div");
+      detail.appendChild(cn);
+      LeeshConsultNote.list(cn, { call: function (fn, args) { return LeeshAPI.rpc(fn, args); }, member: r.member, gid: r.sheetless ? null : r.gid, name: r.name });
       detail.scrollIntoView({ behavior: "smooth", block: "start" });
     });
   }

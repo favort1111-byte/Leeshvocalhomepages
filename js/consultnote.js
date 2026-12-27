@@ -1,6 +1,7 @@
 /* 원장님 컨설팅 결과 쓰기 (원장님 2026-11-16 "원장님 홈페이지에서 컨설팅 내용을 기입, 메모장이든 레슨시트든")
    컨설팅 한 번 = 레슨 시트와 같은 표 한 장 (js/grid.js). 쓰기 · 고치기 · 지우기 = 원장님 · 관리자, 보기 = + 그 학생 담당 선생님.
-   서버 consult_notes_of · consult_note_save · consult_note_delete.
+   지난 기록(구글시트에서 온 줄)도 여기서 고침 (원장님 2026-12-27): 구글시트 원본은 그대로, 고친 줄만 홈페이지에 저장해서 대신 보여 줌 → 되돌리기 가능.
+   서버 consult_notes_of · consult_note_save · consult_note_delete · consult_src_hide.
    call(fn, args) 는 서버 결과({ ok, ... })를 돌려주는 Promise (선생님 화면 · 관리자 화면이 각자 넘겨줌).
    칸 순서 = 원장님이 쓰던 구글시트 "심화반 원장님 컨설팅" 그대로 (원장님 2026-11-19 "이 순서대로 내용을 넣을 수 있도록"):
    시간 → 이름(출생년도) / 선생님 → 나이/키/체중/고민 → 수강기간 및 합격여부 → 비고.
@@ -66,239 +67,264 @@
     return window.LeeshGrid.form([[FIELDS[0], when], [FIELDS[1], pre.who], [FIELDS[2], pre.body], [FIELDS[3], pre.term], [FIELDS[4], ""]]);
   }
 
-  /** 표 한 장 쓰기 · 고치기. opts: call, member, name, note({id, day, sheet}), booking({id, when, kind, at}), onDone(changed) */
-  function edit(box, opts) {
-    box.textContent = "";
-    if (!opts.note && !opts.pre) {
-      box.appendChild(el("p", "sys-note", "지난 기록에서 이름 · 수강기간을 불러오는 중…"));
-      var go = function (r) { var o = {}; Object.keys(opts).forEach(function (k) { o[k] = opts[k]; }); o.pre = preOf(r && r.ok ? r : null, opts.name); o.hist = r && r.ok ? r : null; edit(box, o); };
-      opts.call("consult_notes_of", { p_member: opts.member }).then(go, function () { go(null); });
-      return { flush: function () { return Promise.resolve(); } };
+  /* ---------- 지난 기록(구글시트에서 온 줄) ---------- */
+  // 서버 recs: { gid, key, memo, time, row, head, section, note } · note = 홈페이지에서 고친 내용(있으면 이것이 보임, 구글시트 원본은 그대로)
+  function firstLine(t) { t = String(t || "").trim().split("\n")[0].trim(); return t.length > 18 ? t.slice(0, 17) + "…" : t; }
+  function recLabel(e) {
+    if (e.memo) return "📎 메모";
+    var p = e.note && parts(e.note.sheet);
+    return firstLine((p && p[0]) || e.time) || "기록";
+  }
+  function recDay(e) { // "10/23 금요일 4시" · "26/10/29 목요일" · "2026. 9. 21 18시" → 날짜 (해가 없으면 오늘보다 뒤가 아닌 가장 가까운 해)
+    if (e.note) return e.note.day;
+    var t = String(e.time || ""), now = today(), y = Number(now.slice(0, 4)), m, d, full;
+    var a = /(?:20)?(\d{2})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(\d{1,2})/.exec(t), b = /(\d{1,2})\s*\/\s*(\d{1,2})/.exec(t), c = /(\d{1,2})월/.exec(t);
+    if (a) { full = 2000 + Number(a[1]); m = +a[2]; d = +a[3]; } else if (b) { m = +b[1]; d = +b[2]; } else if (c) { m = +c[1]; d = 1; } else return now;
+    if (m < 1 || m > 12 || d < 1 || d > 31) return now;
+    var tail = "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+    return full ? full + tail : (y + tail > now ? y - 1 : y) + tail;
+  }
+  /** 구글시트 한 줄 → 레슨 시트와 같은 표 (A열 칸 이름 · B열 내용, 긴 글은 칸 안에서 줄바꿈) */
+  function recSheet(e) {
+    if (e.note) return e.note.sheet;
+    var d, k;
+    if (e.memo) {
+      d = { v: 1, n: 100, w: {}, h: {}, c: {} };
+      (e.row || []).forEach(function (row, r) { row.forEach(function (v, c) { if (v) d.c[r + "," + c] = { t: window.LeeshRich.textToHtml(v) }; }); });
+      return d;
     }
-    var wrap = el("div", "cn__edit");
-    var head = el("div", "cn__head");
-    head.appendChild(el("strong", null, "✍️ " + (opts.name || "") + " 컨설팅 기록" + (opts.note && opts.note.id ? " 고치기" : " 쓰기")));
-    var dl = el("label", "cn__day");
-    dl.appendChild(el("span", null, "날짜 "));
-    var day = el("input");
-    day.type = "date";
-    day.value = (opts.note && opts.note.day) || (opts.booking && dayOf(opts.booking.at)) || today();
-    dl.appendChild(day);
-    head.appendChild(dl);
-    wrap.appendChild(head);
-    var firstDay = day.value;
-    if (!opts.note) wrap.appendChild(el("p", "cn__order", "원장님 구글시트와 같은 순서예요: " + FIELDS.join(" → ")));
-    wrap.appendChild(el("p", "sys-note", (opts.note ? "" : "이름 · 나이 · 수강기간은 지난 기록에서 미리 채웠어요. 달라진 것만 고치고, 내용은 \"비고\" 옆 칸부터 아래로 쓰면 돼요. ")
-      + "쓰고 2초 뒤 저절로 저장돼요. 원장님 · 관리자 · 그 학생 담당 선생님만 보고, 학생 · 학부모에게는 안 보여요."));
-    var grid = window.LeeshGrid.editor({ data: (opts.note && opts.note.sheet) || starter(opts.booking, opts.pre, firstDay), onInput: function () { later(); } });
-    wrap.appendChild(grid.node);
-    var acts = el("div", "cn__acts");
-    var save = btn("저장", "sys-btn"), close = btn("닫기"), state = el("span", "sys-note cn__state");
-    acts.appendChild(save);
-    acts.appendChild(close);
-    acts.appendChild(state);
-    wrap.appendChild(acts);
-    var histBox = el("div", "cn__hist");
-    wrap.appendChild(histBox);
-    box.appendChild(wrap);
+    d = window.LeeshGrid.form((e.row || []).map(function (v, i) { return [(e.head || [])[i] || FIELDS[i] || "칸 " + (i + 1), v, i]; })
+      .filter(function (x) { return x[2] < FIELDS.length || x[1]; }));
+    d.w[1] = 620;
+    for (k in d.c) if (/,1$/.test(k) && plain(d.c[k].t).length > 38) d.c[k].s = { wr: 1 };
+    return d;
+  }
+  /** 홈페이지에 쓴 기록 + 구글시트에서 온 기록을 한 줄로 (최신이 앞) */
+  function entriesOf(r, skip) {
+    var out = [];
+    ((r && r.items) || []).forEach(function (n) { if (!skip || n.id !== skip) out.push({ kind: "n", note: n }); });
+    ((r && r.recs) || []).forEach(function (e) { e.kind = "r"; out.push(e); });
+    return out;
+  }
+  function labelOf(e) { return e.kind === "n" ? dayText(e.note.day) : recLabel(e); }
+  function srcOf(e) { return e.kind === "n" ? "홈페이지" : e.section === "퇴원" ? "지난 기록 · 퇴원 탭" : "지난 기록"; }
+  function countOf(list) { return list.filter(function (e) { return !e.memo; }).length; }
 
-    var id = opts.note && opts.note.id, timer = null, busy = false, again = false, changed = false, dirty = false;
+  /** 표 한 장 (저절로 저장). c = { call, member, booking }, e = 기록 한 줄 또는 새 기록 { kind: "new", sheet, day }
+      hooks: saved(e) 저장 뒤 · gone() 지우거나 되돌린 뒤 · close */
+  function leaf(c, e, hooks) {
+    hooks = hooks || {};
+    var node = el("div", "cn__leaf"), note = e.note || null, id = note && note.id;
+    var bar = el("div", "cn__head cn__leafhead"), dl = el("label", "cn__day"), day = el("input"), state = el("span", "sys-note cn__state");
+    dl.appendChild(el("span", null, "날짜 "));
+    day.type = "date";
+    day.value = e.kind === "new" ? e.day : e.kind === "r" ? recDay(e) : note.day;
+    dl.appendChild(day);
+    if (!e.memo) bar.appendChild(dl);
+    bar.appendChild(state);
+    node.appendChild(bar);
+    var grid = window.LeeshGrid.editor({ data: e.kind === "new" ? e.sheet : e.kind === "r" ? recSheet(e) : note.sheet, onInput: function () { later(); } });
+    node.appendChild(grid.node);
+
+    var timer = null, job = null, dirty = false, dead = false;
     function later() { dirty = true; state.textContent = "고치는 중…"; clearTimeout(timer); timer = setTimeout(run, 2000); }
     function run() {
       clearTimeout(timer);
-      if (busy) { again = true; return Promise.resolve(); }
-      if (!dirty && id) return Promise.resolve();
+      if (job) return job.then(function () { return dirty ? run() : true; });
+      if (dead || !dirty) return Promise.resolve(true);
       var bad = grid.over();
-      if (bad) { state.textContent = bad + " 칸 글이 너무 길어요 (한 칸 5000자까지)."; return Promise.resolve(); }
-      busy = true;
+      if (bad) { state.textContent = bad + " 칸 글이 너무 길어요 (한 칸 5000자까지)."; return Promise.resolve(false); }
       dirty = false;
       state.textContent = "저장하는 중…";
-      return opts.call("consult_note_save", { p_id: id || null, p_member: opts.member, p_booking: (opts.booking && opts.booking.id) || null, p_day: day.value || today(), p_sheet: grid.get() })
-        .then(function (r) {
-          busy = false;
-          if (!r || !r.ok) { dirty = true; state.textContent = (r && r.error) || "저장하지 못했어요. 잠시 뒤 다시 눌러 주세요."; return; }
-          id = r.id;
-          changed = true;
-          state.textContent = "저장됨 " + hm();
-          if (again) { again = false; run(); }
-        }, function () { busy = false; dirty = true; state.textContent = "연결이 원활하지 않아요. 잠시 뒤 다시 눌러 주세요."; });
+      var d = day.value || today(), sheet = grid.get();
+      var args = { p_id: id || null, p_member: c.member || null, p_booking: (e.kind === "new" && c.booking && c.booking.id) || null, p_day: d, p_sheet: sheet };
+      if (e.kind === "r" && !id) { args.p_gid = e.gid; args.p_key = e.key; }
+      job = c.call("consult_note_save", args).then(function (r) {
+        job = null;
+        if (!r || !r.ok) { dirty = true; state.textContent = (r && r.error) || "저장하지 못했어요. 저장을 다시 눌러 주세요."; return false; }
+        id = r.id;
+        note = e.note = Object.assign({}, note, { id: id, day: d, sheet: sheet });
+        paint();
+        state.textContent = dirty ? "고치는 중…" : "저장됨 " + hm();
+        if (hooks.saved) hooks.saved(e);
+        return true;
+      }, function () { job = null; dirty = true; state.textContent = "연결이 끊겼어요. 잠시 뒤 저절로 다시 저장해요."; timer = setTimeout(run, 8000); return false; });
+      return job;
     }
     day.addEventListener("change", function () { dirty = true; run(); });
-    save.addEventListener("click", function () { dirty = true; run(); });
-    close.addEventListener("click", function () {
-      var p = dirty ? run() : Promise.resolve();
-      p.then(function () { if (!dirty && opts.onDone) opts.onDone(changed); });
-    });
-    if (id) {
-      var del = btn("이 기록 지우기", "sys-link cn__del");
-      twice(del, "한 번 더 누르면 지워요", function () {
-        opts.call("consult_note_delete", { p_id: id }).then(function (r) {
-          if (r && r.ok) { if (opts.onDone) opts.onDone(true); } else state.textContent = (r && r.error) || "지우지 못했어요.";
-        });
-      });
-      acts.appendChild(del);
+
+    var acts = el("div", "cn__acts"), info = el("p", "cn__moved");
+    node.appendChild(acts);
+    node.appendChild(info);
+    function tell(text) { info.textContent = text || ""; info.hidden = !text; }
+    function paint() { // 아래 버튼 (저장하면 달라짐)
+      acts.textContent = "";
+      var save = btn("저장", "sys-btn");
+      save.addEventListener("click", function () { dirty = true; run(); });
+      acts.appendChild(save);
+      if (hooks.close) { var x = btn("닫기"); x.addEventListener("click", function () { run().then(function (ok) { if (ok) hooks.close(); }); }); acts.appendChild(x); }
+      if (e.kind !== "new" || id) {
+        // 레슨 시트로 옮기기 (원장님 2026-12-10): 담당 선생님 · 관리자만 보고 학생에게는 안 보임. 기록을 고치면 옮긴 시트도 따라 바뀜
+        var moved = note && note.moved;
+        if (c.member && !e.memo) {
+          var mv = btn(moved ? "📋 레슨 시트에 다시 옮기기" : "📋 레슨 시트로 옮기기", "sys-link cn__mv");
+          mv.addEventListener("click", function () {
+            mv.disabled = true;
+            if (!id) dirty = true; // 아직 안 고친 지난 기록은 먼저 저장
+            run().then(function (ok) { return ok ? c.call("consult_to_sheet", { p_kind: "note", p_ref: id }) : null; }).then(function (r) {
+              mv.disabled = false;
+              if (!r) return;
+              if (!r.ok) { tell("⚠️ " + (r.error || "옮기지 못했어요.")); return; }
+              note.moved = { id: r.id };
+              paint();
+            }, function () { mv.disabled = false; tell("⚠️ 연결이 끊겼어요. 다시 눌러 주세요."); });
+          });
+          acts.appendChild(mv);
+          if (moved) {
+            var out = btn("레슨 시트에서 빼기", "sys-link cn__mvx");
+            twice(out, "한 번 더 누르면 빼요", function () { c.call("consult_sheet_remove", { p_kind: "note", p_ref: id }).then(function (r) { if (!r || !r.ok) { tell("⚠️ " + ((r && r.error) || "빼지 못했어요.")); return; } note.moved = null; paint(); }); });
+            acts.appendChild(out);
+          }
+        }
+        tell(moved ? "📋 레슨 시트(곡·자료)에 옮겨져 있어요 · 담당 선생님 · 관리자만 보고 학생에게는 안 보여요" + (moved.edited ? " · 선생님이 시트를 직접 고쳐서 지금은 그대로 두고 있어요 (다시 옮기면 이 기록으로 덮어요)" : "") : "");
+        if (e.kind === "r" && id) {
+          var back = btn("원래 내용으로 되돌리기", "sys-link cn__back");
+          twice(back, "한 번 더 누르면 고친 내용이 사라져요", function () { drop("consult_note_delete", { p_id: id }); });
+          acts.appendChild(back);
+        }
+        var del = btn("이 기록 지우기", "sys-link cn__del");
+        twice(del, "한 번 더 누르면 지워요", function () { if (e.kind === "r") drop("consult_src_hide", { p_gid: e.gid, p_key: e.key }); else drop("consult_note_delete", { p_id: id }); });
+        acts.appendChild(del);
+      }
     }
-    history(histBox, opts, function () { return id; });
+    function drop(fn, args) {
+      clearTimeout(timer);
+      dead = true;
+      (job || Promise.resolve()).then(function () { return c.call(fn, args); }).then(function (r) {
+        if (r && r.ok) { dirty = false; if (hooks.gone) hooks.gone(); } else { dead = false; state.textContent = (r && r.error) || "지우지 못했어요."; }
+      }, function () { dead = false; state.textContent = "연결이 끊겼어요. 다시 눌러 주세요."; });
+    }
+    paint();
     // 화면을 떠날 때 저장 안 한 내용이 있으면 저장
     window.addEventListener("pagehide", function () { if (dirty) run(); });
-    return { flush: run };
+    document.addEventListener("visibilitychange", function () { if (document.hidden && dirty) run(); });
+    return { node: node, grid: grid, flush: run, id: function () { return id; } };
   }
 
-  /** 쓰는 표 바로 밑 "이전 컨설팅" 탭 (원장님 2026-12-16 "지금 작성하면서 이전에 적었던 컨설팅을 탭으로 직관적으로").
-      홈페이지에 쓴 기록(지금 쓰는 것 빼고) → 원장님 구글시트 기록(위가 최신) 순서, 처음엔 가장 최근 것이 열려 있음. 보기만. */
-  function history(box, opts, curId) {
-    function draw(r) {
-      box.textContent = "";
-      if (!r || !r.ok) return;
-      var tabs = [], cur = curId();
-      (r.items || []).forEach(function (n) {
-        if (cur && n.id === cur) return;
-        tabs.push({ label: dayText(n.day), src: "홈페이지", show: function (pane) { pane.appendChild(window.LeeshGrid.view(n.sheet)); } });
+  /** 보기만 (담당 선생님): 아직 안 고친 지난 기록은 글 카드로, 나머지는 표로 */
+  function look(pane, e) {
+    if (e.kind === "r" && !e.note) {
+      var c = el("article", "rv tch__rv cs__card");
+      if (e.memo) c.appendChild(el("p", "rv__text", (e.row || []).map(function (row) { return row.filter(Boolean).join(" · "); }).join("\n")));
+      else (e.row || []).forEach(function (v, k) {
+        if (!v) return;
+        c.appendChild(el("p", "rv__label", (e.head || [])[k] || FIELDS[k] || "칸 " + (k + 1)));
+        c.appendChild(el("p", "rv__text", v));
       });
-      (r.sheets || []).forEach(function (d) {
-        var rows = d.rows || [], head = d.head || [], gone = d.section === "퇴원";
-        rows.filter(function (row) { return String(row[0] || "").trim(); }).forEach(function (row) {
-          tabs.push({ label: String(row[0]).trim(), src: gone ? "시트 · 퇴원 탭" : "시트", show: function (pane) {
-            var c = el("article", "rv tch__rv cs__card");
-            row.forEach(function (v, k) {
-              if (!k || !v) return;
-              c.appendChild(el("p", "rv__label", head[k] || FIELDS[k] || "칸 " + (k + 1)));
-              c.appendChild(el("p", "rv__text", v));
-            });
-            pane.appendChild(c);
-          } });
-        });
-        var extra = rows.filter(function (row) { return !String(row[0] || "").trim() && row.some(Boolean); });
-        if (extra.length) tabs.push({ label: "📎 시트 메모", src: "시트", show: function (pane) {
-          var c = el("article", "rv tch__rv cs__card");
-          c.appendChild(el("p", "rv__text", extra.map(function (row) { return row.filter(Boolean).join(" · "); }).join("\n")));
-          pane.appendChild(c);
-        } });
-      });
-      var h = el("p", "cn__histhead");
-      h.appendChild(el("strong", null, "📚 " + (opts.name || "") + " 이전 컨설팅 " + tabs.filter(function (t) { return t.label.indexOf("📎") !== 0; }).length + "번"));
-      if (tabs.length) h.appendChild(el("span", "sys-note", "탭을 누르면 그 컨설팅이 아래에 보여요 · 보기만"));
-      box.appendChild(h);
-      if (!tabs.length) { box.appendChild(el("p", "sys-note", "이전에 적은 컨설팅이 없어요. 이번이 처음이에요.")); return; }
-      var bar = el("div", "cn__htabs"), pane = el("div", "cn__hpane");
-      var btns = tabs.map(function (t, i) {
+      pane.appendChild(c);
+    } else pane.appendChild(window.LeeshGrid.view(e.note.sheet));
+  }
+
+  /** 기록 묶음 = 레슨 노트처럼 아래쪽 탭 (원장님 2026-12-27 "이전 컨설팅이 수정이 안 돼서 불편 → 레슨 노트처럼").
+      쓰는 사람(원장님 · 관리자)은 탭을 누르면 바로 고치기, 담당 선생님은 보기만. opts: write, add(새 기록), reload() */
+  function pages(box, c, list, opts) {
+    var pane = el("div", "cn__hpane"), cur = -1, open = null, btns = [];
+    if (!opts.write) {
+      var bar = el("div", "cn__htabs");
+      btns = list.map(function (e, i) {
         var b = el("button", "cn__htab");
         b.type = "button";
-        b.appendChild(el("span", null, t.label));
-        b.appendChild(el("small", null, i === 0 ? t.src + " · 가장 최근" : t.src));
-        b.addEventListener("click", function () { pick(i); });
+        b.appendChild(el("span", null, labelOf(e)));
+        b.appendChild(el("small", null, i === 0 ? srcOf(e) + " · 가장 최근" : srcOf(e)));
+        b.addEventListener("click", function () { go(i); });
         bar.appendChild(b);
         return b;
       });
-      function pick(i) {
-        btns.forEach(function (b, k) { b.classList.toggle("is-on", k === i); });
-        pane.textContent = "";
-        tabs[i].show(pane);
-      }
       box.appendChild(bar);
-      box.appendChild(pane);
-      pick(0);
     }
-    if (opts.hist) { draw(opts.hist); return; }
-    box.appendChild(el("p", "sys-note", "이전 컨설팅 불러오는 중…"));
-    opts.call("consult_notes_of", { p_member: opts.member }).then(draw, function () { box.textContent = ""; });
+    box.appendChild(pane);
+    function tabs() {
+      if (!open) return;
+      open.grid.tabs({
+        items: list.map(function (e, i) { return { kind: e.kind === "n" ? "n" : "s", label: labelOf(e), title: labelOf(e) + " · " + srcOf(e), active: i === cur }; }),
+        pick: go, add: opts.add ? function () { open.flush().then(function (ok) { if (ok) opts.add(); }); } : null, addTitle: "새 컨설팅 기록"
+      });
+    }
+    function go(i) {
+      (open ? open.flush() : Promise.resolve(true)).then(function (ok) {
+        if (!ok) return; // 저장이 안 된 채로 다른 탭으로 넘어가지 않음 (까닭은 표 위에 보임)
+        cur = i;
+        pane.textContent = "";
+        if (!opts.write) { btns.forEach(function (b, k) { b.classList.toggle("is-on", k === i); }); look(pane, list[i]); return; }
+        open = leaf(c, list[i], { saved: tabs, gone: opts.reload });
+        pane.appendChild(open.node);
+        tabs();
+      });
+    }
+    go(0);
+    return { flush: function () { return open ? open.flush() : Promise.resolve(true); } };
   }
 
-  /** 학생 한 명의 홈페이지 컨설팅 결과 목록 (+ 원장님 · 관리자는 새로 쓰기 · 고치기) */
+  /** 새 컨설팅 쓰기 (또는 신청 현황에서 연 결과 고치기) + 바로 밑에 이전 컨설팅 탭 (원장님 2026-12-16 · 2026-12-27부터 여기서도 고치기).
+      opts: call, member, gid, name, note, booking({id, when, kind, at}), onDone(changed) */
+  function edit(box, opts) {
+    box.textContent = "";
+    box.appendChild(el("p", "sys-note", "지난 기록을 불러오는 중…"));
+    function go(r) {
+      box.textContent = "";
+      var c = { call: opts.call, member: opts.member, booking: opts.booking }, changed = false, below = null;
+      var wrap = el("div", "cn__edit"), head = el("div", "cn__head");
+      head.appendChild(el("strong", null, "✍️ " + (opts.name || (r && r.name) || "") + " 컨설팅 기록" + (opts.note ? " 고치기" : " 쓰기")));
+      wrap.appendChild(head);
+      if (!opts.note) wrap.appendChild(el("p", "cn__order", "순서: " + FIELDS.join(" → ")));
+      wrap.appendChild(el("p", "sys-note", (opts.note ? "" : "이름 · 나이 · 수강기간은 지난 기록에서 미리 채웠어요. 달라진 것만 고치고, 내용은 \"비고\" 옆 칸부터 아래로 쓰면 돼요. ")
+        + "쓰고 2초 뒤 저절로 저장돼요. 원장님 · 관리자 · 그 학생 담당 선생님만 보고, 학생 · 학부모에게는 안 보여요."));
+      var day = (opts.booking && dayOf(opts.booking.at)) || today();
+      var e = opts.note ? { kind: "n", note: opts.note } : { kind: "new", day: day, sheet: starter(opts.booking, preOf(r, opts.name), day) };
+      function done() { (below ? below.flush() : Promise.resolve(true)).then(function (ok) { if (ok && opts.onDone) opts.onDone(changed); }); }
+      var top = leaf(c, e, { saved: function () { changed = true; }, gone: function () { changed = true; done(); }, close: done });
+      wrap.appendChild(top.node);
+      var hist = el("div", "cn__hist");
+      wrap.appendChild(hist);
+      box.appendChild(wrap);
+      function drawHist(x) {
+        hist.textContent = "";
+        if (!x || !x.ok) return;
+        var list = entriesOf(x, top.id()), h = el("p", "cn__histhead");
+        h.appendChild(el("strong", null, "📚 이전 컨설팅 " + countOf(list) + "번"));
+        if (list.length) h.appendChild(el("span", "sys-note", x.write ? "표 아래 탭을 누르면 그 컨설팅이 열려요 · 바로 고칠 수 있어요" : "탭을 누르면 그 컨설팅이 보여요"));
+        hist.appendChild(h);
+        if (!list.length) { hist.appendChild(el("p", "sys-note", "이전에 적은 컨설팅이 없어요. 이번이 처음이에요.")); below = null; return; }
+        below = pages(hist, { call: opts.call, member: opts.member }, list, { write: x.write, reload: function () { changed = true; load().then(drawHist, function () { }); } });
+      }
+      drawHist(r);
+    }
+    function load() { return opts.call("consult_notes_of", { p_member: opts.member || null, p_gid: opts.gid || null }); }
+    load().then(function (r) { go(r && r.ok ? r : null); }, function () { go(null); });
+  }
+
+  /** 학생 한 명의 컨설팅 기록 전부 (홈페이지에 쓴 것 + 구글시트에서 온 지난 기록). opts: call, member, gid, name */
   function list(box, opts) {
     box.textContent = "";
     box.classList.add("cn");
-    box.appendChild(el("p", "sys-note", "컨설팅 결과 불러오는 중…"));
-    opts.call("consult_notes_of", { p_member: opts.member }).then(function (r) {
+    box.appendChild(el("p", "sys-note", "컨설팅 기록 불러오는 중…"));
+    opts.call("consult_notes_of", { p_member: opts.member || null, p_gid: opts.gid || null }).then(function (r) {
       box.textContent = "";
       if (!r || !r.ok) { if (r && r.error) box.appendChild(el("p", "sys-note", r.error)); return; }
-      var items = r.items || [], name = opts.name || r.name || "";
-      var head = el("div", "cn__head");
-      head.appendChild(el("strong", null, "✍️ 홈페이지에서 쓴 컨설팅 기록 " + items.length + "개"));
-      box.appendChild(head);
-      var pad = el("div", "cn__pad");
-      if (r.write) {
-        var add = btn("+ 새 기록 쓰기 (시트 순서)", "sys-btn sys-btn--ghost cn__add");
-        add.addEventListener("click", function () { edit(pad, { call: opts.call, member: opts.member, name: name, pre: preOf(r, name), onDone: function () { list(box, opts); } }); });
-        head.appendChild(add);
+      var all = entriesOf(r), name = opts.name || r.name || "", head = el("div", "cn__head");
+      function add() { edit(box, { call: opts.call, member: opts.member, gid: opts.gid, name: name, onDone: function () { list(box, opts); } }); }
+      head.appendChild(el("strong", null, "📒 컨설팅 기록 " + countOf(all) + "번"));
+      if (r.write && opts.member) {
+        var plus = btn("+ 새 기록 쓰기", "sys-btn sys-btn--ghost cn__add");
+        plus.addEventListener("click", add);
+        head.appendChild(plus);
       }
-      box.appendChild(pad);
-      if (!items.length) box.appendChild(el("p", "sys-note", r.write ? "아직 홈페이지에서 쓴 기록이 없어요. 위 버튼을 누르면 시트와 같은 순서(" + FIELDS.join(" → ") + ")로 바로 쓸 수 있어요." : "아직 원장님이 쓴 컨설팅 결과가 없어요. 원장님이 결과를 쓰면 여기에 바로 보여요."));
-      items.forEach(function (n, i) {
-        var card = el("article", "cn__card");
-        var h = el("p", "cn__cardhead");
-        h.appendChild(el("b", null, dayText(n.day) + (n.when ? " · " + n.when.replace(/^\d+월 \d+일\([^)]*\) /, "") : "") + (n.kind ? " · " + n.kind : "")));
-        if (i === 0) h.appendChild(el("span", "rv__tag", "가장 최근"));
-        if (r.write) {
-          var fix = btn("고치기", "sys-link");
-          fix.addEventListener("click", function () { edit(card, { call: opts.call, member: opts.member, name: name, note: n, booking: n.booking ? { id: n.booking } : null, onDone: function () { list(box, opts); } }); });
-          h.appendChild(fix);
-          // 레슨 시트로 옮기기 (원장님 2026-12-10): 그 학생의 곡·자료 시트로 복사 · 담당 선생님 · 관리자만 보고 학생에게는 안 보임. 기록을 고치면 옮긴 시트도 따라 바뀜.
-          var mv = btn(n.moved ? "📋 레슨 시트에 다시 옮기기" : "📋 레슨 시트로 옮기기", "sys-link cn__mv");
-          var note = el("p", "cn__moved");
-          var out = n.moved ? btn("레슨 시트에서 빼기", "sys-link cn__mvx") : null;
-          var show = function (text) { note.textContent = text; note.hidden = !text; };
-          show(n.moved ? "📋 레슨 시트(곡·자료)에 옮겨져 있어요 · 담당 선생님 · 관리자만 보고 학생에게는 안 보여요" + (n.moved.edited ? " · 선생님이 시트를 직접 고쳐서 지금은 그대로 두고 있어요 (다시 옮기면 이 기록으로 덮어요)" : "") : "");
-          mv.addEventListener("click", function () {
-            mv.disabled = true;
-            opts.call("consult_to_sheet", { p_kind: "note", p_ref: n.id }).then(function (x) {
-              mv.disabled = false;
-              if (!x || !x.ok) { show("⚠️ " + ((x && x.error) || "옮기지 못했어요.")); return; }
-              list(box, opts);
-            }, function () { mv.disabled = false; show("⚠️ 연결이 끊겼어요. 다시 눌러 주세요."); });
-          });
-          h.appendChild(mv);
-          if (out) {
-            twice(out, "한 번 더 누르면 빼요", function () {
-              opts.call("consult_sheet_remove", { p_kind: "note", p_ref: n.id }).then(function (x) {
-                if (!x || !x.ok) { show("⚠️ " + ((x && x.error) || "빼지 못했어요.")); return; }
-                list(box, opts);
-              });
-            });
-            h.appendChild(out);
-          }
-          card.appendChild(h);
-          card.appendChild(note);
-          card.appendChild(window.LeeshGrid.view(n.sheet));
-          box.appendChild(card);
-          return;
-        }
-        card.appendChild(h);
-        card.appendChild(window.LeeshGrid.view(n.sheet));
-        box.appendChild(card);
-      });
-    }, function () { box.textContent = ""; });
+      box.appendChild(head);
+      if (!all.length) { box.appendChild(el("p", "sys-note", r.write ? "아직 적은 컨설팅이 없어요. \"+ 새 기록 쓰기\"를 누르면 바로 쓸 수 있어요." : "아직 원장님이 쓴 컨설팅 결과가 없어요. 원장님이 결과를 쓰면 여기에 바로 보여요.")); return; }
+      box.appendChild(el("p", "sys-note", r.write ? "레슨 노트처럼 표 아래 탭을 눌러 지난 컨설팅을 열고 바로 고치면 돼요. 2초 뒤 저절로 저장돼요. 학생 · 학부모에게는 안 보여요." : "탭을 누르면 그 컨설팅이 보여요."));
+      pages(box, { call: opts.call, member: opts.member }, all, { write: r.write, add: r.write && opts.member ? add : null, reload: function () { list(box, opts); } });
+    }, function () { box.textContent = ""; box.appendChild(el("p", "sys-note", "연결이 원활하지 않아요. 다시 열어 주세요.")); });
   }
 
-  /** 구글시트에서 가져온 기록 카드: "시간"이 적힌 줄 = 컨설팅 한 번, 시간이 빈 줄(아래에 붙여 둔 가사 · 메모)은 맨 아래 한 상자로 */
-  function sheetCards(box, r) {
-    var head = r.head || [], rows = r.rows || [];
-    var real = rows.filter(function (row) { return String(row[0] || "").trim(); });
-    var extra = rows.filter(function (row) { return !String(row[0] || "").trim(); });
-    if (!real.length) box.appendChild(el("p", "book__empty", "아직 적힌 컨설팅이 없어요."));
-    real.forEach(function (row, i) {
-      var c = el("article", "rv tch__rv cs__card");
-      var h = el("p", "rv__head");
-      h.appendChild(el("b", null, row[0]));
-      if (i === 0) h.appendChild(el("span", "rv__tag", "가장 최근"));
-      c.appendChild(h);
-      row.forEach(function (v, k) {
-        if (!k || !v) return;
-        c.appendChild(el("p", "rv__label", head[k] || FIELDS[k] || "칸 " + (k + 1)));
-        c.appendChild(el("p", "rv__text", v));
-      });
-      box.appendChild(c);
-    });
-    if (extra.length) {
-      var x = el("article", "rv tch__rv cs__card");
-      var xh = el("p", "rv__head");
-      xh.appendChild(el("b", null, "📎 시트 아래쪽에 적어 둔 메모"));
-      x.appendChild(xh);
-      x.appendChild(el("p", "rv__text", extra.map(function (row) { return row.filter(Boolean).join(" · "); }).join("\n")));
-      box.appendChild(x);
-    }
-    return real.length;
-  }
-
-  window.LeeshConsultNote = { edit: edit, list: list, sheetCards: sheetCards, fields: FIELDS };
+  window.LeeshConsultNote = { edit: edit, list: list, fields: FIELDS };
 })();
