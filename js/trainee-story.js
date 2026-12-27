@@ -54,9 +54,9 @@
           a.scene("vocal", { expr: "wow", pose: "stand" }, ["boss"]);
           await a.say("boss", "방금 그 목소리, 누구예요?");
           await a.say("", "문이 열려 있었다. 원장님이 우산도 안 접고 서 있다.");
-          await a.say("boss", "사흘 뒤에 작은 무대가 있어요. 자리가 딱 하나 비었는데… 어때요?");
+          await a.say("boss", "모레 저녁에 작은 무대가 있어요. 자리가 딱 하나 비었는데… 어때요?");
           a.look("fire", "fight");
-          await a.say("me", "사흘이요?! 저 오늘 떨어진 애인데요?");
+          await a.say("me", "모레요?! 저 오늘 떨어진 애인데요?");
           await a.say("boss", "그러니까요. 오늘 떨어진 사람만 부를 수 있는 노래가 있거든요.");
           a.scene("vocal", { expr: "calm", pose: "shy" });
           var k = await a.pick("me", "선생님. 저 할게요. 대신 하나만 약속해 주세요. …뭐든지요.", [
@@ -75,7 +75,7 @@
             ["“합격 축하해. 진짜 잘하더라.”", "nice", { t: "warm", r: { moka: 2 } }],
             ["아무 말도 하지 않는다", "mute", { r: { moka: -1 } }]], { sec: 9, mute: 2 });
           f.meet = k;
-          if (k === "name") { a.look("fire", "stand"); await a.say("moka", "…그래? 그럼 사흘 뒤에 그 이름, 한번 들어 보자."); }
+          if (k === "name") { a.look("fire", "stand"); await a.say("moka", "…그래? 그럼 모레 그 이름, 한번 들어 보자."); }
           else if (k === "nice") { await a.say("moka", "뭐야. …그런 말 하는 애는 처음 보네."); a.look("sad", "stand"); await a.say("me", "(작게) 선생님… 저도 붙고 싶었는데."); }
           else await a.say("moka", "대답도 안 하네. 재미없어.");
           await a.say("moka", "나도 그 무대 나가. 내 바로 다음 순서만 아니면 좋겠다, 너.");
@@ -104,7 +104,7 @@
         async function () { // 2-1 문자
           a.scene("room", { expr: "tired", pose: "stand" });
           await a.say("me", "한숨도 못 잤어요. 모카일까요? 아니면… 저를 싫어하는 사람?");
-          var k = await a.pick("", "무대까지 이틀. 연습실은 오늘 아침 열 시다.", [
+          var k = await a.pick("", "무대는 내일이다. 연습실은 오늘 아침 열 시다.", [
             ["그래도 간다. 숨을 이유가 없어", "go", { t: "bold" }],
             ["“누구세요?” 하고 답장부터 보낸다", "ask", { t: "steady" }],
             ["오늘은 다른 방에서 조용히 연습한다", "away", {}]]);
@@ -122,7 +122,7 @@
           await a.say("kong", "저 들어온 지 이틀 됐는데… 쫓겨나면 어떡해요?");
           k = await a.pick("", "콩이 눈에 눈물이 그렁그렁하다.", [
             ["“같이 말하러 가자. 내가 옆에 있을게.”", "together", { t: "warm", r: { kong: 2, boss: 1 } }],
-            ["“우리끼리 말려 보자. 비밀로 해 줄게.”", "secret", { r: { kong: 2 } }],
+            ["“전원부터 끄고, 우리끼리 말려 보자. 비밀로 해 줄게.”", "secret", { r: { kong: 2 } }],
             ["“네가 한 일은 네가 말해야지.”", "alone", { t: "steady", r: { kong: -1 } }]], { mem: "콩이" });
           f.kong = k;
           if (k === "together") { a.scene("vocal", { expr: "smile", pose: "stand" }, ["kong", "boss"]); await a.say("boss", "안 다쳤으면 됐어요. 스피커는 내가 알아볼게요. …그 말 하는 데 얼마나 무서웠어요?"); await a.say("kong", "(엉엉) 선배님… 저 평생 갚을게요!"); a.fx({ kind: 6 }); }
@@ -158,16 +158,17 @@
             ["감자튀김", good ? "마지막 음에서 소름…" : "떨리는데 왜 계속 듣게 되지"],
             ["새벽두시", "누군지 아는 사람?"],
             ["ㅇㅇ", good ? "이 정도는 우리 반에도 있음" : "이걸 왜 올려 ㅋㅋ"],
-            ["1열", "끝까지 들었어요. 내일도 여기 있을게요."]],
-            ["나쁜 댓글을 자꾸 다시 읽는다", "‘1열’이라는 사람에게 하트를 누른다", "휴대폰을 덮고 잠깐 쉰다"]);
-          f.feed = ["bad", "fan", "rest"][i];
+            ["1열", "끝까지 들었어요. 다음에도 꼭 듣고 싶어요."]],
+            ["나쁜 댓글을 자꾸 다시 읽는다", "‘1열’이라는 사람에게 하트를 누른다", "휴대폰을 덮고 잠깐 쉰다", "원장님께 영상부터 보여 드린다"]);
+          f.feed = ["bad", "fan", "rest", "boss"][i];
           if (i === 0) { a.look("sad", "shy"); a.fx({ s: 12, tech: 4 }); await a.say("me", "맞는 말이라서 더 화나요. 저, 저 사람 입 다물게 할 거예요."); a.trait("bold"); }
-          else if (i === 1) { a.look("happy", "wave"); a.fx({ conf: 6, f: 6 }); await a.say("me", "누굴까요? ‘내일도 여기 있을게요’래요. 이름도 모르는데 든든해요."); a.trait("warm"); }
+          else if (i === 1) { a.look("happy", "wave"); a.fx({ conf: 6, f: 6 }); await a.say("me", "‘다음에도 꼭 듣고 싶어요’래요. …한 명은 있네요. 제 노래 기다리는 사람."); a.trait("warm"); }
+          else if (i === 3) { a.look("calm", "stand"); a.fx({ s: -14, conf: 8, b: 4 }); a.rel("boss", 1); await a.say("boss", "허락 없이 찍은 영상은 내려 달라고 할 수 있어요. 내가 바로 연락할게요. 말해 줘서 고마워요."); await a.say("me", "휴… 말하고 나니까 하나도 안 무서워요."); a.trait("steady"); }
           else { a.look("calm", "stand"); a.fx({ s: -12, t: 8 }); await a.say("me", "좋은 말도 나쁜 말도, 무대 끝나고 읽을래요."); a.trait("steady"); }
         },
         async function () { // 2-4 우는 모카
           a.scene("practice", { expr: "calm", pose: "stand" }, ["moka:sad"], { night: 1 });
-          await a.say("", "밤 열한 시. 불 꺼진 연습실에서 소리가 난다. 노래가 아니다.");
+          await a.say("", "저녁 아홉 시. 불 꺼진 연습실에서 소리가 난다. 노래가 아니다.");
           await a.say("", "모카가 벽에 이마를 대고 울고 있다.");
           var L = [["문을 두드린다", "knock", { t: "bold", r: { moka: 1 } }], ["따뜻한 물을 문 앞에 두고 간다", "water", { t: "warm", r: { moka: 2 } }], ["그냥 지나간다", "pass", {}]];
           if (f.key === "keep") L.splice(1, 0, ["토끼 열쇠고리를 내민다", "key", { t: "warm", r: { moka: 3 } }]);
@@ -177,8 +178,8 @@
           a.scene("practice", { expr: "calm", pose: "stand" }, ["moka"], { night: 1 });
           if (k === "key") { await a.say("moka", "그거… 어디 있었어? 하루 종일 찾았는데."); await a.say("moka", "언니가 준 거야. 언니는 세 번 만에 데뷔했거든."); }
           else { await a.say("moka", "뭐야! …봤으면 못 본 척 좀 해."); await a.say("moka", "우리 언니는 세 번 만에 데뷔했어. 나는?"); }
-          await a.say("moka", "열한 번째야. 어제 붙은 거. 너는 아홉 번이라며. …나보다 두 번 빠르네.");
-          a.look("wow", "stand"); await a.say("", "이긴 줄 알았던 아이가, 나보다 두 번 더 떨어진 아이였다.");
+          await a.say("moka", "열한 번째야. 어제 붙은 거. 너는 아홉 번 떨어졌다며. …나는 그보다 더.");
+          a.look("wow", "stand"); await a.say("", "이긴 줄 알았던 아이가, 나보다 더 많이 떨어진 아이였다.");
         },
         async function () { // 2-5 순서표
           a.scene("hall", { expr: "wow", pose: "stand" });
@@ -259,7 +260,7 @@
           await a.say("boss", "불 꺼진 무대에서 끝까지 부른 아이는 우리 학원에서 처음이에요. 오늘부터 다들 이렇게 부를걸요?");
           await a.badge(f.nick, "가장 많이 보인 모습은 ‘" + TR[t] + "’. 별명은 앞으로도 바뀔 수 있어요.");
           a.fx({ f: 20 + f.score, c: 60 + f.score, conf: hi ? 12 : 7, act: 6, base: 6, s: -12, b: 5 });
-          if (f.kong !== "together") { a.scene("hall", { expr: "calm", pose: "stand" }, ["kong:sad"]); await a.say("kong", f.kong === "secret" ? "선배님… 우리가 그냥 말했으면, 불이 안 꺼졌을까요?" : "그 문자, 제가 보낸 거예요. 스피커도 제가 그랬어요. 말하려고 했는데… 무서워서요."); var k = await a.pick("", "콩이가 고개를 못 든다.", [["“다음엔 먼저 말해 줘. 같이 갈게.”", "ok", { t: "warm", r: { kong: 2 } }], ["“오늘 일은 꼭 기억해.”", "cold", { t: "steady" }]]); f.kong2 = k; }
+          if (f.kong !== "together") { a.scene("hall", { expr: "calm", pose: "stand" }, ["kong:sad"]); await a.say("kong", f.kong === "secret" ? "선배님… 우리가 그냥 말했으면, 불이 안 꺼졌을까요?" : f.kong === "alone" ? "원장님께 말하려고 했는데… 문 앞까지 갔다가 못 했어요. 무서워서요." : "그 문자, 제가 보낸 거예요. 스피커도 제가 그랬어요. 말하려고 했는데… 무서워서요."); var k = await a.pick("", "콩이가 고개를 못 든다.", [["“다음엔 먼저 말해 줘. 같이 갈게.”", "ok", { t: "warm", r: { kong: 2 } }], ["“오늘 일은 꼭 기억해.”", "cold", { t: "steady" }]]); f.kong2 = k; }
           a.scene("hall", { expr: "smile", pose: "stand" }, ["moka"]);
           await a.say("moka", r.moka >= 3 ? N + "… 라고 했지. 이제 안 잊어버리겠네. 짜증 나게." : r.moka >= 1 ? "뭐, 나쁘지 않았어. 다음엔 불 켜진 데서 붙자." : "운이 좋았네. 불 꺼진 덕에 다들 너만 기억하겠어.");
           a.scene("room", { expr: "smile", pose: "stand" }, [], { night: 1 });

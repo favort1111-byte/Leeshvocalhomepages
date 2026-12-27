@@ -353,7 +353,7 @@
       c.restore(); shape(c, sk);
     }
     shape(c, body, f.top);
-    if (long) { var lp = "M" + (-hw) + " " + (hip - 4) + " L" + hw + " " + (hip - 4) + " L" + (hw + 4 + sw * .5) + " " + (hip + long) + " L" + (-hw - 4 + sw * .5) + " " + (hip + long) + "Z"; shape(c, lp, f.top); shape(c, "M" + (-hw + 1.4) + " " + (hip - 4) + " L" + (hw - 1.4) + " " + (hip - 4), null, f.top, 4); }
+    if (long) { var hem = f.kind === "coat" && !pants ? 15 : 4, lp = "M" + (-hw) + " " + (hip - 4) + " L" + hw + " " + (hip - 4) + " L" + (hw + hem + sw * .5) + " " + (hip + long) + " L" + (-hw - hem + sw * .5) + " " + (hip + long) + "Z"; shape(c, lp, f.top); shape(c, "M" + (-hw + 1.4) + " " + (hip - 4) + " L" + (hw - 1.4) + " " + (hip - 4), null, f.top, 4); }
     c.save(); c.clip(new Path2D(body));
     shape(c, "M" + (sx - 4) + " " + sh + " L" + (ww - 6) + " " + (sh + 38) + " L" + (hw - 6) + " " + (hip + 8) + " L40 " + (hip + 8) + " L40 " + sh + "Z", f.sh, 0);
     if (w && kinds(c, f, sh, hip, t)) { }
@@ -376,6 +376,7 @@
     }
     c.restore(); shape(c, body);
     if (f.scarf) { shape(c, "M-14 " + (sh - 4) + " Q0 " + (sh + 8) + " 14 " + (sh - 4) + " L13 " + (sh + 6) + " Q0 " + (sh + 16) + " -13 " + (sh + 6) + "Z", f.scarf); shape(c, "M4 " + (sh + 8) + " L10 " + (sh + 34) + " L2 " + (sh + 34) + " L-1 " + (sh + 10) + "Z", f.scarf); }
+    if (hd.bag && hd.bag[0] === "backpack") [-1, 1].forEach(function (q) { var bc = CLOTH[hd.bag[1]] || "#e85d5a", bq = "M" + q * (sx - 5) + " " + (sh + 1) + " Q" + q * (sx - 7) + " " + (sh + 18) + " " + q * (sx - 2) + " " + (sh + 36); shape(c, bq, null, LINE, 6); shape(c, bq, null, bc, 3.6); });
     if (hd.neck && hd.neck[0] !== "none") neck(c, hd.neck, sh);
     if (hd.bag && hd.bag[0] === "cross") { var cb = CLOTH[hd.bag[1]] || "#84552f"; shape(c, "M" + (sx - 3) + " " + sh + " L" + (-hw - 3) + " " + (hip - 2), null, LINE, 4.6); shape(c, "M" + (sx - 3) + " " + sh + " L" + (-hw - 3) + " " + (hip - 2), null, cb, 2.6); shape(c, "M" + (-hw - 15) + " " + (hip - 6) + " h21 v13 q0 4 -4 4 h-13 q-4 0 -4 -4Z", cb); circ(c, -hw - 4.5, hip + 1, 1.8, "#f5c518"); }
     // 머리

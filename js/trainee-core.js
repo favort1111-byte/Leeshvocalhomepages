@@ -33,7 +33,7 @@
   C.harmony = function (w) { var n = C.colors(w); return n <= 1 ? .6 : n <= 3 ? 1 : n === 4 ? .7 : .35; };
   C.match = function (w, make, want) { var s = C.style(w, make), a = 0, all = 0, k; for (k in s) all += s[k]; want.split(" ").forEach(function (q) { a += s[q]; }); var full = Math.min(1, a / 9), pure = all ? a / all : 0; return clamp(full * .6 + pure * .6, 0, 1); };
   C.wearPts = function (T, con) { return Math.round((C.match(T.wear, T.make, D.CONW[con]) * 6 + C.harmony(T.wear) * 2) * 10) / 10; };
-  C.theme = function (S) { if (S.themeN !== S.n) { S.themeN = S.n; var i, p = S.theme; do i = Math.floor(rnd() * D.THEME.length); while (i === p); S.theme = i; } return D.THEME[S.theme]; };
+  C.theme = function (S) { if (S.themeN !== S.n) { S.themeN = S.n; var i, p = S.theme; do i = Math.floor(rnd() * D.THEME.length); while (i === p || D.THEME[i][5] && D.THEME[i][5].indexOf(S.month) < 0); S.theme = i; } return D.THEME[S.theme]; };
   C.coord = function (S, T) {
     var h = C.theme(S), a = Math.round(C.match(T.wear, T.make, h[2]) * 60), b = Math.round(C.harmony(T.wear) * 15), c = T.wear[h[3]][0] !== "none" ? 10 : 0, d = D.SLOT.some(function (s) { return T.wear[s[0]][0] !== "none" && T.wear[s[0]][1] === h[4]; }) ? 10 : 0, e = Math.round(rnd() * 5), tot = Math.min(100, a + b + c + d + e);
     var lv = Math.min(12, S.rec.coord || 0), rv = [0, 1, 2].map(function (i) { return Math.round(46 + i * 8 + lv * 1.4 + rnd() * 12); }), place = 1 + rv.filter(function (x) { return x > tot; }).length;
@@ -47,12 +47,16 @@
     return w;
   };
   // 예전 기록(옷 한 벌씩) 옮기기
+  // 지금은 없는 옷이 저장돼 있으면 빼고 기본 옷으로
+  C.real = function (w, girl) { var o = {}, base = D.SET.casual(girl), k; for (k in w || {}) if (D.WEAR[k] && w[k]) { if (C.item(k, w[k][0])) o[k] = w[k]; else if (base[k]) o[k] = base[k]; } return C.fullWear(o); };
   C.fix = function (S) {
     S.own = S.own || {}; S.album = S.album || []; S.boost = S.boost || 0; S.real = S.real || {}; S.cards = S.cards || {}; S.tour = S.tour || {}; if (S.tk === undefined) S.tk = D.START;
     if (!S.bal) { S.bal = 2; S.cast.forEach(function (T) { if (T.rank < 3) return; var o = T.rank < 9 ? [0, 0, 0, 380, 480, 590, 700, 820, 940][T.rank] : 940 + 110 * (T.rank - 8) + 7 * (T.rank - 8) * (T.rank - 8), f = T.rank < 9 ? [0, 0, 0, 1200, 5000, 20000, 80000, 300000, 1000000][T.rank] : 1000000 * Math.pow(1.32, T.rank - 8), R = D.rank(T.rank), k; for (k in T.st) T.st[k] *= R.cap / o; T.fan *= R.fan / f; }); }
+    S.rec = S.rec || {}; S.gear = S.gear || {}; S.day = S.day || { d: "", k: 0, m: {}, got: {} }; S.day.m = S.day.m || {}; S.day.got = S.day.got || {}; S.cur = S.cast[S.cur] ? S.cur : 0; S.coins = +S.coins || 0; S.n = +S.n || 0; S.month = clamp(+S.month || 3, 1, 12); S.year = +S.year || 1; S.tk = +S.tk || 0;
     S.cast.forEach(function (T) {
+      T.st = T.st || {}; C.KEYS.forEach(function (k) { if (!(T.st[k] >= 0)) T.st[k] = 12; }); ["stress", "throat", "bond", "fan", "rank", "months"].forEach(function (k) { if (!(T[k] >= 0)) T[k] = k === "throat" ? 90 : 0; }); T.done = T.done || {}; T.ev = T.ev || {}; T.songs = T.songs || []; T.hist = T.hist || [];
       if (!T.wear) { (T.owned || []).forEach(function (o) { var q = D.SET[o] && D.SET[o](T.girl), k; for (k in q || {}) if (C.item(k, q[k][0])[2]) S.own[k + "." + q[k][0]] = 1; }); T.wear = C.fullWear((D.SET[T.outfit] || D.SET.casual)(T.girl)); }
-      T.wear = C.fullWear(T.wear); T.looks = T.looks || []; T.eye = T.eye || D.EYE[0][0]; T.skin = T.skin || 0; T.make = T.make || "none"; T.hl = T.hl || "none"; T.yr = T.yr || C.yr(); T.lv = T.lv || C.level(T); delete T.outfit; delete T.owned;
+      T.wear = C.real(T.wear, T.girl); T.looks = T.looks || []; T.looks.forEach(function (l) { if (l && l.wear) l.wear = C.real(l.wear, T.girl); }); T.eye = T.eye || D.EYE[0][0]; T.skin = T.skin || 0; T.make = T.make || "none"; T.hl = T.hl || "none"; T.yr = T.yr || C.yr(); T.lv = T.lv || C.level(T); delete T.outfit; delete T.owned;
     });
     C.count(S); return S;
   };
@@ -81,7 +85,7 @@
   C.card = function (S, T) {
     var v = {}, all = 0, rest = 0, k, id; C.KEYS.concat(["f", "r", "c"]).forEach(function (q) { v[q] = 0; });
     for (id in T.yr.a) { var a = D.ACTS[id], n = T.yr.a[id]; all += n; for (k in a.g) v[k] += a.g[k] * n; if (a.f) v.f += 8 * n; if (a.rest) { v.r += 8 * n; rest += n; } if (a.c > 25 && a.cat === 2) v.c += 9 * n; }
-    var Y = T.yr, sp = []; if (Y.one >= 2) sp.push("top"); if (Y.win) sp.push("win"); if (Y.coord >= 3) sp.push("coord"); if (Y.tour >= 2) sp.push("tour"); if (Y.real >= 3) sp.push("real"); if (Y.fail) sp.push("again"); if (all > 20 && !rest) sp.push("iron");
+    var Y = T.yr, sp = []; if (Y.one >= 2) sp.push("top"); if (Y.win) sp.push("win"); if (Y.coord >= 3) sp.push("coord"); if (Y.tour >= 2) sp.push("tour"); if (Y.real >= 3) sp.push("real"); if (Y.fail) sp.push("again"); if (all > 20 && rest >= 4 && rest <= 12) sp.push("iron");
     sp = sp.filter(function (x) { return !S.cards[x] || rnd() < .12; }); var best;
     if (sp.length) best = pick(sp);
     else { var hi = -1; D.CARDS.forEach(function (c) { if (!c[6]) return; var d = 0, m = 0, l = 0, q; for (q in v) { d += v[q] * (c[6][q] || 0); m += v[q] * v[q]; } for (q in c[6]) l += c[6][q] * c[6][q]; var z = (m ? d / Math.sqrt(m * l) : 0) + rnd() * .12 + .24 / (1 + (S.cards[c[0]] ? S.cards[c[0]].n : 0)); if (z > hi) { hi = z; best = c[0]; } }); }
@@ -129,7 +133,7 @@
   C.tick = function (S, T, id) {
     var a = D.ACTS[id], out = { ok: true, up: {} }, p = .9 - T.stress / 170 - (a.t < 0 && T.throat < 25 ? .3 : 0) + T.st.body / C.cap(T) * .08, k;
     if (!a.rest) out.ok = rnd() < clamp(p, .15, .97);
-    var q = out.ok ? 1 : .25;
+    var q = (out.ok ? 1 : .25) * (T.mul || 1);
     for (k in a.g) { var d = C.add(S, T, k, a.g[k] / 5 * q * C.boost(S)); if (d > 0) out.up[k] = d; }
     T.stress = clamp(T.stress + a.s / 5 * (a.s > 0 && !out.ok ? 1.25 : 1) * (a.s > 0 ? 1 - T.st.body / C.cap(T) * .3 : 1), 0, 100);
     T.throat = clamp(T.throat + a.t / 5, 0, 100);
@@ -137,7 +141,9 @@
     out.say = pick(out.ok || !a.no.length ? a.ok : a.no);
     return out;
   };
-  C.begin = function (S, T, id) { var c = C.cost(T, id); if (c < 0) S.coins += c; T.done[id] = (T.done[id] || 0) + 1; if (id !== "sick") T.yr.a[id] = (T.yr.a[id] || 0) + 1; if (D.ACTS[id].cat === 0) C.rec(S, "lesson"); };
+  // 같은 활동을 이어서 하면 조금씩 덜 늘고(−10%씩, 70%까지), 쉬고 난 다음 칸은 더 잘 늚(+20%)
+  C.flow = function (T, id) { var a = D.ACTS[id], n = T.last === id && !a.rest ? (T.same || 0) + 1 : 0, was = D.ACTS[T.last]; return { n: n, m: a.rest ? 1 : Math.max(.7, 1 - .1 * n) * (was && was.rest ? 1.2 : 1) }; };
+  C.begin = function (S, T, id) { var w = C.flow(T, id); T.mul = w.m; T.same = w.n; T.last = id; var c = C.cost(T, id); if (c < 0) S.coins += c; T.done[id] = (T.done[id] || 0) + 1; if (id !== "sick") T.yr.a[id] = (T.yr.a[id] || 0) + 1; if (D.ACTS[id].cat === 0) C.rec(S, "lesson"); };
   C.finish = function (S, T, id, okN) { var c = C.cost(T, id), got = 0; if (c > 0) { got = Math.round(c * (.5 + okN / 10)); S.coins += got; } return got; };
 
   C.fx = function (S, T, fx) {

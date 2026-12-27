@@ -15,12 +15,28 @@
     return e;
   }
   function num(n) { n = Math.round(n); if (n < 10000) return n.toLocaleString("ko-KR"); var u = [["경", 1e16], ["조", 1e12], ["억", 1e8], ["만", 1e4]]; for (var i = 0; i < u.length; i++) if (n >= u[i][1]) { var v = n / u[i][1]; return (v >= 100 ? Math.floor(v).toLocaleString("ko-KR") : Math.floor(v * 10) / 10) + u[i][0]; } }
-  function josa(w, a, b) { var c = w.charCodeAt(w.length - 1) - 44032; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); }
+  function josa(w, a, b) { var z = w.replace(/[^가-힣0-9]+$/, "").slice(-1), c = z.charCodeAt(0) - 44032; return w + ((c >= 0 && c < 11172 && c % 28) || (z && "013678".indexOf(z) >= 0) ? a : b); }
   function T() { return S.cast[S.cur]; }
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
-  function today() { var d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch (e) { return false; } }
-  function load() { try { var s = JSON.parse(localStorage.getItem(KEY) || "null"); return s && s.v === 1 && s.cast && s.cast.length ? C.fix(s) : null; } catch (e) { return null; } }
+  function realDay() { var d = new Date(Date.now() - 5 * 36e5); // 하루는 아침 5시에 시작 (자정에 켜려고 안 자는 일이 없게)
+     return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
+  // 시계를 뒤로 돌려도 이미 받은 날은 다시 오지 않음 (일주일 넘게 차이 나면 시계가 잘못됐던 것으로 보고 진짜 날짜로)
+  function today() { var n = realDay(), t = S && S.day && S.day.top; if (!t) return n; var g = dayGap(n, t); return g > 0 && g <= 7 ? t : n; }
+  // 한 달 · 한 장면은 끝까지 간 뒤에 한 번에 저장 (중간에 새로고침하면 그 앞에서 다시, 보상만 두 번 받는 일 없게)
+  var held = 0, away = false, noSave = null;
+  function save() {
+    if (held || away || !S) return true;
+    try { localStorage.setItem(KEY, JSON.stringify(S)); if (noSave) { noSave.remove(); noSave = null; } return true; } catch (e) {
+      if (!noSave) { noSave = h("p", { class: "tr__warn", role: "alert", text: "저장이 안 되고 있어요. 창을 닫으면 기록이 사라져요. 휴대폰 저장 공간을 비우거나, 크롬 · 사파리에서 열어 주세요." }); root.insertBefore(noSave, root.firstChild); }
+      return false;
+    }
+  }
+  async function whole(f) { held++; try { return await f(); } finally { held--; } }
+  // 못 읽는 기록은 지우지 않고 따로 남겨 둠
+  function load() {
+    var raw = null, s; load.bad = false; try { raw = localStorage.getItem(KEY); if (!raw) return null; s = JSON.parse(raw); if (!s || s.v !== 1 || !s.cast || !s.cast.length) throw 0; s = C.fix(s); if (s.life) { DL.L.clean(s.life); } return s; }
+    catch (e) { load.bad = !!raw; if (raw) try { localStorage.setItem(KEY + "_bad", raw); } catch (e2) { /* 꽉 참 */ } return null; }
+  }
   function mission(k, n) { var d = S.day; if (d.d !== today()) newDay(); d.m[k] = (d.m[k] || 0) + (n || 1); }
 
   /* ---------- 소리 (직접 만든 짧은 소리 · 배경 멜로디) ---------- */
@@ -63,23 +79,32 @@
     for (k in extra || {}) if (extra[k] !== undefined) w[k] = extra[k];
     for (k in o || {}) q[k] = o[k];
     if (S && sc === "concert") q.group = S.cast.filter(function (x) { return x !== T(); }).map(function (x, i) { var l = look(x); l.pose = i % 2 ? "d2" : "d1"; l.pose2 = null; l.mic = 0; l.expr = "happy"; return l; });
+    if (w.mic && quiet()) { w.mic = 0; w.pose = "d1"; w.pose2 = "d2"; w.expr = "happy"; }
     view = { sc: sc, who: w, o: q }; cv.setAttribute("aria-label", "그림: " + sc);
   }
+  // 이야기에서 목을 쉬는 동안(7장): 노래하는 활동은 잠기고, 무대는 춤과 표정으로 채움 (후배는 그대로)
+  function zone() { return S && S.life && !S.cur ? DL.L.zone(S.life) : ""; }
+  function quiet() { var z = zone(); return z === "mute" || z === "soft"; }
+  var VOICE = { vocal: 1, tech: 1, prac: 1, busk: 1, cover: 1, tv: 1, record: 1, abroad: 1 };
+  function can(tr, a) { return C.open(tr, a) && !(quiet() && VOICE[a]); }
   function mood(tr) { return tr.stress > 75 ? ["tired", "sad"] : tr.throat < 30 ? ["sad", "shy"] : tr.stress > 50 ? ["calm", "stand"] : tr.bond > 60 ? ["happy", "wave"] : ["smile", "stand"]; }
   function room() { var m = mood(T()); if (C.ill(S, T())) show("room", { expr: "tired", pose: "shy", outfit: "pajama" }); else show("room", { expr: m[0], pose: m[1] }); }
   function fly(txt, bad) { var e = h("b", { class: bad ? "is-bad" : "", text: txt }); e.style.left = 8 + Math.random() * Math.max(6, 70 - txt.length * 5) + "%"; pop.appendChild(e); setTimeout(function () { e.remove(); }, 1300); }
-  function put() { var q = panel.dataset.v, v = arguments[0] && arguments[0].className === "tr__title" ? arguments[0].firstChild.textContent : ""; panel.dataset.v = v; root.classList.toggle("is-closet", v === "꾸미기방" || v === "포토카드 찍기"); root.classList.toggle("is-sheet", !!v && v !== "가게" && v !== "꾸미기방" && v !== "포토카드 찍기" && v !== "연습생 만들기" && v !== "새 후배 연습생"); if ((!v || v !== q) && root.getBoundingClientRect().top < -20) root.scrollIntoView({ block: "start" }); panel.textContent = ""; for (var i = 0; i < arguments.length; i++) if (arguments[i]) panel.appendChild(arguments[i]); panel.scrollTop = 0; }
+  function put() { var q = panel.dataset.v, v = arguments[0] && arguments[0].className === "tr__title" ? arguments[0].firstChild.textContent : ""; panel.dataset.v = v; root.classList.toggle("is-closet", v === "꾸미기방" || v === "포토카드 찍기"); root.classList.toggle("is-sheet", !!v && v !== "가게" && v !== "꾸미기방" && v !== "포토카드 찍기" && v !== "연습생 만들기" && v !== "새 후배 연습생" && v !== "포토카드" && v !== "이달의 코디 대결"); if ((!v || v !== q) && root.getBoundingClientRect().top < -20) root.scrollIntoView({ block: "start" }); panel.textContent = ""; for (var i = 0; i < arguments.length; i++) if (arguments[i]) panel.appendChild(arguments[i]); panel.scrollTop = 0; if (byKey) { var fb = panel.querySelector(".is-main:not([disabled]),.is-next,.is-choice:not([disabled])") || panel.querySelector("button:not([disabled])"); if (fb) fb.focus({ preventScroll: true }); } }
+  var byKey = false; document.addEventListener("keydown", function () { byKey = true; }, true); document.addEventListener("pointerdown", function () { byKey = false; }, true);
   function btn(txt, on, cls, dis) { return h("button", { type: "button", class: "tr__btn " + (cls || ""), disabled: dis ? true : null, on: function (e) { actx(); sfx("tap"); on(e); } }, typeof txt === "string" ? txt : txt); }
   function title(t, sub, back) { return h("div", { class: "tr__title" }, h("h2", { text: t }), sub ? h("p", { text: sub }) : null, back === false ? null : btn("닫기", back || home, "is-ghost")); }
 
   function bar(k, v, max, cls, n) { return h("div", { class: "tr__bar " + (cls || "") }, h("span", { text: n }), h("i", {}, h("em", { style: "width:" + C.clamp(v / max * 100, 0, 100) + "%" })), h("b", { text: num(v) })); }
+  function sound(on) { snd = on; try { localStorage.setItem("leesh_trainee_snd", snd ? "1" : "0"); } catch (e) { /* private */ } music(snd); }
+  function soundBtn() { return h("button", { type: "button", class: "tr__snd", "aria-pressed": snd ? "true" : "false", "aria-label": snd ? "소리 끄기" : "소리 켜기", text: snd ? "소리" : "무음", on: function (e) { actx(); sound(!snd); e.currentTarget.replaceWith(soundBtn()); } }); }
   function hud() {
     top.textContent = ""; side.textContent = "";
     if (!S) { root.classList.add("is-title"); return; }
     root.classList.remove("is-title");
     var tr = T(), R = D.rank(tr.rank);
     top.appendChild(h("div", { class: "tr__date" }, h("b", { text: pro() ? ["첫째 날", "둘째 날", "셋째 날"][S.story.day - 1] : "시즌 " + S.year + " · " + S.month + "월" }), h("span", { text: pro() ? "연습생이 되기까지" : "Lv." + tr.lv + " " + R.n }), S.boost ? h("em", { text: "부스터 " + S.boost + "달" }) : null));
-    top.appendChild(h("dl", {}, h("div", {}, h("dt", { text: "코인" }), h("dd", { text: num(S.coins) })), h("div", {}, h("dt", { text: "팬" }), h("dd", { text: num(tr.fan) }))));
+    top.appendChild(h("dl", {}, h("div", {}, h("dt", { text: "코인" }), h("dd", { text: num(S.coins) })), h("div", {}, h("dt", { text: "팬" }), h("dd", { text: num(tr.fan) })), soundBtn()));
     side.appendChild(h("div", { class: "tr__name" }, h("b", { text: tr.name }), h("span", { text: tr.team || (tr.nick && !tr.comp ? tr.nick : "") || (tr.comp ? D.COMP.filter(function (c) { return c.id === tr.comp; })[0].n : "이송희보컬레슨") })));
     side.appendChild(h("div", { class: "tr__state" }, bar("s", tr.stress, 100, tr.stress > 65 ? "is-red" : "is-pink", "스트레스"), bar("t", tr.throat, 100, tr.throat < 35 ? "is-red" : "is-blue", "목 상태"), bar("b", tr.bond, 100, "is-yellow", "믿음")));
     mini.textContent = ""; [["스트레스", tr.stress, tr.stress > 65 ? "is-red" : "is-pink"], ["목", tr.throat, tr.throat < 35 ? "is-red" : "is-blue"], ["믿음", tr.bond, "is-yellow"]].forEach(function (x) { mini.appendChild(bar("", x[1], 100, x[2], x[0])); });
@@ -95,7 +120,7 @@
       var p = h("p", { class: "tr__say" }), full = tx, i = 0, tm, tq, foot = h("div", { class: "tr__foot" }), box;
       function end() { clearInterval(tm); p.textContent = full; if (foot.childNodes.length) return; if (o.fx && o.fx.length) foot.appendChild(chips(o.fx));
         if (o.ch) { o.ch.forEach(function (c, n) { foot.appendChild(btn(c, function () { clearTimeout(tq); done(n); }, "is-choice")); });
-          if (o.sec) { var tb = h("i"); foot.insertBefore(h("div", { class: "tr__timer", role: "timer", "aria-label": o.sec + "초 안에 고르세요" }, tb), foot.firstChild); tb.style.animationDuration = o.sec + "s"; tq = setTimeout(function () { done(o.mute || 0); }, o.sec * 1000); } }
+          if (o.sec) { var tb = h("i"); foot.insertBefore(h("div", { class: "tr__timer", role: "timer", "aria-label": o.sec + "초 안에 고르세요" }, tb), foot.firstChild); var run = function () { clearTimeout(tq); tb.style.animation = "none"; if (document.hidden) return; void tb.offsetWidth; tb.style.animation = ""; tb.style.animationDuration = o.sec + "s"; tq = setTimeout(function () { document.removeEventListener("visibilitychange", run); if (box.isConnected) done(o.mute || 0); }, o.sec * 1000); }; document.addEventListener("visibilitychange", run); setTimeout(run, 0); } }
         else { var nx = btn(o.next || "다음", function () { done(0); }, "is-next"); foot.appendChild(nx); try { nx.focus({ preventScroll: true }); } catch (e) { nx.focus(); } } }
       box = h("div", { class: "tr__talk" }, who ? h("strong", { text: who === "me" ? T().name : ST.CAST[who] ? ST.CAST[who].n : who }) : null, p, foot);
       p.addEventListener("click", end); put(box);
@@ -110,7 +135,7 @@
     S = S || null; var old = load(); hud(); root.classList.add("is-title"); top.textContent = ""; side.textContent = "";
     view = { sc: "title", who: { girl: true, hair: "pony", color: "brown", outfit: "white", pose: "sing", expr: "sing", mic: 1, front: 1 }, o: { cast: [{ girl: false, hair: "comma", color: "black", outfit: "red", pose: "d2", mic: 0, front: 0, expr: "smile" }, { girl: false, hair: "wolf", color: "ash", outfit: "star", pose: "cheer", mic: 0, front: 0, expr: "happy" }, { girl: true, hair: "twin", color: "pink", outfit: "star", pose: "wave", mic: 0, front: 0, expr: "happy" }, { girl: true, hair: "bob", color: "honey", outfit: "red", pose: "hips", mic: 0, front: 0, expr: "smile" }] } };
     if (old) old.cast.slice(0, 1).forEach(function (x) { var l = look(x), k; for (k in l) view.who[k] = l[k]; delete view.who.outfit; });
-    put(h("div", { class: "tr__open" }, h("h1", {}, "아이돌 ", h("br"), "연습생 키우기"), h("p", { text: "당신은 트레이너. 한 달 일정을 짜서 연습생을 데뷔시키고, 월드 스타를 지나 끝없는 레전드로 키워 주세요." }),
+    put(h("div", { class: "tr__open" }, load.bad ? h("p", { class: "tr__warn", text: "지난 기록을 읽지 못했어요. 원래 기록은 이 기기에 따로 남겨 뒀으니 선생님께 알려 주세요." }) : null, h("h1", {}, "아이돌 ", h("br"), "연습생 키우기"), h("p", { text: "당신은 트레이너. 한 달 일정을 짜서 연습생을 데뷔시키고, 월드 스타를 지나 끝없는 레전드로 키워 주세요." }),
       h("div", { class: "tr__row" }, old ? btn("이어서 하기 · " + old.cast[old.cur].name + ", " + "시즌 " + old.year + " · " + old.month + "월", function () { S = old; music(true); start(); }, "is-main") : btn("시작하기", function () { music(true); create(true); }, "is-main"),
         old ? btn("처음부터 새로", function () { confirmBox("지금 키운 기록이 모두 지워져요. 정말 새로 시작할까요?", "새로 시작", function () { S = null; music(true); create(true); }, titleView); }, "is-ghost") : null,
         btn("게임하는 법", function () { howView(titleView); }))));
@@ -124,6 +149,7 @@
   }
   function confirmBox(tx, yes, go, back) { put(h("div", { class: "tr__talk" }, h("p", { class: "tr__say", text: tx }), h("div", { class: "tr__foot" }, btn(yes, go, "is-choice"), btn("아니요", back, "is-choice")))); }
 
+  function clean(t, n) { return Array.from((t || "").replace(/[\u00AD\u115F\u1160\u200B-\u200C\u200E-\u200F\u2060-\u206F\u3164\uFEFF\uFFA0]/g, "").replace(/\s+/g, " ").trim()).slice(0, n).join(""); } // 안 보이는 글자는 빼고, 글자 수로 셈
   function anyName(girl) { var used = S ? S.cast.map(function (t) { return t.name; }) : []; return D.NAMES[girl ? "girl" : "boy"].filter(function (n) { return used.indexOf(n) < 0; })[0] || "새싹"; }
   function create(first) {
     if (first) S = null;
@@ -132,13 +158,13 @@
     function seg(list, key, lab) { return h("fieldset", { class: "tr__seg" }, h("legend", { text: lab }), list.map(function (x) { return btn(x[1], function () { keep(); o[key] = x[0]; if (key === "girl") o.hair = D.HAIR[x[0] ? "girl" : "boy"][0][0]; draw(); }, "is-seg" + (o[key] === x[0] ? " is-on" : "")); })); }
     function keep() { if (nameIn) o.name = nameIn.value; }
     function draw() {
-      pic(); nameIn = h("input", { id: "trName", maxlength: 6, autocomplete: "off", placeholder: anyName(o.girl), value: o.name });
+      pic(); nameIn = h("input", { id: "trName", maxlength: 14, autocomplete: "off", placeholder: anyName(o.girl), value: o.name });
       var tal = D.TALENT.filter(function (x) { return x[0] === o.talent; })[0];
       put(title(first ? "연습생 만들기" : "새 후배 연습생", first ? "오늘 학원에 새 연습생이 찾아왔어요." : "선배가 있어서 더 빨리 자라요.", first ? titleView : home),
         h("div", { class: "tr__form" }, h("label", { for: "trName", text: "이름 (별명도 좋아요, 6글자까지)" }), nameIn,
           seg([[true, "여자"], [false, "남자"]], "girl", "연습생"), seg(D.HAIR[o.girl ? "girl" : "boy"], "hair", "머리 모양"), seg(D.COLOR, "color", "머리 색"), seg(D.FIRST, "set", "첫날 옷 (나중에 마음대로 바꿔요)"), seg(D.TALENT.map(function (x) { return [x[0], x[1]]; }), "talent", "타고난 재능"), h("p", { class: "tr__hint", text: tal[2] })),
         h("div", { class: "tr__sticky" }, btn("이 연습생으로 시작", function () {
-          keep(); o.name = (o.name || "").replace(/\s+/g, " ").trim() || anyName(o.girl);
+          keep(); o.name = clean(o.name, 6) || anyName(o.girl);
           var tr = C.trainee(o);
           if (first) { S = C.fresh(tr); newDay(); S.story = storyNew(); } else { S.cast.push(tr); S.cur = S.cast.length - 1; C.recMax(S, "cast", S.cast.length); }
           save(); if (first) storyRun(); else intro(first);
@@ -160,25 +186,27 @@
 
   /* ---------- 매일 ---------- */
   function dayGap(a, b) { var p = a.split("-"), q = b.split("-"); return Math.round((new Date(q[0], q[1] - 1, q[2]) - new Date(p[0], p[1] - 1, p[2])) / 864e5); }
-  function newDay() { var d = S.day, n = today(); if (d.d === n) return 0; if (d.d) C.newDays(S, dayGap(d.d, n) || 1); d.d = n; d.k = (d.k || 0) + 1; d.m = {}; d.got = {}; C.rec(S, "day"); return d.k; }
+  function newDay() { var d = S.day, n = today(), g = d.d ? dayGap(d.d, n) : 0; if (d.d === n) return 0; if (d.d && g > 0) C.newDays(S, g); d.d = d.top = n; if (g < 0) return 0; d.k = (d.k || 0) + 1; d.m = {}; d.got = {}; d.snack = 0; d.gift = d.k > 1 ? 1 : 0; C.rec(S, "day"); return d.k; }
   var MIS = [["month", "한 달 보내기 3번", 3, 60], ["stage", "무대 게임 1번", 1, 60], ["talk", "이야기 나누기 1번", 1, 40], ["coord", "코디 대결 나가기", 1, 50], ["trip", "버스킹 여행 1번", 1, 40], ["photo", "포토카드 찍기", 1, 30]];
+  var HI = ["다시 왔군요! {이} 기다리고 있었어요.", "어서 와요. 오늘도 문은 열려 있었어요.", "왔네요! 방금 물 끓였어요.", "딱 맞춰 왔어요. {이} 막 도착했거든요.", "반가워요. 어제보다 한 발짝만 더 가 볼까요?", "오늘도 왔네요. 이게 제일 어려운 일인데.", "어서 와요. {의} 신발이 벌써 현관에 있어요.", "좋은 날이에요. 목부터 천천히 풀고 시작해요."];
   async function start() {
     if (!S.story && S.cast.length) { S.story = storyNew(); S.story.day = 4; S.story.f = { keep: [], help: [], letter: "show" }; }
     if (S.story && S.story.day > 3 && !S.life) { S.life = DL.L.fresh(S.story.f); if (!S.story.f.hello) S.life.q.length = 1; }
-    hud(); room(); var k = newDay();
+    hud(); room(); newDay(); var k = S.day.k;
     if (pro()) return S.story.i > 0 && storyOpen() ? storyRun() : home();
-    if (k > 1) { var c = 40 + Math.min(k, 10) * 10; S.coins += c; save(); sfx("coin"); await say("원장님", "다시 왔군요! " + josa(T().name, "이가", "가") + " 기다리고 있었어요. 출석 선물이에요. 새 일정표도 있어요. 지금 " + S.tk + "장!", { fx: [["코인", c]] }); }
+    if (S.day.gift) { var c = 40 + Math.min(k, 10) * 10; S.day.gift = 0; S.coins += c; save(); sfx("coin"); await say("원장님", tx(HI[k % HI.length]) + " 출석 선물이에요. 일정표는 지금 " + S.tk + "장!", { fx: [["코인", c]] }); }
     home();
   }
 
   /* ---------- 집 (기본 화면) ---------- */
   function home() {
+    if (S.day.d && S.day.d !== today() || S.day.gift && !pro()) return start(); // 켜 둔 채 밤 12시를 넘긴 때
     if (pro()) return proHome();
     hud(); room(); save(); var tr = T(), R = D.rank(tr.rank), u = C.canUp(S, tr), best = Math.max.apply(null, D.CON.map(function (c) { return C.guess(tr, c.id); }));
-    var ill = C.ill(S, tr), tip = ill ? "아직 다 안 나았어요. " + (canRest() ? "‘오늘은 쉬기’를 누르거나 " : "") + "이번 달을 천천히 보내면 나아요." : tr.stress > 75 ? "많이 지쳐 보여요. 쉬는 날을 넣어 주세요." : tr.throat < 30 ? "목이 쉬었어요. 목 관리를 해 주세요." : u.fan && u.fresh && best >= C.PASS ? "지금이에요! " + R.up + "에 도전할 수 있어요." : !u.fan ? R.up + "까지 팬 " + num(u.need - tr.fan) + "명이 더 필요해요." : R.up + " 준비도 " + C.clamp(Math.round(best / C.PASS * 100), 0, 99) + "%";
+    var ill = C.ill(S, tr), tip = ill ? "아직 다 안 나았어요. " + (canRest() ? "‘오늘은 쉬기’를 누르거나 " : "") + "이번 달을 천천히 보내면 나아요." : tr.stress > 75 ? "많이 지쳐 보여요. 쉬는 날을 넣어 주세요." : tr.throat < 30 ? "목이 쉬었어요. 목 관리를 해 주세요." : quiet() ? "지금은 목을 쉬는 동안이에요. 춤 · 표정 · 가사를 키우기 좋은 때예요." : u.fan && u.fresh && best >= C.PASS ? (zone() === "away" && tr.rank < 2 ? "멀리 있어도 영상으로 " + R.up + "에 도전할 수 있어요." : "지금이에요! " + R.up + "에 도전할 수 있어요.") : !u.fan ? R.up + "까지 팬 " + num(u.need - tr.fan) + "명이 더 필요해요." : R.up + " 준비도 " + C.clamp(Math.round(best / C.PASS * 100), 0, 99) + "%";
     var mdone = MIS.filter(function (m) { return (S.day.m[m[0]] || 0) >= m[2] && !S.day.got[m[0]]; }).length;
     var alb = tr.rank >= 3, albOk = S.n - tr.album >= 3;
-    put(bubble(), h("p", { class: "tr__tip" + (ill ? " is-ill" : u.fan && u.fresh && best >= C.PASS ? " is-hot" : ""), text: tip }),
+    put(bubble(), h("p", { class: "tr__tip" + (ill ? " is-ill" : u.fan && u.fresh && best >= C.PASS && !quiet() ? " is-hot" : ""), text: tip }),
       h("div", { class: "tr__menu" },
         dailyBtn(),
         canRest() ? btn([h("b", { text: "오늘은 쉬기" }), h("small", { text: "푹 쉬고, 이야기는 내일 이어서" })], restDay, "is-wide is-rest") : null,
@@ -186,7 +214,7 @@
         btn([h("b", { text: "꾸미기" }), h("small", { text: S.coordN === S.n ? "옷 · 머리 · 화장" : "코디 대결 열림!" })], function () { closet(); }, "is-pinky"),
         btn([h("b", { text: tr.rank < 3 ? "오디션" : "큰 무대" }), h("small", { text: ill ? "다 나으면 볼 수 있어요" : R.up })], upView, u.fan && u.fresh && best >= C.PASS ? "is-hot" : "", ill),
         btn([h("b", { text: "대화하기" }), h("small", { text: tr.talked === S.n ? "이번 달 했어요" : "한 달에 한 번" })], talk, "", tr.talked === S.n),
-        alb ? btn([h("b", { text: "새 노래" }), h("small", { text: ill ? "다 나으면 낼 수 있어요" : albOk ? "지금 낼 수 있어요" : (3 - (S.n - tr.album)) + "달 뒤" })], albumView, albOk && !ill ? "is-hot" : "", !albOk || ill) : null,
+        alb ? btn([h("b", { text: "새 노래" }), h("small", { text: ill || quiet() ? "목이 나으면 낼 수 있어요" : albOk ? "지금 낼 수 있어요" : (3 - (S.n - tr.album)) + "달 뒤" })], albumView, albOk && !ill && !quiet() ? "is-hot" : "", !albOk || ill || quiet()) : null,
         btn([h("b", { text: "버스킹 여행" }), h("small", { text: ill ? "다 나으면 갈 수 있어요" : "별 " + C.tourStars(S) + " / " + D.CITY.length * 3 })], function () { tourView(); }, S.tk || ill ? "is-long" : "is-long is-hot", ill),
         btn([h("b", { text: "가게" }), h("small", { text: "간식 · 장비" })], function () { shop("snack"); }),
         btn([h("b", { text: "능력치" }), h("small", { text: "막대로 보기" })], statView, "tr__only"),
@@ -223,8 +251,8 @@
   function storyNew() { return { day: 1, i: 0, last: "", f: { keep: [] }, r: { moka: 0, kong: 0, zero: 0, haru: 0, boss: 0 }, t: { bold: 0, steady: 0, warm: 0 }, keep: [] }; }
   function storyOpen() { return S.story.last !== today(); }
   function bubble() {
-    if (!S.story) return null; var tr = T(), Q = S.story.t, top = topTrait(), L = ST.LINE[tr.stress > 70 ? "tired" : top]; if (!Q[top]) return null;
-    return h("p", { class: "tr__bubble" }, h("b", { text: tr.name }), " " + L[(S.n + new Date().getHours()) % L.length]);
+    if (!S.story) return null; var tr = T(), Q = S.story.t, top = topTrait(), L = ST.LINE[tr.stress > 70 ? "tired" : top]; if (!Q[top] && !S.cur) return null;
+    var d = dayGap("2026-1-1", today()); return h("p", { class: "tr__bubble" }, h("b", { text: tr.name }), " " + (S.cur ? DL.HOME.junior[d % DL.HOME.junior.length] : S.life ? DL.L.home(S.life, { top: top }, tr.stress > 70) : L[S.story.day % L.length]));
   }
   function topTrait() { var Q = S.story.t; return ["bold", "steady", "warm"].sort(function (a, b) { return Q[b] - Q[a]; })[0]; }
   function proHome() {
@@ -239,9 +267,9 @@
       demo ? h("div", { class: "tr__foot" }, op ? null : btn("미리보기: 내일이 됐다고 해 보기", function () { s.last = ""; C.newDays(S, 1); save(); home(); }, "is-ghost"), btn("미리보기: 2장으로 건너뛰기", skipChap, "is-ghost")) : null);
   }
   async function storyRun() {
-    var s = S.story, Y = ST.make(API); Y.set(s.f, T().name); var d = Y.DAY[s.day - 1];
+    S.cur = 0; var s = S.story, Y = ST.make(API); Y.set(s.f, T().name); var d = Y.DAY[s.day - 1];
     if (s.i === 0) { show("black", {}); await new Promise(function (k) { put(h("div", { class: "tr__chap" }, h("small", { text: "1장 · " + ["첫째 날", "둘째 날", "셋째 날"][s.day - 1] }), h("h2", { text: d.t }), btn("시작", k, "is-main"))); }); }
-    while (s.i < d.s.length) { await d.s[s.i](); s.i++; save(); }
+    while (s.i < d.s.length) { await whole(function () { return d.s[s.i](); }); s.i++; save(); }
     s.day++; s.i = 0; s.last = today(); C.rec(S, "story"); if (s.f.nick) T().nick = s.f.nick; if (s.f.key === "keep" && s.f.cry !== "key" && s.keep.indexOf("rabbit") < 0) s.keep.push("rabbit"); if (s.f.six === "haru" && s.keep.indexOf("cake") < 0) s.keep.push("cake"); if (s.f.zero === "duo" && s.keep.indexOf("pick") < 0) s.keep.push("pick");
     if (s.f.cry === "key") s.keep = s.keep.filter(function (x) { return x !== "rabbit"; });
     if (s.day > 3) { S.life = DL.L.fresh(s.f); S.life.last = today(); }
@@ -253,20 +281,22 @@
   function dailyOpen() { return !!(S.life && S.life.last !== today()); }
   function dailyBtn() {
     var l = S.life; if (!l) return null;
-    return dailyOpen() ? btn([h("b", { text: l.plan ? "오늘의 이야기 이어 보기" : "오늘의 이야기" }), h("small", { text: l.n + "일째 · 어제 고른 것이 돌아와요" })], dailyRun, "is-wide is-story is-main" + (canRest() ? " is-open" : "")) : l.restDay === today() ? btn([h("b", { text: "오늘은 푹 쉬는 날" }), h("small", { text: "그래도 이야기를 보고 싶으면 누르세요" })], function () { l.last = ""; dailyRun(); }, "is-wide is-story") : btn([h("b", { text: "오늘 이야기는 끝" }), h("small", { text: "내일 " + l.n + "일째 · " + nextTx(l) })], function () { diaryView(); }, "is-wide is-story");
+    return dailyOpen() ? btn([h("b", { text: l.plan && l.i ? "오늘의 이야기 이어 보기" : "오늘의 이야기" }), h("small", { text: l.n + "일째 · " + (l.plan ? "‘" + tx(DL.NODE[l.plan[Math.min(l.i, l.plan.length - 1)]].a) + "’" : "새로운 하루") + (S.cur ? " · " + S.cast[0].name : "") })], dailyRun, "is-wide is-story is-main" + (canRest() ? " is-open" : "")) : l.restDay === today() ? btn([h("b", { text: "오늘은 푹 쉬는 날" }), h("small", { text: "그래도 이야기를 보고 싶으면 누르세요" })], function () { l.last = ""; dailyRun(); }, "is-wide is-story") : btn([h("b", { text: "오늘 이야기는 끝" }), h("small", { text: "내일 " + l.n + "일째 · " + nextTx(l) })], function () { diaryView(); }, "is-wide is-story");
   }
   // 오늘은 쉬기 (원장님 2026-12-26 "오늘은 쉬기 이런 것도 있어?"): 하루 이야기를 통째로 내일로 미룸. 날짜(l.n)와 심어 둔 일은 그대로, 벌 없음
   function canRest() { var l = S.life; return dailyOpen() && l.restDay !== today() && !(l.plan && l.i > 0); }
   async function restDay() {
+    if (S.cur) { S.cur = 0; hud(); }
     var l = S.life, R = DL.REST[(l.rests || 0) % DL.REST.length]; l.rests = (l.rests || 0) + 1; l.restDay = l.last = today();
     var was = C.ill(S, T()), got = C.fx(S, T(), { t: 25, s: -25 }); if (was) T().sick = -1; save(); hud(); sfx("up"); show(R[0], { expr: R[1], pose: "stand" });
     await say("", tx(R[2]), { fx: got }); await say("me", was ? "푹 쉬었더니 다 나았어요! 이제 다시 노래할 수 있어요." : R[3]); home();
   }
-  function nextTx(l) { var q = l.q.filter(function (x) { return x[1] <= l.n; })[0], id = q && DL.L.real(q[0], DL.L.ctx(S, topTrait())); return id && DL.NODE[id] ? "‘" + tx(DL.NODE[id].a) + "’" : "새로운 일이 생겨요"; }
-  function tx(t) { return DL.fill(t, T().name, S.life.v, josa); }
+  function nextTx(l) { if (l.plan) return "‘" + tx(DL.NODE[l.plan[0]].a) + "’"; var q = l.q.filter(function (x) { return x[1] <= l.n; })[0], id = q && DL.L.real(q[0], DL.L.ctx(S, topTrait())); return id && DL.NODE[id] ? "‘" + tx(DL.NODE[id].a) + "’" : "새로운 일이 생겨요"; }
+  function tx(t) { return DL.fill(t, S.cast[0].name, S.life.v, josa); }
   function tomorrow() { S.life.last = ""; if (S.life.restDay) S.life.restDay = "-"; S.day.d = ""; C.newDays(S, 1); newDay(); save(); home(); }
   // 미리보기 전용: 다음 장 첫날까지 아무거나 골랐다고 치고 건너뜀 (고른 것 일기도 그대로 쌓임)
   function skipChap() {
+    S.cur = 0;
     if (!S.life) { // 첫 사흘도 건너뜀
       var s0 = S.story, pick = function (a) { return a[Math.floor(Math.random() * a.length)]; }, F0 = { hello: ["in", "sing", "open"], letter: ["show", "me", "duel"], kong: ["together", "secret", "alone"], six: ["haru", "prac", "both"], cry: ["knock", "water", "pass", "key"], zero: ["duo", "wait", "push"] }, g;
       for (g in F0) if (!s0.f[g]) s0.f[g] = pick(F0[g]); s0.day = 4; s0.i = 0; s0.last = today(); S.life = DL.L.fresh(s0.f);
@@ -277,20 +307,21 @@
       for (m in e.m || {}) S.story.r[m] = (S.story.r[m] || 0) + e.m[m]; if (e.t) S.story.t[e.t]++; LL.choose(l, x, id, k);
       if (e.game) l.v[e.game[3]] = .4 + R() * .6; if (e.act) e.act(x); if (e.badge) T().nick = LL.nick(e.badge, x.v, topTrait());
     }
-    while (!l.q.some(function (q) { return q[0] === goal && q[1] <= l.n; })) { (l.plan || LL.plan(l, LL.ctx(S, topTrait()))).slice(l.i).forEach(one); var n = DL.NIGHT[Math.floor(R() * 4)][0]; l.h[n]++; l.night = n; l.n++; l.plan = null; l.i = 0; l.from = {}; }
+    while (!l.q.some(function (q) { return q[0] === goal && q[1] <= l.n; })) { (l.plan || LL.plan(l, LL.ctx(S, topTrait()))).slice(l.i).forEach(one); var Ns = LL.nights(l, x), n = Ns[Math.floor(R() * Ns.length)][0]; l.h[n]++; l.night = n; l.n++; l.plan = null; l.i = 0; l.from = {}; }
     l.last = ""; save(); dailyRun();
   }
   function again() { S = C.fix(JSON.parse(localStorage.getItem(KEY + "_day"))); save(); dailyRun(); }
   function chapCard(sm, big, p, b, cls) { return new Promise(function (k) { put(h("div", { class: "tr__chap " + (cls || "") }, h("small", { text: sm }), big ? h("h2", { text: big }) : null, p ? h("p", { text: p }) : null, btn(b || "다음", k, "is-main"))); }); }
   // 왜 이 일이 생겼는지: 예전에 고른 것을 보여 줌
   function because(from) {
-    if (typeof from === "number") { var g = from > 0 && DL.L.at(S.life, from); return g ? [(S.life.n - g.n === 1 ? "어제" : S.life.n - g.n + "일 전에"), tx(DL.NODE[g.id].c[g.k][0]), 1] : null; }
-    var k = from.slice(2), q; if (from[0] === "h") { q = DL.NIGHT.filter(function (x) { return x[0] === k; })[0]; return ["밤마다 " + S.life.h[k] + "번", q[1], 1]; }
-    if (from[0] === "r") return ["그동안", ST.CAST[k].n + (S.story.r[k] > 0 ? "에게 마음을 많이 줬어요" : "의 마음을 여러 번 지나쳤어요"), 0];
-    q = ST.RECAP.filter(function (x) { return x[0] === k; })[0]; return q[2][S.story.f[k]] ? ["첫 사흘에", q[1] + ", " + q[2][S.story.f[k]], 0] : null;
+    if (typeof from === "number") { var g = from > 0 && DL.L.at(S.life, from); return g ? [(S.life.n - g.n === 1 ? "어제" : S.life.n - g.n + "일 전에"), tx(DL.NODE[g.id].c[g.k][0]), DL.L.same(g) ? 2 : 1, tx(DL.NODE[g.id].a)] : null; }
+    var k = from.slice(2), q; if (from[0] === "h") { q = DL.NIGHT.filter(function (x) { return x[0] === k; })[0]; return ["지금까지 " + S.life.h[k] + "번이나", q[1], 1]; }
+    if (from[0] === "r") return ["그동안", ST.CAST[k].n + (S.story.r[k] > 0 ? "에게 마음을 많이 줬어요" : "의 마음을 여러 번 지나쳤어요"), 3];
+    q = ST.RECAP.filter(function (x) { return x[0] === k; })[0]; return q[2][S.story.f[k]] ? ["첫 사흘에", q[1] + ", " + q[2][S.story.f[k]], 4] : null;
   }
   function becauseTx(b) { // 따옴표 안의 마지막 글자로 을/를을 고름
-    var q = /^“[^”]*”$/.test(b[1]) ? b[1] : "‘" + b[1] + "’", w = b[1].replace(/[^가-힣]/g, "") || "것";
+    if (b[2] === 3) return b[0] + " " + b[1] + ". 그래서…"; if (b[2] === 4) return b[0] + " 이런 일이 있었어요. ‘" + b[1] + "’"; if (b[2] === 2) return b[0].replace(/ 전에$/, " 전") + " ‘" + b[3] + "’에서 이어지는 이야기";
+    var q = /^[“‘][^”’]*[”’]$/.test(b[1]) ? b[1] : "‘" + b[1] + "’", w = b[1].replace(/[^가-힣]/g, "") || "것";
     return b[0] + " " + q + (b[2] ? josa(w, "을", "를").slice(-1) + " 골랐어요. 그래서…" : ". 그래서…");
   }
   function deep(a) { return typeof a === "string" ? tx(a) : Array.isArray(a) ? a.map(deep) : a; } // 메시지 · 댓글 안의 이름 자리까지 채움
@@ -303,22 +334,24 @@
   }
   function whyView(x) { return new Promise(function (d) { put(h("div", { class: "tr__recap" }, h("h2", { text: "그날의 무대를 만든 것" }), h("dl", {}, (x.v.why || []).map(function (w) { return h("div", {}, h("dt", { text: w[0] }), h("dd", { text: (w[1] > 0 ? "+" : "−") + Math.abs(w[1]) })); }), h("div", {}, h("dt", { text: "노래 실력과 합친 점수" }), h("dd", { text: x.v.score + "점" }))), h("p", { class: "tr__hint", text: x.v.whyT || "한 달 동안 고른 것들이에요. 다르게 골랐다면 점수도, 결과도 달라졌어요." }), btn("다음", d, "is-main"))); }); }
   async function dailyRun() {
+    if (S.cur) { S.cur = 0; hud(); }
     var l = S.life, LL = DL.L, x = LL.ctx(S, topTrait()), i, k;
-    if (!l.plan) { l.plan = LL.plan(l, x); l.i = 0; save(); if (demo) try { localStorage.setItem(KEY + "_day", JSON.stringify(S)); } catch (e) { } }
+    if (!l.plan) { l.plan = LL.plan(l, x); l.i = 0; save(); }
+    if (l.i === 0) { if (demo) try { localStorage.setItem(KEY + "_day", JSON.stringify(S)); } catch (e) { } }
     if (l.i === 0) {
       show("black", {}); await chapCard(LL.chap(l) + " · " + l.n + "일째", tx(DL.NODE[l.plan[0]].a), "", "시작");
       if (l.restDay && l.restDay !== today()) { l.restDay = ""; show("room", { expr: "happy", pose: "stand" }); await say("", "하루 푹 쉬고 났더니 몸이 가볍다. 미뤄 둔 이야기가 그 자리에서 기다리고 있었다."); }
-      else if (l.night) { var top = topTrait(), M = DL.MORN[l.night]; show("room", { expr: l.night === "late" ? "tired" : "smile", pose: "stand" }); await say("", M[(l.h[l.night] - 1) % M.length]); await say("me", DL.SAY[l.night][top]); }
+      else if (l.night) { var M = LL.morn(l, x); show("room", { expr: "smile", pose: "stand" }); await say("", tx(M[0])); await say("me", tx(M[1])); }
     }
-    while (l.i < l.plan.length) { await scene1(l.plan[l.i], x); l.i++; x = LL.ctx(S, topTrait()); save(); }
+    while (l.i < l.plan.length) { await whole(function () { return scene1(l.plan[l.i], x); }); l.i++; x = LL.ctx(S, topTrait()); save(); }
     // 자기 전에 하나
-    show("room", { expr: "calm", pose: "stand" }, { night: 1 });
-    i = await say("", "하루가 끝나 간다. 자기 전에 딱 하나만 할 수 있다. (내일 아침이 달라져요)", { ch: DL.NIGHT.map(function (q) { return q[1] + (l.h[q[0]] ? " · " + l.h[q[0]] + "번째" : ""); }) });
-    k = DL.NIGHT[i]; remember({ t: k[2], r: k[0] === "call" ? { haru: 1 } : null }); l.h[k[0]]++; l.night = k[0]; var got = C.fx(S, T(), k[3]); hud(); sfx("up");
+    var Ni = LL.nights(l, x, T().throat < 20); show("room", { expr: "calm", pose: "stand" }, { night: 1 });
+    i = await say("", ["밤이 됐다.", "창밖이 까맣다.", "가로등이 켜졌다.", "하루가 다 갔다.", "동네가 조용해졌다."][l.n % 5] + " 자기 전에 딱 하나만 할 수 있다. (내일 아침이 달라져요)", { ch: Ni.map(function (q) { return q[1] + (l.h[q[0]] ? " · " + (l.h[q[0]] + 1) + "번째" : ""); }) });
+    k = Ni[i]; remember({ t: k[2], r: k[0] === "call" ? { haru: 1 } : null }); l.h[k[0]]++; l.night = k[0]; var got = C.fx(S, T(), k[3]); hud(); sfx("up");
     var mine = l.log.filter(function (g) { return g.n === l.n; }), soon = l.q.filter(function (q) { return q[1] <= l.n + 1; }).length, later = l.q.length - soon, fx2 = chips(got);
-    l.n++; l.last = today(); l.plan = null; l.i = 0; l.from = {}; C.rec(S, "story"); save(); show("black", {}); sfx("coin");
+    l.n++; l.last = today(); l.i = 0; l.from = {}; l.plan = LL.plan(l, LL.ctx(S, topTrait())); C.rec(S, "story"); save(); // 내일 이야기를 미리 정해 두고 제목으로 예고 show("black", {}); sfx("coin");
     await new Promise(function (d) { put(h("div", { class: "tr__recap" }, h("h2", { text: "오늘 고른 것" }), h("dl", {}, mine.map(function (g) { return h("div", {}, h("dt", { text: tx(DL.NODE[g.id].a) }), h("dd", { text: tx(DL.NODE[g.id].c[g.k][0]) })); }), h("div", {}, h("dt", { text: "자기 전에" }), h("dd", { text: k[1] }))), fx2,
-      h("p", { class: "tr__say", text: (soon ? "내일 돌아오는 일 " + soon + "개" : "내일은 새로운 일이 생겨요") + (later ? "\n며칠 뒤에 돌아오는 일 " + later + "개" : "") }), h("p", { class: "tr__tip", text: "내일: " + nextTx(l) }), btn("잘 자요", d, "is-main"))); });
+      h("p", { class: "tr__say", text: soon + later ? "지금까지 고른 것 가운데 " + (soon + later) + "개가 곧 이야기로 돌아와요." : "오늘은 여기까지. 푹 자요!" }), h("p", { class: "tr__tip", text: "내일: " + nextTx(l) }), btn("잘 자요", d, "is-main"))); });
     room(); await lvCheck(); home();
   }
   async function scene1(id, x) {
@@ -339,13 +372,13 @@
     if (e.act) { for (g in r1) r0[g] = r1[g]; e.act(x); for (g in r1) if (r1[g] !== r0[g]) { dr[g] = r1[g] - r0[g]; r1[g] = r0[g]; } remember({ r: dr }); }
     var fx = e.fx ? C.fx(S, T(), e.fx) : null; hud(); view.who.expr = e.fx && (e.fx.conf < 0 || e.fx.s > 7) ? "tired" : e.t ? "smile" : view.who.expr;
     await lines(Q.c[i][2], x, fx);
-    if (e.badge) { T().nick = DL.L.nick(e.badge, x.v, topTrait()); await chapCard(e.badge + "장 ‘" + DL.CHAP[e.badge - 1] + "’이 끝났어요. 새 별명", "“" + T().nick + "”", "고른 길과 가장 많이 보인 모습으로 정해졌어요." + (e.badge < 12 ? " 다음 장: " + DL.CHAP[e.badge] : " 이야기는 두 번째 해로 이어져요."), "다음", "is-badge"); await diaryView(1); }
+    if (e.badge) { T().nick = DL.L.nick(e.badge, x.v, topTrait()); await chapCard(e.badge + "장 " + josa("‘" + DL.CHAP[e.badge - 1] + "’", "이", "가") + " 끝났어요. 새 별명", "“" + T().nick + "”", "고른 길과 가장 많이 보인 모습으로 정해졌어요." + (e.badge < 12 ? " 다음 장: " + DL.CHAP[e.badge] : " 이야기는 두 번째 해로 이어져요."), "다음", "is-badge"); await diaryView(1); }
   }
   // 고른 것 일기: 무엇을 골라서 무엇이 생겼는지, 안 가 본 갈래가 몇 개인지
   function diaryView(wait1) {
-    var l = S.life, F = DL.L.forks(l), Y = l.log.filter(function (g) { return !wait1 || g.n > l.n - 30; }).reverse().slice(0, 60);
+    var l = S.life, F = DL.L.forks(l), Y = l.log.filter(function (g) { return !wait1 || g.n > l.n - 31 && /^(sp|c\d)/.test(g.id); }).reverse().slice(0, wait1 ? 7 : 60);
     return new Promise(function (d) {
-      put(wait1 ? h("div", { class: "tr__title" }, h("h2", { text: "이번 장에서 고른 것" })) : title("고른 것 일기", "고른 것마다 다음 이야기가 달라져요. 지금까지 본 갈래 " + F[0] + "개, 아직 못 본 갈래 " + (F[1] - F[0]) + "개"),
+      put(wait1 ? h("div", { class: "tr__title" }, h("h2", { text: "이번 장의 큰 갈림길" }), h("p", { text: "나머지는 ‘고른 것 일기’에서 볼 수 있어요." })) : title("고른 것 일기", "고른 것마다 다음 이야기가 달라져요. 지금까지 본 갈래 " + F[0] + "개, 아직 못 본 갈래 " + (F[1] - F[0]) + "개"),
         Y.length ? h("ol", { class: "tr__diary" }, Y.map(function (g) { var Q = DL.NODE[g.id], b = typeof g.from === "number" ? g.from > 0 && DL.L.at(l, g.from) : null, no = Q.c.filter(function (c, n) { return n !== g.k; }).map(function (c) { return tx(c[0]); });
           return h("li", {}, h("small", { text: g.n + "일째" + (b ? " · " + b.n + "일째에 고른 것 때문에" : "") }), h("b", { text: tx(Q.a) }), h("p", { text: tx(Q.c[g.k][0]) }), h("span", { text: "안 고른 길: " + no.join(" / ") })); })) : h("p", { class: "tr__hint", text: "아직 고른 것이 없어요. ‘오늘의 이야기’를 시작해 보세요." }),
         h("div", { class: "tr__foot" }, btn(wait1 ? "다음" : "방으로", wait1 ? d : home, "is-main")));
@@ -389,31 +422,35 @@
   /* ---------- 일정 ---------- */
   function plan() {
     if (S.tk < 1) return restView();
-    var tr = T(), sel = plan.keep && plan.n === S.cur ? plan.keep.filter(function (a) { return a !== "sick" && C.open(tr, a); }) : [], cat = 0, ill = C.ill(S, tr);
+    var tr = T(), sel = plan.keep && plan.n === S.cur ? plan.keep.filter(function (a) { return a !== "sick" && can(tr, a); }) : [], cat = 0, ill = C.ill(S, tr);
     if (ill) sel = ["sick"].concat(sel.slice(-2));
     if (sel.length === 3 && !afford(sel)) sel = ill ? ["sick"] : [];
-    function sum(L) { return L.reduce(function (a, x) { return a + Math.min(0, C.cost(tr, x)); }, 0); }
+    var at = sel.length > 2 ? (ill ? 1 : 0) : sel.length; // 지금 채울 칸
+    function sum(L) { return L.filter(Boolean).reduce(function (a, x) { return a + Math.min(0, C.cost(tr, x)); }, 0); }
     function afford(L) { return S.coins + sum(L) >= 0; }
     function draw() {
+      if (at > 2 || (ill && at === 0)) at = ill ? 1 : 0;
       var ids = Object.keys(D.ACTS).filter(function (a) { return D.ACTS[a].cat === cat; });
-      var s2 = sel.reduce(function (a, x) { return a + D.ACTS[x].s; }, 0), t2 = sel.reduce(function (a, x) { return a + D.ACTS[x].t; }, 0);
-      put(title(S.month + "월 일정", "일정표 " + S.tk + "장 · 코인 " + num(S.coins + sum(sel)) + " 남아요"),
+      var full3 = sel[0] && sel[1] && sel[2], F2 = sel.filter(Boolean), s2 = F2.reduce(function (a, x) { return a + D.ACTS[x].s; }, 0), t2 = F2.reduce(function (a, x) { return a + D.ACTS[x].t; }, 0);
+      put(title(S.month + "월 일정", "일정표 " + S.tk + "장 · 코인 " + num(S.coins + sum(sel)) + " 남아요 · " + (quiet() ? "목을 쉬는 동안에는 노래 대신 다른 것을 해요" : zone() === "away" ? "떠나 있는 동안 레슨은 화상으로 해요" : "칸을 누르고 활동을 고르면 바뀌어요")),
         h("div", { class: "tr__tabs", role: "group", "aria-label": "활동 종류" }, D.CATS.map(function (n, i) { return btn(n, function () { cat = i; draw(); }, "is-seg" + (cat === i ? " is-on" : "")); })),
         h("div", { class: "tr__acts" }, ids.map(function (a) {
-          var x = D.ACTS[a], open = C.open(tr, a), c = C.cost(tr, a), ups = Object.keys(x.g).sort(function (p, q) { return x.g[q] - x.g[p]; }).slice(0, 3).map(function (k) { return C.NAME[k]; }).join(" · ");
-          if (x.f) ups = "팬" + (ups ? " · " + ups : ""); if (x.rest) ups = "스트레스 −" + -x.s + (x.t > 0 ? " · 목 +" + x.t : "");
-          return btn([h("b", { text: x.n }), h("small", { text: open ? ups : D.rank(x.r).n + "부터" }), h("em", { class: c < 0 ? "is-pay" : c > 0 ? "is-get" : "", text: c ? (c > 0 ? "+" : "−") + num(Math.abs(c)) : "무료" })], function () { if (sel.length < 3) sel.push(a); else sel[2] = a; draw(); }, "is-act", !open || !afford(sel.slice(0, 2).concat(a)));
+          var x = D.ACTS[a], open = can(tr, a), c = C.cost(tr, a), ups = Object.keys(x.g).sort(function (p, q) { return x.g[q] - x.g[p]; }).slice(0, 3).map(function (k) { return C.NAME[k]; }).join(" · ");
+          if (x.f) ups = "팬" + (ups ? " · " + ups : ""); if (x.rest) ups = "스트레스 −" + -x.s + (x.t > 0 ? " · 목 +" + x.t : ""); else if (open) ups += " (스트레스 " + (x.s > 0 ? "+" : "") + x.s + (x.t < 0 ? " · 목 " + x.t : "") + ")";
+          return btn([h("b", { text: x.n }), h("small", { text: open ? ups : C.open(tr, a) ? "목이 나으면 할 수 있어요" : D.rank(x.r).n + "부터" }), h("em", { class: c < 0 ? "is-pay" : c > 0 ? "is-get" : "", text: c ? (c > 0 ? "+" : "−") + num(Math.abs(c)) : "무료" })], function () { sel[at] = a; at = [0, 1, 2].filter(function (i) { return !sel[i]; })[0]; if (at === undefined) at = 3; draw(); }, "is-act" + (sel[at] === a ? " is-on" : ""), !open || !afford(sel.map(function (q, i) { return i === at ? null : q; }).concat(a)));
         })),
-        h("div", { class: "tr__sticky" }, h("div", { class: "tr__slots" }, [0, 1, 2].map(function (i) { return btn([h("small", { text: ["초순", "중순", "하순"][i] }), h("b", { text: sel[i] ? D.ACTS[sel[i]].n : "비었어요" })], function () { if (sel[i]) { sel.splice(i, 1); draw(); } }, "is-slot" + (sel[i] ? " is-on" : ""), !sel[i] || sel[i] === "sick"); })),
+        h("div", { class: "tr__sticky" }, h("div", { class: "tr__slots" }, [0, 1, 2].map(function (i) { return btn([h("small", { text: ["초순", "중순", "하순"][i] }), h("b", { text: sel[i] ? D.ACTS[sel[i]].n : "비었어요" })], function () { at = i; draw(); }, "is-slot" + (sel[i] ? " is-on" : "") + (at === i ? " is-now" : ""), sel[i] === "sick"); })),
           h("p", { class: "tr__fore", text: "이대로면 스트레스 " + C.clamp(Math.round(tr.stress + s2), 0, 100) + " · 목 상태 " + C.clamp(Math.round(tr.throat + t2), 0, 100) }),
           tr.stress + s2 >= C.illAt.s - 8 || tr.throat + t2 <= C.illAt.t + 5 ? h("p", { class: "tr__fore is-warn", text: "이대로면 앓아누울 수 있어요. " + (tr.stress + s2 >= C.illAt.s - 8 ? "‘휴식’을" : "‘목 관리’를") + " 한 칸 넣어 주세요." }) : null,
-          btn("이 일정으로 한 달 보내기", function () { plan.keep = sel.slice(); plan.n = S.cur; month(sel); }, "is-main", sel.length < 3)));
+          full3 ? (function () { var U = { last: tr.last, same: tr.same }, bad = [], good = 0; sel.forEach(function (a) { var w = C.flow(U, a); if (w.n) bad.push(D.ACTS[a].n); if (w.m > 1) good = 1; U.last = a; U.same = w.n; }); return bad.length || good ? h("p", { class: "tr__fore", text: (bad.length ? josa("‘" + bad[0] + "’", "이", "가") + " 이어져서 조금 덜 늘어요. " : "") + (good ? "쉬고 난 다음 칸은 더 잘 늘어요." : "") }) : null; })() : null,
+          btn("이 일정으로 한 달 보내기", function () { plan.keep = sel.slice(); plan.n = S.cur; month(sel); }, "is-main", !full3)));
     }
     draw();
   }
 
   var fast = false;
-  async function month(sel) {
+  function month(sel) { return whole(function () { return month1(sel); }).then(function (s) { save(); return monthEnd(s); }); }
+  async function month1(sel) {
     S.tk--; var tr = T(), tot = {}, before = {}; C.KEYS.forEach(function (k) { before[k] = tr.st[k]; }); var fan0 = tr.fan, coin0 = S.coins;
     for (var i = 0; i < 3; i++) {
       var id = sel[i], a = D.ACTS[id], okN = 0, skip = false; C.begin(S, tr, id);
@@ -436,8 +473,11 @@
     if (S.month === 8) await holiday(); else if (!fell && Math.random() < .55) { var e = C.event(S, tr); if (e) await event(e); }
     if (S.month % 3 === 0 && S.n > 0 && !fell) await evaluation();
     if (S.month === 12) await yearCard();
-    C.next(S); mission("month"); save(); hud(); room(); await lvCheck();
-    if (S.month === 1) { S.coins += 80; await say("원장님", "시즌 " + S.year + "이 시작됐어요! 올해도 끝까지 함께 가요.", { fx: [["코인", 80]] }); }
+    C.next(S); mission("month"); if (S.month === 1) S.coins += 80;
+  }
+  async function monthEnd() {
+    hud(); room(); await lvCheck();
+    if (S.month === 1) { await say("원장님", josa("시즌 " + S.year, "이", "가") + " 시작됐어요! 올해도 끝까지 함께 가요.", { fx: [["코인", 80]] }); }
     home();
   }
   async function illness(f) {
@@ -459,7 +499,7 @@
   }
   async function talk() {
     var tr = T(), m = mood(tr); tr.talked = S.n; C.rec(S, "talk"); mission("talk"); show("room", { expr: m[0], pose: m[1] });
-    var open = tr.stress > 60 ? ["요즘 자꾸 한숨이 나와요…", "잠을 자도 피곤해요."] : tr.bond > 60 ? ["선생님이랑 얘기하면 힘이 나요!", "저 오늘 하고 싶은 말 진짜 많아요."] : ["앗, 선생님! 무슨 일이에요?", "오늘 연습 어땠냐고요? 음…"];
+    var open = quiet() ? ["(칠판을 든다) ‘무슨 일이에요?’", "(칠판을 든다) ‘오늘은 제가 듣는 날이에요.’"] : tr.stress > 60 ? ["요즘 자꾸 한숨이 나와요…", "잠을 자도 피곤해요."] : tr.bond > 60 ? ["선생님이랑 얘기하면 힘이 나요!", "저 오늘 하고 싶은 말 진짜 많아요."] : ["앗, 선생님! 무슨 일이에요?", "오늘 연습 어땠냐고요? 음…"];
     var n = await say("me", C.pick(open), { ch: ["요즘 정말 잘하고 있어!", "오늘은 네 이야기를 들려줘", "기본을 잊지 말자"] });
     var R = [["칭찬을 들으니 어깨가 으쓱해졌어요.", { conf: 6, s: -10, b: 4 }], ["한참 이야기하고 나니 마음이 가벼워졌어요.", { s: -16, b: 8 }], ["고개를 끄덕이며 수첩에 적었어요.", { base: 5, kind: 6, s: 3, b: 1 }]][n];
     view.who.expr = "happy"; view.who.pose = "wave"; sfx("up"); await say("", R[0], { fx: C.fx(S, tr, R[1]) }); home();
@@ -468,7 +508,7 @@
   /* ---------- 무대 게임: 음표가 동그라미에 올 때 누르기 / 마이크로 음 맞추기 ---------- */
   function playPick(sub, lv) {
     return new Promise(function (done) {
-      var mic = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && !root.hasAttribute("data-nomic");
+      var mic = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && !root.hasAttribute("data-nomic") && !quiet();
       put(h("div", { class: "tr__talk" }, h("strong", { text: "무대에 서기 직전!" }), h("p", { class: "tr__say", text: sub + " 박자 게임은 세 단계 중에 골라요." }), h("div", { class: "tr__foot" },
         modeRow(lv === undefined ? T().rank + 1 : lv, function (m) { rhythm(lv, 0, m).then(done); }),
         mic ? btn("마이크로 직접 불러 주기", function () { voice().then(function (v) { if (v < 0) rhythm(lv, 0, S.mode || "mid").then(done); else done(v); }); }, "is-choice") : null,
@@ -519,7 +559,8 @@
       function key(e) { var i = KEYS[e.code]; if (i === undefined) return; e.preventDefault(); if (e.type === "keyup") rel(i); else if (!e.repeat) down(i); }
       document.addEventListener("keydown", key); document.addEventListener("keyup", key);
       put(h("div", { class: "tr__run is-beat" }, h("p", { class: "tr__beatlv", text: C.MODE[mode][0] + " " + lvTx(lv) }), msg, c, keys));
-      keys.scrollIntoView({ block: "nearest" });
+      keys.scrollIntoView({ block: "nearest" }); var fitK = function () { if (!keys.isConnected) return removeEventListener("resize", fitK); setTimeout(function () { keys.scrollIntoView({ block: "nearest" }); }, 60); }; addEventListener("resize", fitK);
+      addEventListener("blur", function () { [0, 1, 2].forEach(rel); }, { once: true });
       function go(now) {
         if (start === undefined) { start = now; prev = now; } if (now - prev > 400) start += now - prev; // 다른 앱에 다녀오면 그 자리에서 이어서
         var dt = Math.min(.05, (now - prev) / 1000); prev = now; t = (now - start) / 1000;
@@ -582,7 +623,8 @@
     sfx(r.place <= 3 ? "big" : "ok"); show(r.place <= 3 ? "party" : "stage", { expr: r.place <= 3 ? "happy" : "fire", pose: r.place <= 3 ? "cheer" : "fight" });
     var fx = C.fx(S, tr, r.place <= 3 ? { conf: 6, s: -8, b: 3, f: 12 } : { base: 4, conf: 2 }); fx.push(["코인", r.coin]);
     var low = ["기본기", "보컬 테크닉", "액팅", "스타일링"][r.four.indexOf(Math.min.apply(null, r.four))];
-    await say("원장님", "8명 가운데 " + r.place + "등이에요! " + C.pick(D.PRAISE) + " 다음에는 " + low + "부터 채워 봐요.", { fx: fx });
+    var was = tr.evl, dif = was && was.r === tr.rank ? r.total - was.t : null; tr.evl = { t: r.total, r: tr.rank };
+    await say("원장님", "8명 가운데 " + r.place + "등이에요! " + (dif === null ? (was ? "등급이 올라서 이제 더 높은 기준으로 봐요. " + r.total + "점부터 다시 시작이에요." : C.pick(D.PRAISE)) : dif > 0 ? "지난번보다 " + dif + "점 올랐어요!" : dif === 0 ? "지난번과 같은 점수예요. 꾸준히 지키는 것도 실력이에요." : "지난번보다 " + -dif + "점 낮지만 괜찮아요. 그날 컨디션도 점수에 들어가요.") + " 다음에는 " + low + "부터 채워 봐요.", { fx: fx });
   }
   async function tally(rows, max, lab, tot) {
     var L = rows.map(function (r) { return h("li", {}, h("span", { text: r[0] }), h("i", {}, h("em", { style: "width:0" })), h("b", { text: "" })); }), sum = h("p", { class: "tr__total" }), nx = h("div", { class: "tr__foot" });
@@ -596,7 +638,7 @@
   function restView() {
     show("sleep", {}); put(title("오늘 일정표를 다 썼어요", "내일 " + D.DAY + "장이 새로 생겨요. 못 온 날 것은 " + D.KEEP + "장까지 모여요."),
       h("p", { text: "일정표 없이도 할 수 있는 일이 많아요." }),
-      h("div", { class: "tr__menu" }, btn([h("b", { text: "버스킹 여행" }), h("small", { text: "별 모으기" })], function () { tourView(); }, "is-hot is-long"),
+      h("div", { class: "tr__menu" }, btn([h("b", { text: "버스킹 여행" }), h("small", { text: C.ill(S, T()) ? "다 나으면 갈 수 있어요" : "별 모으기" })], function () { tourView(); }, "is-hot is-long", C.ill(S, T())),
         btn([h("b", { text: "꾸미기" }), h("small", { text: S.coordN === S.n ? "새 코디 짜기" : "코디 대결" })], function () { closet(); }, "is-pinky"),
         btn([h("b", { text: "진짜 활동" }), h("small", { text: "일정표 더 받기" })], realView)),
       demo ? h("div", { class: "tr__foot" }, btn("미리보기: 내일이 됐다고 해 보기", function () { S.day.d = ""; C.newDays(S, 1); newDay(); save(); home(); }, "is-ghost")) : null);
@@ -624,7 +666,7 @@
   }
   function tourView(open) {
     var tr = T(), n = C.tourStars(S);
-    put(title("전국 버스킹 여행", "일정표 없이 언제든 갈 수 있어요. 별 " + n + " / " + D.CITY.length * 3), h("p", { class: "tr__hint", text: "별 9개마다 선물 상자가 나와요. 레벨이 오르면 새 도시가 열려요." }), h("div", { class: "tr__acts" }, D.CITY.map(function (c, i) {
+    put(title("전국 버스킹 여행", "일정표 없이 언제든 갈 수 있어요. 별 " + n + " / " + D.CITY.length * 3), h("p", { class: "tr__hint", text: quiet() ? "목을 쉬는 동안이라 노래 대신 춤과 손뼉으로 공연해요." : "별 9개마다 선물 상자가 나와요. 레벨이 오르면 새 도시가 열려요." }), h("div", { class: "tr__acts" }, D.CITY.map(function (c, i) {
       var ok = tr.lv >= c[1], s = S.tour[i] || 0; return btn([h("b", { text: c[0] }), h("small", { text: ok ? starTx(s) : "Lv." + c[1] + "부터" }), h("em", { class: "is-get", text: !ok ? "" : s === 3 ? "완벽!" : s ? "별 더 모으기" : "첫 공연" })], function () { trip(i); }, "is-act" + (ok && !s ? " is-hot" : ""), !ok);
     })));
   }
@@ -642,23 +684,24 @@
     var tr = T(), R = D.rank(tr.rank), u = C.canUp(S, tr), con = D.CON.slice().sort(function (a, b) { return C.guess(tr, b.id) - C.guess(tr, a.id); })[0].id;
     function draw() {
       put(title(R.up, R.say), h("p", { class: "tr__goal", text: R.n + " → " + D.rank(tr.rank + 1).n }),
-        h("ul", { class: "tr__need" }, h("li", { class: u.fan ? "is-ok" : "" , text: u.need ? "팬 " + num(u.need) + "명 (지금 " + num(tr.fan) + "명)" : "첫 오디션은 누구나 볼 수 있어요" }), h("li", { class: u.fresh ? "is-ok" : "", text: u.fresh ? "이번 달에 도전할 수 있어요" : "이번 달에는 이미 도전했어요" })),
-        h("h3", { text: "어떤 무대를 보여 줄까요?" }), conPick(D.CON, con, function (c) { con = c; draw(); }),
+        h("ul", { class: "tr__need" }, h("li", { class: u.fan ? "is-ok" : "" , text: u.need ? "팬 " + num(u.need) + "명 (지금 " + num(tr.fan) + "명)" + (u.fan ? "" : " · 아직 모자라요") : "첫 오디션은 누구나 볼 수 있어요" }), h("li", { class: u.fresh ? "is-ok" : "", text: u.fresh ? "이번 달에 도전할 수 있어요" : "이번 달에는 이미 도전했어요" })),
+        h("h3", { text: "어떤 무대를 보여 줄까요?" }), quiet() ? h("p", { class: "tr__hint", text: "목을 쉬는 동안이라 노래는 미리 녹음해 둔 것을 틀고, 춤과 표정으로 보여 줘요. 다 나은 뒤에 도전해도 좋아요." }) : null, conPick(D.CON, con, function (c) { con = c; draw(); }),
         h("p", { class: "tr__hint", text: "이 무대에는 " + D.CONW[con].split(" ").map(function (q) { return D.STYLE[q]; }).join(" · ") + " 옷이 잘 맞아요. 지금 옷은 " + C.wearPts(tr, con) + "점 (8점까지)" }), btn("옷 갈아입고 오기", function () { closet(upView); }, "is-ghost"),
         h("div", { class: "tr__sticky" }, btn("도전하기", function () { upRun(con); }, "is-main", !u.fan || !u.fresh)));
     }
     draw();
   }
   async function upRun(con) {
-    var tr = T(), R = D.rank(tr.rank); tr.tried = S.n;
+    var tr = T(), R = D.rank(tr.rank), r0 = tr.rank; held++; try { tr.tried = S.n;
     if (tr.rank === 1 && !tr.comp) { show("hall", { pose: "stand", expr: "fire" }); var n = await say("원장님", "어느 회사 오디션을 볼까요? 합격하면 그 회사가 잘하는 것을 더 빨리 배워요.", { ch: D.COMP.map(function (c) { return c.n + " · " + c.like + " (" + c.buff + ")"; }) }); upRun.co = D.COMP[n].id; }
     show(R.place, { pose: "bow", expr: "calm" }); await say("me", C.pick(["후… 떨지 말자. 연습한 대로만!", "안녕하세요! " + josa(tr.name, "입니다", "입니다") + ". 잘 부탁드립니다!", "선생님, 저 보고 계세요. 꼭 해낼게요."]));
-    var v = await playPick(R.up + "! 여기서 잘하면 큰 점수를 받아요."), p = C.stage(S, tr, con, v);
+    var v = await playPick(R.up + "! 여기서 잘하면 큰 점수를 받아요."), p = C.stage(S, tr, con, v), win = p.total >= C.PASS, old = C.maxCast(S), c = 0, lose = null;
+    if (win) { if (r0 === 1) tr.comp = upRun.co || D.COMP[0].id; c = C.pass(S, tr); if (r0 === 2 && !tr.team) tr.team = "스타라이트"; } else lose = C.fx(S, tr, { base: 5, conf: 5, s: 6, b: 3 });
+    } finally { held--; } save();
     show(R.place, { pose: "sing2", pose2: con === "dance" || con === "perf" ? "d2" : "sing", expr: "sing", mic: 1, front: 1 });
     await tally([["실력", Math.round(p.skill), 82], ["무대 게임", Math.max(0, Math.round(p.play)), 13], ["의상", p.wear, 8], ["컨디션 · 자신감", Math.max(0, Math.round(p.body + p.heart)), 8]], 82, "점수", p.total + " (합격 " + C.PASS + ")");
-    if (p.total >= C.PASS) {
-      if (tr.rank === 1) tr.comp = upRun.co || D.COMP[0].id;
-      var old = C.maxCast(S), c = C.pass(S, tr), N = D.rank(tr.rank); save(); sfx("big"); show("party", { pose: "cheer", expr: "happy" }, { confetti: 1 });
+    if (win) {
+      var N = D.rank(tr.rank); hud(); sfx("big"); show("party", { pose: "cheer", expr: "happy" }, { confetti: 1 });
       await say("원장님", ["합격이에요! 드디어 정식 연습생이에요!", "합격! 이제 진짜 회사 연습생이에요. 데뷔조에 들어갔어요!", "데뷔예요! 여기까지 정말 잘 왔어요.", "1위! 첫 트로피예요!", "객석이 꽉 찼어요. 콘서트 대성공!", "올해의 가수상 수상이에요!", "월드 투어 전 회차 매진이에요!", "올해의 아티스트! 이제 전설이에요."][tr.rank - 1] || "또 하나의 전설을 썼어요! 다음 무대가 기다려요.", { fx: [["코인", c]] });
       if (tr.rank === 4 || tr.rank === 6) C.rec(S, "win");
       if (tr.rank === 3) await team();
@@ -666,14 +709,14 @@
       if (C.maxCast(S) > old) await say("원장님", "이제 후배 연습생을 한 명 더 받을 수 있어요. ‘연습생’ 메뉴에서 만나 보세요!");
     } else {
       sfx("sad"); show("room", { pose: "shy", expr: "sad" }, { night: true });
-      await say("me", C.PASS - p.total <= 6 ? "아깝다… 정말 조금 모자랐어요. 다음 달에 또 도전할래요!" : "아직 부족했나 봐요. 그래도 오늘 무대, 정말 많이 배웠어요.", { fx: C.fx(S, tr, { base: 5, conf: 5, s: 6, b: 3 }) });
+      await say("me", C.PASS - p.total <= 6 ? "아깝다… 정말 조금 모자랐어요. 다음 달에 또 도전할래요!" : "아직 부족했나 봐요. 그래도 오늘 무대, 정말 많이 배웠어요.", { fx: lose });
     }
     save(); await lvCheck(); home();
   }
   function team() {
     return new Promise(function (done) {
       var i = h("input", { id: "trTeam", maxlength: 10, autocomplete: "off", placeholder: "스타라이트" });
-      put(h("div", { class: "tr__form" }, h("label", { for: "trTeam", text: "데뷔할 이름을 지어 주세요 (팀 이름도 좋아요)" }), i, btn("이 이름으로 데뷔!", function () { T().team = i.value.replace(/\s+/g, " ").trim() || "스타라이트"; done(); }, "is-main")));
+      put(h("div", { class: "tr__form" }, h("label", { for: "trTeam", text: "데뷔할 이름을 지어 주세요 (팀 이름도 좋아요)" }), i, btn("이 이름으로 데뷔!", function () { T().team = clean(i.value, 10) || "스타라이트"; done(); }, "is-main")));
     });
   }
 
@@ -698,9 +741,10 @@
   function shop(tab) {
     var tr = T(); hud(); show("style", { pose: "hips", expr: "happy" });
     var tabs = h("div", { class: "tr__tabs", role: "group", "aria-label": "가게" }, [["snack", "간식"], ["gear", "장비"]].map(function (x) { return btn(x[1], function () { shop(x[0]); }, "is-seg" + (tab === x[0] ? " is-on" : "")); })), body;
-    if (tab === "snack") body = h("div", { class: "tr__acts" }, D.SHOP.snack.map(function (x) { var c = Math.round(x[2] * (1 + .25 * tr.rank)); return btn([h("b", { text: x[1] }), h("small", { text: x[3] }), h("em", { text: num(c) + " 코인" })], function () { S.coins -= c; C.fx(S, tr, x[4]); sfx("up"); fly(x[3]); save(); shop(tab); }, "is-act", S.coins < c); }));
-    else body = h("div", { class: "tr__acts" }, D.SHOP.gear.map(function (x) { var c = C.gearCost(S, x[0]), l = S.gear[x[0]] || 0; return btn([h("b", { text: x[1] + (l ? " Lv." + l : "") }), h("small", { text: x[3] + "이 4% 더 빨리 자라요" }), h("em", { text: num(c) + " 코인" })], function () { S.coins -= c; S.gear[x[0]] = l + 1; sfx("coin"); save(); shop(tab); }, "is-act", S.coins < c); }));
-    put(title("가게", "코인 " + num(S.coins)), tabs, body);
+    var eat = S.day.snack || 0; function full(q) { var k; for (k in q) if (!(k === "s" && tr.stress < 1) && !(k === "t" && tr.throat > 99)) return false; return true; }
+    if (tab === "snack") body = h("div", { class: "tr__acts" }, D.SHOP.snack.map(function (x) { var c = Math.round(x[2] * (1 + .25 * tr.rank)); return btn([h("b", { text: x[1] }), h("small", { text: x[3] }), h("em", { text: full(x[4]) ? "지금은 괜찮아요" : eat >= 3 ? "내일 또 와요" : num(c) + " 코인" })], function () { S.coins -= c; S.day.snack = eat + 1; C.fx(S, tr, x[4]); sfx("up"); fly(x[3]); save(); shop(tab); }, "is-act", S.coins < c || eat >= 3 || full(x[4])); }));
+    else body = h("div", { class: "tr__acts" }, D.SHOP.gear.map(function (x) { var c = C.gearCost(S, x[0]), l = S.gear[x[0]] || 0; return btn([h("b", { text: x[1] + (l ? " Lv." + l : "") }), h("small", { text: josa(x[3], "이", "가") + " 4% 더 빨리 자라요" }), h("em", { text: num(c) + " 코인" })], function () { S.coins -= c; S.gear[x[0]] = l + 1; sfx("coin"); save(); shop(tab); }, "is-act", S.coins < c); }));
+    put(title("가게", "코인 " + num(S.coins) + (tab === "snack" ? " · 간식은 하루에 세 개까지 (오늘 " + eat + "개)" : "")), tabs, body);
   }
 
   /* ---------- 꾸미기방 ---------- */
@@ -709,10 +753,10 @@
   function copy(w) { return JSON.parse(JSON.stringify(w)); }
   function stars(v) { var n = C.clamp(Math.round(v / 2.2), 0, 5); return "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(n); }
   function closet(back) {
-    var tr = T(), w = copy(tr.wear), tab = "top", last = ["stand", "hips", "wave", "cheer", "shy"], pi = 0, keepY = 0, ok = C.has;
+    var tr = T(), w = copy(tr.wear), tab = "top", last = ["stand", "hips", "wave", "cheer", "shy"], pi = 0, keepY = 0, ok = C.has, prev = null;
     if (typeof back !== "function") back = home;
     function who() { var l = look(tr); l.wear = w; return l; }
-    function pic(sp) { var f = tab === "hair" || tab === "make" || tab === "eyes"; show("closet", { wear: w, pose: last[pi], expr: sp ? "happy" : "smile" }, { face: f, sparkle: sp ? (performance.now() - t0) / 1000 + .8 : 0 }); }
+    function pic(sp) { var f = tab === "hair" || tab === "make" || tab === "eyes"; show("closet", { wear: w, pose: last[pi], expr: sp && !f ? "happy" : "smile" }, { face: f, sparkle: sp ? (performance.now() - t0) / 1000 + .8 : 0 }); }
     function need() { return D.SLOT.map(function (s) { return s[0]; }).filter(function (s) { return !ok(S, s, w[s][0]); }); }
     function cost() { return need().reduce(function (a, s) { return a + C.item(s, w[s][0])[2]; }, 0); }
     function wearNow() { if (!need().length) { tr.wear = copy(w); save(); } }
@@ -733,7 +777,7 @@
         var v = w[tab];
         body.push(grid(D.WEAR[tab].filter(function (x) { return !x[5] || tr.girl; }).map(function (x) {
           var l = who(), own = ok(S, tab, x[0]), can = C.can(S, tab, x[0]); l.wear = copy(w); l.wear[tab] = [x[0], v[1], v[2]]; if (tab === "top") { l.wear.neck = ["none", "red"]; l.wear.bag = ["none", "red"]; }
-          return cell(thumb(l, tab), x[1], own ? "" : can ? (x[2] ? num(x[2]) + " 코인" : "받을 수 있어요") : x[6] ? "코디 1등 " + x[6] + "번" : D.rank(x[3]).n + "부터", function () { w[tab] = [x[0], v[1], v[2] || "plain"]; wearNow(); draw(1); }, (v[0] === x[0] ? "is-on " : "") + (own ? "" : can ? "is-new" : "is-lock"));
+          return cell(thumb(l, tab), x[1], own ? (x[4] ? x[4].split(" ").map(function (q) { return D.STYLE[q]; }).join(" · ") : "") : can ? (x[2] ? num(x[2]) + " 코인" : "받을 수 있어요") : x[6] ? "코디 1등 " + x[6] + "번" : D.rank(x[3]).n + "부터", function () { w[tab] = [x[0], v[1], v[2] || "plain"]; wearNow(); draw(1); }, (v[0] === x[0] ? "is-on " : "") + (own ? "" : can ? "is-new" : "is-lock"));
         })));
         if (v[0] !== "none") body.push(h("h3", { text: "색" }), sw(D.CLOTHC, v[1], function (c) { v[1] = c; wearNow(); draw(); }, function (c) { return A.CLOTH[c[0]]; }));
         if (tab === "top" || tab === "bottom") body.push(h("h3", { text: "무늬" }), h("div", { class: "tr__tabs" }, D.PAT.map(function (x) { return btn(x[1], function () { v[2] = x[0]; wearNow(); draw(); }, "is-seg" + (v[2] === x[0] ? " is-on" : "")); })));
@@ -741,8 +785,8 @@
       var st = C.style(w, tr.make), best = Object.keys(st).sort(function (a, b) { return st[b] - st[a]; }).slice(0, 2), nd = need(), lock = nd.filter(function (s) { return !C.can(S, s, w[s][0]); }), co = cost();
       put(title("꾸미기방", "코인 " + num(S.coins) + " · 모은 옷 " + C.count(S) + "벌", function () { back(); }),
         h("p", { class: "tr__mood", text: best.map(function (k) { return D.STYLE[k] + " " + stars(st[k]); }).join("   ") + (C.harmony(w) >= 1 ? "   색 조화 좋아요" : C.harmony(w) < .5 ? "   색이 조금 많아요" : "") }),
-        h("div", { class: "tr__row is-tools" }, btn("랜덤", function () { w = C.shuffle(S, tr); wearNow(); pi = (pi + 1) % last.length; draw(1); }), btn("포즈", function () { pi = (pi + 1) % last.length; pic(); }), btn("저장", looks), btn("사진", function () { photo(function () { closet(back); }); }), btn("대결", function () { coord(function () { closet(back); }); }, S.coordN === S.n ? "" : "is-hot")),
-        h("div", { class: "tr__tabs is-slots", role: "group", "aria-label": "꾸밀 곳" }, [["hair", "머리"], ["make", "화장 · 눈"]].concat(D.SLOT).map(function (x) { return btn(x[1], function () { tab = x[0]; draw(); }, "is-seg" + (tab === x[0] ? " is-on" : "")); })),
+        h("div", { class: "tr__row is-tools" }, btn(prev ? "되돌리기" : "랜덤", function () { if (prev) { w = prev; prev = null; wearNow(); return draw(1); } prev = copy(w); w = C.shuffle(S, tr); wearNow(); pi = (pi + 1) % last.length; draw(1); }), btn("포즈", function () { pi = (pi + 1) % last.length; pic(); }), btn("저장", looks), btn("사진", function () { photo(function () { closet(back); }); }), btn("대결", function () { coord(function () { closet(back); }); }, S.coordN === S.n ? "" : "is-hot")),
+        h("div", { class: "tr__tabs is-slots", role: "group", "aria-label": "꾸밀 곳" }, [["hair", "머리"], ["make", "화장 · 눈"]].concat(D.SLOT).map(function (x) { return btn(x[1], function () { tab = x[0]; prev = null; draw(); }, "is-seg" + (tab === x[0] ? " is-on" : "")); })),
         h("div", { class: "tr__wear" }, body),
         nd.length ? h("div", { class: "tr__sticky" }, h("p", { class: "tr__fore", text: lock.length ? "아직 가질 수 없는 옷이에요. 구경만 할 수 있어요." : "입어 보는 중 · " + nd.map(function (s) { return C.item(s, w[s][0])[1]; }).join(", ") }), h("div", { class: "tr__row is-half" }, btn("벗기", function () { nd.forEach(function (s) { w[s] = tr.wear[s].slice(); }); draw(); }), btn(lock.length ? "아직 잠겨 있어요" : co ? "사서 입기 · " + num(co) + " 코인" : "받아서 입기", function () { if (nd.every(function (s) { return C.buy(S, s, w[s][0]); })) { wearNow(); sfx("up"); fly("새 옷이 생겼어요!"); hud(); draw(1); } }, "is-main", lock.length || S.coins < co))) : null);
       if (Math.abs(scrollY - y) > 2 && draw.on) scrollTo(0, y); draw.on = 1;
@@ -752,7 +796,7 @@
       put(title("꾸미기방", "마음에 드는 코디를 여섯 벌까지 저장해요.", function () { draw(); }), grid([0, 1, 2, 3, 4, 5].map(function (i) {
         var L = tr.looks[i]; if (!L) return h("div", { class: "tr__cell is-empty" }, h("b", { text: "빈칸" }), btn("지금 코디 저장", function () { if (need().length) { fly("산 옷만 저장돼요", 1); return; } tr.looks[i] = { wear: copy(w), hair: tr.hair, color: tr.color, hl: tr.hl, make: tr.make }; for (var k = 0; k < i; k++) if (tr.looks[k] === undefined) tr.looks[k] = null; save(); sfx("up"); looks(); }));
         var l = who(), k2; for (k2 in L) l[k2] = L[k2]; var c = thumb(l, "back");
-        return h("div", { class: "tr__cell is-look" }, c, btn("입기", function () { w = copy(L.wear); ["hair", "color", "hl", "make"].forEach(function (k) { tr[k] = L[k]; }); wearNow(); draw(1); }, "is-main"), btn("비우기", function () { tr.looks[i] = null; save(); looks(); }, "is-ghost"));
+        return h("div", { class: "tr__cell is-look" }, c, btn("입기", function () { w = copy(L.wear); ["hair", "color", "hl", "make"].forEach(function (k) { tr[k] = L[k]; }); wearNow(); draw(1); }, "is-main"), btn("비우기", function () { confirmBox("저장한 코디를 비울까요?", "비우기", function () { tr.looks[i] = null; save(); looks(); }, looks); }, "is-ghost"));
       })));
     }
     draw();
@@ -778,7 +822,7 @@
     var a = h("canvas", { width: A.W, height: A.H }), c = h("canvas", { width: 460, height: 640, role: "img", "aria-label": p.name + " 포토카드" }), x = c.getContext("2d"), F = D.FRAME.filter(function (f) { return f[0] === p.frame; })[0], ink = p.frame === "green" || p.frame === "night" ? "#ffffff" : "#33202e", w = {}, k;
     for (k in p.who) w[k] = p.who[k]; w.pose = p.pose; w.expr = p.expr; if (p.pose === "sing2") { w.mic = 1; w.front = 1; }
     Scene.draw(a.getContext("2d", { willReadFrequently: true }), p.sc, 1.3, w, { month: p.month, lv: 4, girl: w.girl, crowd: 0, group: [], zoom: 1 });
-    x.fillStyle = F[2]; x.fillRect(0, 0, 460, 640); x.imageSmoothingEnabled = false; x.drawImage(a, (p.cx || 238) - 105, 0, 210, 260, 20, 20, 420, 520); x.strokeStyle = "#33202e"; x.lineWidth = 6; x.strokeRect(20, 20, 420, 520); x.strokeRect(3, 3, 454, 634);
+    x.fillStyle = F[2]; x.fillRect(0, 0, 460, 640); x.imageSmoothingEnabled = false; x.drawImage(a, (p.cx || 238) - 121, 0, 242, 300, 20, 20, 420, 520); x.strokeStyle = "#33202e"; x.lineWidth = 6; x.strokeRect(20, 20, 420, 520); x.strokeRect(3, 3, 454, 634);
     x.fillStyle = ink; x.textBaseline = "alphabetic"; x.font = "700 38px Galmuri11, sans-serif"; x.fillText(p.name, 28, 592); x.font = "22px Galmuri11, sans-serif"; x.fillText(p.sub, 28, 622); x.textAlign = "right"; x.fillText(p.date, 432, 622); A.k.star(x, 414, 576, 17, "#f5c518", "#33202e");
     if (big) c.className = "tr__card"; else c.className = "tr__card is-small"; return c;
   }
@@ -794,7 +838,7 @@
     }
     function view1(q, bk) {
       var c = card(q, 1), can = !root.hasAttribute("data-nomic");
-      put(title("포토카드", "앨범에 24장까지 모아요.", bk), c, h("div", { class: "tr__row is-mid" }, can ? btn("사진으로 저장", function () { c.toBlob(function (b) { var f = new File([b], "photocard.png", { type: "image/png" }); if (navigator.canShare && navigator.canShare({ files: [f] }) && matchMedia("(pointer:coarse)").matches) navigator.share({ files: [f] }).catch(function () {}); else { var u = URL.createObjectURL(b), l = h("a", { href: u, download: "photocard.png" }); document.body.appendChild(l); l.click(); l.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 5000); } }); }, "is-main") : null, btn("앨범에서 빼기", function () { S.album = S.album.filter(function (x) { return x !== q; }); save(); album(); }, "is-ghost")));
+      put(title("포토카드", "앨범에 24장까지 모아요. 넘으면 가장 오래된 것부터 빠져요.", bk), c, h("div", { class: "tr__row is-mid" }, can ? btn("사진으로 저장", function () { c.toBlob(function (b) { var f = new File([b], "photocard.png", { type: "image/png" }); if (navigator.canShare && navigator.canShare({ files: [f] }) && matchMedia("(pointer:coarse)").matches) navigator.share({ files: [f] }).catch(function () {}); else { var u = URL.createObjectURL(b), l = h("a", { href: u, download: "photocard.png" }); document.body.appendChild(l); l.click(); l.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 5000); } }); }, "is-main") : null, btn("앨범에서 빼기", function () { confirmBox("이 포토카드를 앨범에서 뺄까요? 다시 돌아오지 않아요.", "빼기", function () { S.album = S.album.filter(function (x) { return x !== q; }); save(); album(); }, function () { view1(q, bk); }); }, "is-ghost")));
     }
     function album() { put(title("포토카드 앨범", S.album.length ? "누르면 크게 보여요." : "아직 비었어요. 첫 장을 찍어 보세요!", draw), h("div", { class: "tr__album" }, S.album.map(function (q) { return h("button", { type: "button", "aria-label": q.name + " " + q.date, on: function () { sfx("tap"); view1(q, album); } }, card(q)); }))); }
     draw();
@@ -808,15 +852,20 @@
   }
   function dayView() {
     if (S.day.d !== today()) newDay();
-    put(title("오늘 할 일", "매일 자정에 새로 바뀌어요. 놀러 온 날 " + (S.rec.day || 1) + "일"), h("div", { class: "tr__acts" }, MIS.map(function (m) { var v = Math.min(m[2], S.day.m[m[0]] || 0), got = S.day.got[m[0]]; return btn([h("b", { text: m[1] }), h("small", { text: v + " / " + m[2] }), h("em", { class: "is-get", text: got ? "받았어요" : "코인 " + num(m[3] * (1 + .3 * T().rank)) })], function () { S.day.got[m[0]] = 1; S.coins += Math.round(m[3] * (1 + .3 * T().rank)); sfx("coin"); save(); hud(); dayView(); }, "is-act" + (v >= m[2] && !got ? " is-hot" : ""), v < m[2] || got); })));
+    put(title("오늘 할 일", "아침 5시에 새로 바뀌어요. 놀러 온 날 " + (S.rec.day || 1) + "일"), h("div", { class: "tr__acts" }, MIS.map(function (m) { var v = Math.min(m[2], S.day.m[m[0]] || 0), got = S.day.got[m[0]]; return btn([h("b", { text: m[1] }), h("small", { text: v + " / " + m[2] }), h("em", { class: "is-get", text: got ? "받았어요" : "코인 " + num(m[3] * (1 + .3 * T().rank)) })], function () { S.day.got[m[0]] = 1; S.coins += Math.round(m[3] * (1 + .3 * T().rank)); sfx("coin"); save(); hud(); dayView(); }, "is-act" + (v >= m[2] && !got ? " is-hot" : ""), v < m[2] || got); })));
   }
   function recView() {
     put(title("모으기", "단계가 끝나면 다음 단계가 계속 나와요."), colTabs(2), h("ul", { class: "tr__rec" }, D.REC.map(function (r) { var l = C.recLv(S, r); return h("li", {}, h("b", { text: r[1] }), h("span", { text: num(l.v) + r[2] + (l.next ? " / " + num(l.next) + r[2] : "") }), h("i", {}, h("em", { style: "width:" + C.clamp(l.next ? l.v / l.next * 100 : 100, 0, 100) + "%" })), h("small", { text: "별 " + l.lv + "개" })); })),
-      h("div", { class: "tr__row" }, btn(snd ? "소리 끄기" : "소리 켜기", function () { snd = !snd; try { localStorage.setItem("leesh_trainee_snd", snd ? "1" : "0"); } catch (e) { /* private */ } music(snd); recView(); }, "is-ghost"), btn("첫 화면으로", function () { save(); S = null; music(false); titleView(); }, "is-ghost"),
+      h("div", { class: "tr__row" }, btn(snd ? "소리 끄기" : "소리 켜기", function () { sound(!snd); hud(); recView(); }, "is-ghost"), btn("첫 화면으로", function () { save(); S = null; music(false); titleView(); }, "is-ghost"),
         demo ? btn("미리보기: 다음 등급으로 건너뛰기", function () { var tr = T(), k; C.pass(S, tr); if (!tr.comp && tr.rank > 1) tr.comp = D.COMP[0].id; if (!tr.team && tr.rank > 2) tr.team = "스타라이트"; for (k in tr.st) tr.st[k] = Math.max(tr.st[k], C.cap(tr) * .35); tr.lv = C.level(tr); save(); hud(); recView(); }, "is-ghost") : null),
       h("p", { class: "tr__hint", text: "기록은 이 기기에 저절로 저장돼요. 회사 · 사람 · 노래 이름은 모두 지어낸 것이에요." }));
   }
-  document.addEventListener("visibilitychange", function () { if (ac && document.hidden) ac.suspend(); else if (ac) ac.resume(); });
+  document.addEventListener("visibilitychange", function () { if (ac && document.hidden) ac.suspend(); else if (ac) ac.resume(); if (!document.hidden && S && !away && S.day.d !== today() && panel.querySelector(".tr__menu")) home(); });
+  // 다른 창에서도 열었으면 이 창은 멈추고, 누르면 새 기록으로 이어서 함
+  window.addEventListener("storage", function (e) {
+    if (e.key !== KEY || !S || away) return; away = true; music(false);
+    root.appendChild(h("div", { class: "tr__away", role: "alertdialog" }, h("p", { text: "다른 창에서 게임을 하고 있어요. 기록이 섞이지 않게 이 창은 멈췄어요." }), h("button", { type: "button", class: "tr__btn is-main", text: "이 창에서 이어 하기", on: function () { location.reload(); } })));
+  });
   window.TraineeGame = { state: function () { return S; }, set: function (s) { S = s; save(); start(); }, home: home };
   titleView();
 })();
