@@ -118,12 +118,12 @@
     var bar = el("div", "cn__head cn__leafhead"), dl = el("label", "cn__day"), day = el("input"), state = el("span", "sys-note cn__state");
     dl.appendChild(el("span", null, "날짜 "));
     day.type = "date";
-    day.value = e.kind === "new" ? e.day : e.kind === "r" ? recDay(e) : note.day;
+    day.value = e.kind === "new" ? (note ? note.day : e.day) : e.kind === "r" ? recDay(e) : note.day;
     dl.appendChild(day);
     if (!e.memo) bar.appendChild(dl);
     bar.appendChild(state);
     node.appendChild(bar);
-    var grid = window.LeeshGrid.editor({ data: e.kind === "new" ? e.sheet : e.kind === "r" ? recSheet(e) : note.sheet, onInput: function () { later(); } });
+    var grid = window.LeeshGrid.editor({ data: e.kind === "new" ? (note ? note.sheet : e.sheet) : e.kind === "r" ? recSheet(e) : note.sheet, onInput: function () { later(); } });
     node.appendChild(grid.node);
 
     var timer = null, job = null, dirty = false, dead = false;
@@ -256,7 +256,7 @@
         cur = i;
         pane.textContent = "";
         if (!opts.write) { btns.forEach(function (b, k) { b.classList.toggle("is-on", k === i); }); look(pane, list[i]); return; }
-        open = leaf(c, list[i], { saved: tabs, gone: opts.reload });
+        open = leaf(c, list[i], { saved: function () { tabs(); if (opts.onSaved) opts.onSaved(); }, gone: opts.reload });
         pane.appendChild(open.node);
         tabs();
       });
@@ -278,26 +278,47 @@
       wrap.appendChild(head);
       if (!opts.note) wrap.appendChild(el("p", "cn__order", "순서: " + FIELDS.join(" → ")));
       wrap.appendChild(el("p", "sys-note", (opts.note ? "" : "이름 · 나이 · 수강기간은 지난 기록에서 미리 채웠어요. 달라진 것만 고치고, 내용은 \"비고\" 옆 칸부터 아래로 쓰면 돼요. ")
-        + "쓰고 2초 뒤 저절로 저장돼요. 원장님 · 관리자 · 그 학생 담당 선생님만 보고, 학생 · 학부모에게는 안 보여요."));
+        + "표 바로 밑 날짜 탭을 누르면 지난 컨설팅이 열리고 바로 고칠 수 있어요. 쓰고 2초 뒤 저절로 저장돼요. 원장님 · 관리자 · 그 학생 담당 선생님만 보고, 학생 · 학부모에게는 안 보여요."));
       var day = (opts.booking && dayOf(opts.booking.at)) || today();
       var e = opts.note ? { kind: "n", note: opts.note } : { kind: "new", day: day, sheet: starter(opts.booking, preOf(r, opts.name), day) };
-      function done() { (below ? below.flush() : Promise.resolve(true)).then(function (ok) { if (ok && opts.onDone) opts.onDone(changed); }); }
-      var top = leaf(c, e, { saved: function () { changed = true; }, gone: function () { changed = true; done(); }, close: done });
-      wrap.appendChild(top.node);
-      var hist = el("div", "cn__hist");
+      function settle(run) { // 위 · 아래 표를 모두 저장한 뒤에
+        top.flush().then(function (ok) { return ok && below ? below.flush() : ok; }).then(function (ok) { if (ok) run(); });
+      }
+      function done() { settle(function () { if (opts.onDone) opts.onDone(changed); }); }
+      var topBox = el("div"), hist = el("div", "cn__hist"), all = [], at = 0, top;
+      wrap.appendChild(topBox);
       wrap.appendChild(hist);
       box.appendChild(wrap);
+      // 지금 쓰는 표 바로 밑에도 레슨 일지처럼 날짜별 탭 (원장님 2026-12-27): 누르면 그 자리에서 그 컨설팅이 열리고 고칠 수 있음.
+      // 지금 쓰는 탭일 때만 아래에 "이전 컨설팅"을 같이 보여 줌 (같은 기록이 두 곳에 열리지 않게)
+      function tabs() {
+        top.grid.tabs({ items: [e].concat(all).map(function (x, k) {
+          return { kind: x.kind === "r" ? "s" : "n", active: k === at, label: k ? labelOf(x) : "✍️ 지금 쓰는 컨설팅", title: k ? labelOf(x) + " · " + srcOf(x) : "지금 쓰는 컨설팅" };
+        }), pick: function (k) { settle(function () { show(k); }); } });
+      }
+      function show(k) {
+        at = k;
+        topBox.textContent = "";
+        top = leaf(c, k ? all[k - 1] : e, { saved: function () { changed = true; tabs(); }, close: done,
+          gone: function () { changed = true; if (k) load().then(function (x) { take(x); show(0); }, function () { }); else done(); } });
+        topBox.appendChild(top.node);
+        tabs();
+        hist.hidden = k > 0;
+        if (k) { hist.textContent = ""; below = null; } else drawHist({ ok: true, write: true, all: all });
+      }
+      function take(x) { if (x && x.ok) all = entriesOf(x, e.note && e.note.id); }
       function drawHist(x) {
         hist.textContent = "";
         if (!x || !x.ok) return;
-        var list = entriesOf(x, top.id()), h = el("p", "cn__histhead");
-        h.appendChild(el("strong", null, "📚 이전 컨설팅 " + countOf(list) + "번"));
+        var list = x.all, h = el("p", "cn__histhead");
+        h.appendChild(el("strong", null, "📚 이전 컨설팅 같이 보기 · " + countOf(list) + "번"));
         if (list.length) h.appendChild(el("span", "sys-note", x.write ? "표 아래 탭을 누르면 그 컨설팅이 열려요 · 바로 고칠 수 있어요" : "탭을 누르면 그 컨설팅이 보여요"));
         hist.appendChild(h);
         if (!list.length) { hist.appendChild(el("p", "sys-note", "이전에 적은 컨설팅이 없어요. 이번이 처음이에요.")); below = null; return; }
-        below = pages(hist, { call: opts.call, member: opts.member }, list, { write: x.write, reload: function () { changed = true; load().then(drawHist, function () { }); } });
+        below = pages(hist, { call: opts.call, member: opts.member }, list, { write: x.write, reload: function () { changed = true; load().then(function (y) { take(y); tabs(); drawHist({ ok: true, write: true, all: all }); }, function () { }); }, onSaved: function () { changed = true; tabs(); } });
       }
-      drawHist(r);
+      take(r);
+      show(0);
     }
     function load() { return opts.call("consult_notes_of", { p_member: opts.member || null, p_gid: opts.gid || null }); }
     load().then(function (r) { go(r && r.ok ? r : null); }, function () { go(null); });
