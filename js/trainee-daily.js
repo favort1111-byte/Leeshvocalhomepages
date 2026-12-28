@@ -586,6 +586,7 @@
     // 아침 [글, 말]: 어제 큰일이 있었으면 그 일부터
     morn: function (l, x) {
       var last = l.log.filter(function (g) { return g.n === l.n - 1 && AFTER[g.id]; })[0]; if (last) return AFTER[last.id];
+      if (/^x:/.test(l.night)) { last = L.mornX && L.mornX(l); if (last) return last; l.night = "rest"; } // 그날 일에 맞춰 고른 밤
       var k = l.night, n = Math.max(0, (l.h[k] || 1) - 1), z = L.zone(l), Z = ZMORN[z === "soft" ? "mute" : z], A = Z && Z[k] || MORN[k]; if (Z) return [pickBy(A, n), pickBy(z === "soft" ? HOME.soft : Z.say, l.n + 2)];
       return [MORN[k][n % MORN[k].length], pickBy(SAY[k][x.top], n)];
     },
@@ -596,7 +597,8 @@
     clean: function (l) {
       var ok = function (id) { return !!NODE[id] || id === "sp4" || id === "sp5" || id === "sp6"; }; l.h = l.h || {}; NIGHT.forEach(function (q) { l.h[q[0]] = l.h[q[0]] || 0; }); l.v = l.v || {}; l.done = l.done || {}; l.from = l.from || {};
       l.q = (l.q || []).filter(function (q) { return q && ok(q[0]); }); l.log = (l.log || []).filter(function (g) { return g && NODE[g.id] && NODE[g.id].c[g.k]; });
-      if (l.plan && !l.plan.every(function (id) { return NODE[id]; })) { l.plan = null; l.i = 0; }
+      if (L.echoPut) { if (!l.ec) { l.ec = []; l.log.slice(-15).forEach(function (g) { L.echoPut(l, g.id, g.k, g.u, g.n); }); } l.ec = l.ec.filter(function (e) { return e && L.echo(e[2], e[3]); }); } // 예전 기록은 최근에 고른 것부터 돌아옴
+      l.x = l.x || {}; if (l.plan && !l.plan.every(function (id) { return NODE[id]; })) { l.plan = null; l.i = 0; }
       if (l.n > 30 && !l.q.some(function (q) { return /^(sp|c\d|y\d)/.test(q[0]); }) && !l.done.y2_1) { var c = L.no(l), k = 7; while (k > 1 && !l.done["c" + c + "_" + k]) k--; if (k < 7) l.q.push(["c" + c + "_" + (k + 1), l.n, -1]); }
       return l;
     },
@@ -604,7 +606,7 @@
     choose: function (l, x, id, k) {
       var c = NODE[id].c[k], e = c[1], q; for (q in e.set || {}) l.v[q] = e.set[q];
       l.log.push({ u: ++l.u, n: l.n, id: id, k: k, from: l.from[id] === undefined ? -1 : l.from[id] }); if (l.log.length > 1200) l.log.shift();
-      l.done[id] = l.n; if (!e.go || L.again(l, e.go[0], l.n + e.go[1])) return false;
+      l.done[id] = l.n; var back = !!L.echoPut && L.echoPut(l, id, k, l.u, l.n); if (!e.go || L.again(l, e.go[0], l.n + e.go[1])) return back;
       l.q.push([e.go[0], l.n + e.go[1], l.u]); return true;
     },
     // 첫 해에는 한 번 본 일이 다시 오지 않음, 두 번째 해부터는 20일이 지나야

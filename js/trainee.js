@@ -307,7 +307,7 @@
       for (m in e.m || {}) S.story.r[m] = (S.story.r[m] || 0) + e.m[m]; if (e.t) S.story.t[e.t]++; LL.choose(l, x, id, k);
       if (e.game) l.v[e.game[3]] = .4 + R() * .6; if (e.act) e.act(x); if (e.badge) T().nick = LL.nick(e.badge, x.v, topTrait());
     }
-    while (!l.q.some(function (q) { return q[0] === goal && q[1] <= l.n; })) { (l.plan || LL.plan(l, LL.ctx(S, topTrait()))).slice(l.i).forEach(one); var Ns = LL.nights(l, x), n = Ns[Math.floor(R() * Ns.length)][0]; l.h[n]++; l.night = n; l.n++; l.plan = null; l.i = 0; l.from = {}; }
+    while (!l.q.some(function (q) { return q[0] === goal && q[1] <= l.n; })) { (l.plan || LL.plan(l, LL.ctx(S, topTrait()))).slice(l.i).forEach(one); for (var ec; ec = LL.echoNext(l);) LL.echoDone(l, ec); var Ns = LL.nights(l, x), n = Ns[Math.floor(R() * Ns.length)][0]; l.h[n]++; l.night = n; l.n++; l.plan = null; l.i = 0; l.from = {}; }
     l.last = ""; save(); dailyRun();
   }
   function again() { S = C.fix(JSON.parse(localStorage.getItem(KEY + "_day"))); save(); dailyRun(); }
@@ -344,11 +344,12 @@
       else if (l.night) { var M = LL.morn(l, x); show("room", { expr: "smile", pose: "stand" }); await say("", tx(M[0])); await say("me", tx(M[1])); }
     }
     while (l.i < l.plan.length) { await whole(function () { return scene1(l.plan[l.i], x); }); l.i++; x = LL.ctx(S, topTrait()); save(); }
-    // 자기 전에 하나
-    var Ni = LL.nights(l, x, T().throat < 20); show("room", { expr: "calm", pose: "stand" }, { night: 1 });
+    for (var ec; ec = LL.echoNext(l);) { await whole(function () { return echo1(ec); }); LL.echoDone(l, ec); save(); }
+    // 자기 전에 하나: 늘 있는 것 + 오늘 있었던 일에 맞는 것
+    var Ni = LL.nights(l, x, T().throat < 20), nx = LL.nightX(l); if (nx) Ni = [nx].concat(Ni); show("room", { expr: "calm", pose: "stand" }, { night: 1 });
     i = await say("", ["밤이 됐다.", "창밖이 까맣다.", "가로등이 켜졌다.", "하루가 다 갔다.", "동네가 조용해졌다."][l.n % 5] + " 자기 전에 딱 하나만 할 수 있다. (내일 아침이 달라져요)", { ch: Ni.map(function (q) { return q[1] + (l.h[q[0]] ? " · " + (l.h[q[0]] + 1) + "번째" : ""); }) });
-    k = Ni[i]; remember({ t: k[2], r: k[0] === "call" ? { haru: 1 } : null }); l.h[k[0]]++; l.night = k[0]; var got = C.fx(S, T(), k[3]); hud(); sfx("up");
-    var mine = l.log.filter(function (g) { return g.n === l.n; }), soon = l.q.filter(function (q) { return q[1] <= l.n + 1; }).length, later = l.q.length - soon, fx2 = chips(got);
+    k = Ni[i]; remember({ t: k[2], r: k[0] === "call" ? { haru: 1 } : k[4] || null }); LL.nightPick(l, k[0]); var got = C.fx(S, T(), k[3]); hud(); sfx("up");
+    var mine = l.log.filter(function (g) { return g.n === l.n; }), soon = l.q.filter(function (q) { return q[1] <= l.n + 1; }).length, later = l.q.length - soon + l.ec.length, fx2 = chips(got);
     l.n++; l.last = today(); l.i = 0; l.from = {}; l.plan = LL.plan(l, LL.ctx(S, topTrait())); C.rec(S, "story"); save(); // 내일 이야기를 미리 정해 두고 제목으로 예고 show("black", {}); sfx("coin");
     await new Promise(function (d) { put(h("div", { class: "tr__recap" }, h("h2", { text: "오늘 고른 것" }), h("dl", {}, mine.map(function (g) { return h("div", {}, h("dt", { text: tx(DL.NODE[g.id].a) }), h("dd", { text: tx(DL.NODE[g.id].c[g.k][0]) })); }), h("div", {}, h("dt", { text: "자기 전에" }), h("dd", { text: k[1] }))), fx2,
       h("p", { class: "tr__say", text: soon + later ? "지금까지 고른 것 가운데 " + (soon + later) + "개가 곧 이야기로 돌아와요." : "오늘은 여기까지. 푹 자요!" }), h("p", { class: "tr__tip", text: "내일: " + nextTx(l) }), btn("잘 자요", d, "is-main"))); });
@@ -374,13 +375,20 @@
     await lines(Q.c[i][2], x, fx);
     if (e.badge) { T().nick = DL.L.nick(e.badge, x.v, topTrait()); await chapCard(e.badge + "장 " + josa("‘" + DL.CHAP[e.badge - 1] + "’", "이", "가") + " 끝났어요. 새 별명", "“" + T().nick + "”", "고른 길과 가장 많이 보인 모습으로 정해졌어요." + (e.badge < 12 ? " 다음 장: " + DL.CHAP[e.badge] : " 이야기는 두 번째 해로 이어져요."), "다음", "is-badge"); await diaryView(1); }
   }
+  // 예전에 고른 것이 돌아온 일 (js/trainee-echo.js)
+  async function echo1(e) {
+    var l = S.life, LL = DL.L, Q = DL.NODE[e[2]], t = LL.echo(e[2], e[3]), old = LL.echoOld(l, e), gone = l.done.c9_6 && !old;
+    show("black", {}); await chapCard(becauseTx([l.n - e[4] + "일 전에", tx(Q.c[e[3]][0]), 1]), "", "", "보기", "is-why");
+    API.scene(Q.sc, { expr: "smile", pose: "stand" }, Q.w.filter(function (w) { var k = w.split(":")[0]; return t.indexOf(ST.CAST[k].n) >= 0 && !(gone && k === "haru"); }), {});
+    if (old) await say("", old); var fx = C.fx(S, T(), LL.echoFx(e)); hud(); await say("", tx(t), { fx: fx });
+  }
   // 고른 것 일기: 무엇을 골라서 무엇이 생겼는지, 안 가 본 갈래가 몇 개인지
   function diaryView(wait1) {
     var l = S.life, F = DL.L.forks(l), Y = l.log.filter(function (g) { return !wait1 || g.n > l.n - 31 && /^(sp|c\d)/.test(g.id); }).reverse().slice(0, wait1 ? 7 : 60);
     return new Promise(function (d) {
       put(wait1 ? h("div", { class: "tr__title" }, h("h2", { text: "이번 장의 큰 갈림길" }), h("p", { text: "나머지는 ‘고른 것 일기’에서 볼 수 있어요." })) : title("고른 것 일기", "고른 것마다 다음 이야기가 달라져요. 지금까지 본 갈래 " + F[0] + "개, 아직 못 본 갈래 " + (F[1] - F[0]) + "개"),
         Y.length ? h("ol", { class: "tr__diary" }, Y.map(function (g) { var Q = DL.NODE[g.id], b = typeof g.from === "number" ? g.from > 0 && DL.L.at(l, g.from) : null, no = Q.c.filter(function (c, n) { return n !== g.k; }).map(function (c) { return tx(c[0]); });
-          return h("li", {}, h("small", { text: g.n + "일째" + (b ? " · " + b.n + "일째에 고른 것 때문에" : "") }), h("b", { text: tx(Q.a) }), h("p", { text: tx(Q.c[g.k][0]) }), h("span", { text: "안 고른 길: " + no.join(" / ") })); })) : h("p", { class: "tr__hint", text: "아직 고른 것이 없어요. ‘오늘의 이야기’를 시작해 보세요." }),
+          return h("li", {}, h("small", { text: g.n + "일째" + (b ? " · " + b.n + "일째에 고른 것 때문에" : "") }), h("b", { text: tx(Q.a) }), h("p", { text: tx(Q.c[g.k][0]) }), DL.L.echo(g.id, g.k) && !l.ec.some(function (e) { return e[2] === g.id && e[3] === g.k; }) ? h("em", { text: "→ " + tx(DL.L.echo(g.id, g.k)) }) : null, h("span", { text: "안 고른 길: " + no.join(" / ") })); })) : h("p", { class: "tr__hint", text: "아직 고른 것이 없어요. ‘오늘의 이야기’를 시작해 보세요." }),
         h("div", { class: "tr__foot" }, btn(wait1 ? "다음" : "방으로", wait1 ? d : home, "is-main")));
     });
   }
