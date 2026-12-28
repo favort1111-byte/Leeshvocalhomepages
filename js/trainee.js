@@ -224,7 +224,7 @@
         S.life && S.life.log.length ? btn([h("b", { text: "고른 것 일기" }), h("small", { text: S.life.log.length + "번 골랐어요" })], function () { diaryView(); }) : null,
         btn([h("b", { text: "모으기" }), h("small", { text: "카드 " + Object.keys(S.cards).length + " / " + D.CARDS.length })], cardsView),
         btn([h("b", { text: "게임하는 법" }), h("small", { text: "다시 보기" })], function () { howView(home); }, "is-long")),
-      demo && S.life ? h("div", { class: "tr__foot" }, S.life.log.length && !(S.life.plan && S.life.i > 0) && localStorage.getItem(KEY + "_day") ? btn("미리보기: 방금 본 날을 다르게 골라 보기", again, "is-ghost") : null, DL.L.no(S.life) < 13 ? btn("미리보기: " + (DL.L.no(S.life) < 12 ? DL.L.no(S.life) + 1 + "장으" : "2년째") + "로 건너뛰기", skipChap, "is-ghost") : null) : null);
+      demo && S.life ? h("div", { class: "tr__foot" }, S.life.log.length && !(S.life.plan && S.life.i > 0) && localStorage.getItem(KEY + "_day") ? btn("미리보기: 방금 본 날을 다르게 골라 보기", again, "is-ghost") : null, DL.L.no(S.life) < 25 ? btn("미리보기: " + (DL.L.no(S.life) < 24 ? DL.L.no(S.life) + 1 + "장으" : "3년째") + "로 건너뛰기", skipChap, "is-ghost") : null) : null);
   }
   /* ---------- 진짜 활동 보너스 ---------- */
   // 홈페이지에서는 window.TraineeReal()이 이 학생의 기록을 [{ k, id, n }]으로 줌. 미리보기(data-demo)는 눌러서 시험
@@ -282,8 +282,8 @@
     var l = S.life; if (!l) return null;
     return btn([h("b", { text: "이야기 이어 보기" }), h("small", { text: l.n + "일째 · " + (l.plan ? "‘" + tx(DL.NODE[l.plan[Math.min(l.i, l.plan.length - 1)]].a) + "’" : "새로운 하루") + (S.cur ? " · " + S.cast[0].name : "") })], dailyRun, "is-wide is-story is-main" + (canRest() ? " is-open" : ""));
   }
-  // 이야기를 한 편 보면 일정표 1장. 1년치를 다 본 뒤(다시 보기)에는 하루에 한 번만
-  function ticket() { if (S.life.n > 356 && S.day.st) return 0; S.day.st = 1; S.tk++; return 1; }
+  // 이야기를 한 편 보면 일정표 1장. 2년치를 다 본 뒤(다시 보기)에는 하루에 한 번만
+  function ticket() { if (S.life.done.y3_1 && S.day.st) return 0; S.day.st = 1; S.tk++; return 1; }
   // 오늘은 쉬기 (원장님 2026-12-26 "오늘은 쉬기 이런 것도 있어?"): 하루에 한 번 목과 스트레스를 풀고, 아팠으면 바로 나음. 이야기는 그 자리에서 기다림
   function canRest() { var l = S.life; return dailyOpen() && l.restDay !== today() && !(l.plan && l.i > 0); }
   async function restDay() {
@@ -330,6 +330,7 @@
     for (var i = 0; i < L2.length; i++) { var q = L2[i];
       if (q.phone) await API.phone(q.phone[0], deep(q.phone[1]), null);
       else if (q.feed) await API.feed.apply(null, deep(q.feed.slice(0, 3)).concat([null]));
+      else if (q.scene) API.scene.apply(null, q.scene); // 글 사이에 장면이 바뀜 (정전)
       else if (q.why) await whyView(x); else await say(q[0], tx(q[1]), { fx: i === L2.length - 1 ? fx : null }); }
   }
   function whyView(x) { return new Promise(function (d) { put(h("div", { class: "tr__recap" }, h("h2", { text: "그날의 무대를 만든 것" }), h("dl", {}, (x.v.why || []).map(function (w) { return h("div", {}, h("dt", { text: w[0] }), h("dd", { text: (w[1] > 0 ? "+" : "−") + Math.abs(w[1]) })); }), h("div", {}, h("dt", { text: "노래 실력과 합친 점수" }), h("dd", { text: x.v.score + "점" }))), h("p", { class: "tr__hint", text: x.v.whyT || "한 달 동안 고른 것들이에요. 다르게 골랐다면 점수도, 결과도 달라졌어요." }), btn("다음", d, "is-main"))); }); }
@@ -370,11 +371,11 @@
     var e = Q.c[i][1], r0 = {}, r1 = S.story.r, dr = {}, g; remember({ t: e.t, r: e.m }, 0); sfx("up"); var later = DL.L.choose(l, x, id, i);
     if (later) setTimeout(function () { fly("이 일은 나중에 돌아와요"); }, 800);
     if (e.scene) API.scene("stage", { expr: "sing", pose: "sing2", mic: 1 }, x.v.go === "both" ? ["moka:sing"] : []);
-    if (e.game) { x.v[e.game[3]] = await API.game(e.game[0], e.game[1], e.game[2]); if (Q.sc !== "stage" && !e.scene) API.scene(Q.sc, { expr: "happy", pose: "stand" }, W, { night: Q.o.night }); }
+    if (e.game) { x.v[e.game[3]] = await API.game(e.game[0], e.game[1], e.game[2]); if (Q.sc !== "stage" && !e.scene) API.scene(Q.sc, { expr: "happy", pose: "stand" }, W, { night: Q.o.night, dark: Q.o.late, light: 2 }); }
     if (e.act) { for (g in r1) r0[g] = r1[g]; e.act(x); for (g in r1) if (r1[g] !== r0[g]) { dr[g] = r1[g] - r0[g]; r1[g] = r0[g]; } remember({ r: dr }); }
     var fx = e.fx ? C.fx(S, T(), e.fx) : null; hud(); view.who.expr = e.fx && (e.fx.conf < 0 || e.fx.s > 7) ? "tired" : e.t ? "smile" : view.who.expr;
     await lines(Q.c[i][2], x, fx);
-    if (e.badge) { T().nick = DL.L.nick(e.badge, x.v, topTrait()); await chapCard(e.badge + "장 " + josa("‘" + DL.CHAP[e.badge - 1] + "’", "이", "가") + " 끝났어요. 새 별명", "“" + T().nick + "”", "고른 길과 가장 많이 보인 모습으로 정해졌어요." + (e.badge < 12 ? " 다음 장: " + DL.CHAP[e.badge] : " 이야기는 두 번째 해로 이어져요."), "다음", "is-badge"); await diaryView(1); }
+    if (e.badge) { T().nick = DL.L.nick(e.badge, x.v, topTrait()); await chapCard(e.badge + "장 " + josa("‘" + DL.CHAP[e.badge - 1] + "’", "이", "가") + " 끝났어요. 새 별명", "“" + T().nick + "”", "고른 길과 가장 많이 보인 모습으로 정해졌어요." + (e.badge === 12 ? " 이야기는 두 번째 해로 이어져요." : e.badge === 24 ? " 이야기는 세 번째 해로 이어져요." : " 다음 장: " + DL.CHAP[e.badge]), "다음", "is-badge"); await diaryView(1); }
   }
   // 예전에 고른 것이 돌아온 일 (js/trainee-echo.js)
   async function echo1(e) {

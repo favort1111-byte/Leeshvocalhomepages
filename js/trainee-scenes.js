@@ -108,6 +108,7 @@
     (S.o.with || []).forEach(function (g, i) { var p = {}, q, n = S.o.with.length; for (q in g) p[q] = g[q]; p.x = at[0] + (n > 1 && !i ? -104 : 104); p.y = at[1] + 3; p.scale = at[2] * (g.s || 1); p.t = t + i * 1.7 + .8; A.char(c, p); });
     if (S.o.rain) for (var i = 0; i < 70; i++) { var rx = (i * 73 + t * 40) % W, ry = (i * 47 + t * 420) % H; rect(c, rx, ry, 1.4, 9, "#bfdcf7"); }
     if (S.o.dark) { var li = S.o.light || 0, gr = c.createRadialGradient(at[0], at[1] - 90, 14 + li * 18, at[0], at[1] - 90, 90 + li * 62); gr.addColorStop(0, "rgba(18,16,26,.12)"); gr.addColorStop(1, "rgba(18,16,26,.9)"); c.fillStyle = gr; c.fillRect(0, 0, W, H); for (i = 0; i < li * 3; i++) circ(c, 40 + (i * 131) % 400, 262 + (i * 17) % 26, 3 + Math.sin(t * 3 + i), "#fff4bf"); }
+    if (S.o.phones) for (i = 0; i < 90; i++) if ((i * 7 + Math.floor(t * 2)) % 11) circ(c, (i * 53) % W, 232 + (i * 29) % (H - 236), i % 5 ? 1.8 : 2.8, i % 3 ? "#fff4bf" : "#ffffff"); // 객석의 휴대폰 불빛
     c.restore(); A.finish(c);
   }
   window.TraineeScene = { draw: draw, names: Object.keys(S).filter(function (n) { return typeof S[n] === "function"; }) };

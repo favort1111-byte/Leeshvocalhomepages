@@ -11,7 +11,9 @@
     haru: { n: "하루", girl: true, hair: "braid", color: "navy", eye: "#2a2b3d", s: .98, wear: W(["blazer", "teal", "plain"], ["pleat", "gray", "check"], ["loafers", "black"], { eyes: ["round", "brown"], neck: ["tie", "yellow"] }) },
     boss: { n: "원장님", girl: true, hair: "wave", color: "brown", eye: "#6e4650", s: 1.07, wear: W(["cardigan", "teal", "plain"], ["slim", "black", "plain"], ["loafers", "brown"], { neck: ["necklace", "yellow"] }) },
     dan: { n: "단이", girl: true, hair: "pony", color: "black", eye: "#3a2a2a", s: .78, wear: W(["sweat", "yellow", "plain"], ["jogger", "navy", "plain"], ["sneakers", "white"], {}) },
-    rio: { n: "리오", girl: false, hair: "curl", color: "honey", eye: "#3b7a62", s: 1, wear: W(["tee", "white", "stripe"], ["wide", "beige", "plain"], ["sneakers", "blue"], { bag: ["guitar", "brown"] }) }
+    rio: { n: "리오", girl: false, hair: "curl", color: "honey", eye: "#3b7a62", s: 1, wear: W(["tee", "white", "stripe"], ["wide", "beige", "plain"], ["sneakers", "blue"], { bag: ["guitar", "brown"] }) },
+    nagi: { n: "나기", girl: true, hair: "bob", color: "black", eye: "#3b5a7a", s: .82, wear: W(["coat", "yellow", "plain"], ["shorts", "navy", "plain"], ["boots", "yellow"], { head: ["cap", "yellow"] }) },
+    seori: { n: "서리", girl: true, hair: "long", color: "silver", eye: "#6b7fa8", s: 1.01, wear: W(["knit", "white", "plain"], ["long", "gray", "plain"], ["loafers", "white"], { neck: ["scarf", "blue"] }) }
   };
   var TR = { bold: "당당함", steady: "꾸준함", warm: "다정함" };
 

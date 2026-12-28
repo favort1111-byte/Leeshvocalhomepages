@@ -519,7 +519,8 @@
   var NEED = { fan3: "fan2", b4_moka1: "c4_5", b4_mom1: "c4_7", b8_string: "c8_6", b11_gran1: "c11_5", b11_zero1: "c11_5", b12_new: "c12_5", b12_box: "c12_3", b12_tape: "c12_3" };
   var WITH = { c11_6: ["b11_gran1", "b11_zero1"] };
   var SMALL = []; // 조용한 날에 나오는 작은 일
-  var CHAP = ["문 앞에 선 아이", "이름표", "한 자리", "텅 빈 객석", "유행과 내 노래", "소문", "멈춤", "제로의 노래", "하루가 떠나는 날", "낯선 도시", "가장 밝은 밤", "다시, 문 앞"];
+  var CHAP = ["문 앞에 선 아이", "이름표", "한 자리", "텅 빈 객석", "유행과 내 노래", "소문", "멈춤", "제로의 노래", "하루가 떠나는 날", "낯선 도시", "가장 밝은 밤", "다시, 문 앞",
+    "합격이 무서운 아이", "골목 대항전", "숨 쉬지 않는 가수", "가면 쓴 목소리", "소리를 모으는 여름", "악역", "콩이가 웃지 않는 날", "두 도시 콘서트", "건물 주인", "심사위원석", "불이 꺼진 가장 밝은 밤", "열쇠"]; // 13장부터 두 번째 해
 
   // 장이 끝날 때 생기는 별명의 앞부분: 그 장에서 고른 길 (뒤에는 성격에 따라 목소리 · 발걸음 · 불빛)
   var NICK = [
@@ -529,7 +530,13 @@
     ["k6", { speak: "소문에 맞선", wait: "소문보다 오래간", sing: "노래로 답한" }], ["k7", { rest: "멈출 줄 아는", push: "쉬지 못한", other: "소리 없이도 노래한" }],
     ["k8", { zero: "친구 이름을 지킨", both: "나란히 걷는", none: "노래만 남긴" }], ["k9", { dawn: "새벽을 깨운", stage: "한 자리를 비워 둔", run: "공항까지 달린" }],
     ["k10", { alone: "바다 앞에 혼자 선", rio: "낯선 도시와 노래한", call: "바다까지 친구를 부른" }], ["prize", { me: "가장 밝은 밤의", both: "둘이서 받은", moka: "제일 크게 박수 친" }],
-    ["first12", { "in": "문을 열어 주는", how: "넘어진 이를 웃기는", open: "말없이 기다려 주는" }]];
+    ["first12", { "in": "문을 열어 주는", how: "넘어진 이를 웃기는", open: "말없이 기다려 주는" }],
+    ["k13", { go: "문 안까지 같이 가 주는", stay: "새 자리를 내어 준", wait: "열흘을 함께 센" }], ["k14", { fun: "시계를 멈춘", join: "첫 음을 같이 낸", win: "봐주지 않는" }],
+    ["k15", { chase: "숨은 노래를 찾아낸", breath: "숨까지 노래하는", letter: "답을 기다릴 줄 아는" }], ["k16", { off: "가면을 벗어 던진", swap: "가면을 빌려준", keep: "어둠 속에서도 부른" }],
+    ["k17", { same: "잃은 노래를 되찾은", "new": "개구리와 노래한", blank: "빈자리를 남겨 둔" }], ["k18", { cold: "손끝이 떨리는 악역의", sad: "이름을 적어 두는", funny: "볼펜을 날려 버린" }],
+    ["k19", { chase: "골목 끝까지 달린", wait: "자리를 비워 둔", song: "친구의 노래를 쓴" }], ["k20", { ship: "태풍을 건넌", two: "두 도시에 울린", late: "새벽까지 기다린" }],
+    ["k21", { brick: "벽돌마다 이름을 새긴", hundred: "백 번을 노래한", tent: "천막에서도 노래한" }], ["k22", { note: "손 편지를 이백팔십 장 쓴", again: "한 번 더 듣는", truth: "눈을 피하지 않는" }],
+    ["prize2", { me: "어둠 속에서 제일 밝은", all: "넷이서 하나인", seori: "만 개의 불빛에 박수 친" }], ["key24", { kong: "열쇠를 건네준", dan: "열쇠를 건네준", nagi: "열쇠를 건네준" }]];
 
   /* ========== 계산 (화면 없음) ========== */
   function pickBy(a, n) { return a[n % a.length]; }
@@ -537,7 +544,7 @@
     fresh: function (f) {
       return { n: 4, last: "", i: 0, plan: null, q: [["sp1_" + (f.letter || "show"), 4, "s:letter"], ["haru_six", 5, "s:six"], ["kong_spk", 6, "s:kong"], ["moka_cry", 7, "s:cry"], ["zero_after", 8, "s:zero"]], h: { late: 0, rest: 0, call: 0, write: 0, read: 0 }, night: "", v: {}, done: {}, log: [], u: 0, from: {} };
     },
-    ctx: function (S, top) { var s = S.story, l = S.life; if (!s.r.dan) s.r.dan = 0; if (!s.r.rio) s.r.rio = 0; return { f: s.f, r: s.r, t: s.t, h: l.h, v: l.v, n: l.n, d: l.done, top: top }; },
+    ctx: function (S, top) { var s = S.story, l = S.life; if (!s.r.dan) s.r.dan = 0; ["rio", "nagi", "seori"].forEach(function (k) { if (!s.r[k]) s.r[k] = 0; }); return { f: s.f, r: s.r, t: s.t, h: l.h, v: l.v, n: l.n, d: l.done, top: top }; },
     real: function (id, x) { // 갈래가 있는 큰 줄기는 여기서 정해짐
       if (id === "sp4") return "sp4_" + (x.v.way || "alone"); if (id === "sp5") return x.v.go === "moka" ? "sp5_moka" : "sp5"; if (id === "sp6") return "sp6_" + (x.v.res || "near"); return id;
     },
@@ -547,8 +554,8 @@
       function take(ok) { for (var k = 0; k < l.q.length; k++) if (l.q[k][1] <= l.n && ok(l.q[k][0], l.n - l.q[k][1])) { var q = l.q.splice(k, 1)[0]; if (L.again(l, q[0], l.n)) { k--; continue; } put(q[0], q[2]); return true; } return false; }
       function busy() { return l.n > 30 && out.length; } // 1장이 지나면 하루에 한 편이 기본. 겹친 일은 며칠 뒤로 (일이 몰렸다가 텅 비지 않게)
       function spine(id) { return /^(sp|c\d|y\d)/.test(id); }
-      var zone = L.zone(l), first = l.n < 356; // 떠나 있거나 목을 쉬는 동안에는 그때 어울리는 일만
-      function fits(id) { if (NEED[id] && !l.done[NEED[id]] || !L.known(id, l)) return false; return spine(id) || !zone || (zone === "away" ? /^(b10|t10)_/.test(id) : /^(b7|t7)_/.test(id) || !L.sings(id) && !/^h_(late|call)/.test(id)); }
+      var zone = L.zone(l); // 떠나 있거나 목을 쉬는 동안에는 그때 어울리는 일만
+      function fits(id) { if (NEED[id] && !l.done[NEED[id]] || !L.known(id, l) || L.apart(l) && L.kongIn(id)) return false; return spine(id) || !zone || (zone === "away" ? /^(b10|t10)_/.test(id) : /^(b7|t7)_/.test(id) || !L.sings(id) && !/^h_(late|call)/.test(id)); }
       l.q.sort(function (a, b) { return a[1] - b[1]; });
       if (l.done.sp8 && L.no(l) < 2 && !l.q.some(function (q) { return spine(q[0]); })) l.q.push(["c2_1", l.n, -1]); // 1장까지만 있던 때의 기록도 2장으로 이어 줌
       take(spine);
@@ -560,12 +567,13 @@
       if (due.length && (!out.length || out.length < 2 && (l.n <= 30 || !zone && rnd() < .15))) put(due[Math.floor(rnd() * Math.min(l.n <= 30 ? 4 : 2, due.length))], -1);
       if (!out.length || out.length < 2 && l.n > 30 && !zone && rnd() < .12) { // 조용한 날: 예전에 고른 것 때문에 나오는 작은 일을 먼저
         var can = SMALL.filter(function (q) { return !l.done[q[0]] && fits(q[0]) && (!q[1] || q[1](x)); }), mine = can.filter(function (q) { return /^g_/.test(q[0]); });
-        due = mine.length && rnd() < .5 ? mine : can; if (due.length) put(due[Math.floor(rnd() * due.length)][0], -1);
+        due = mine.length && rnd() < .5 ? mine : can; if (l.n > 356) { var no = "s2_" + L.no(l), now = due.filter(function (q) { return q[0].indexOf(no) === 0; }), sea = due.filter(function (q) { return root.TraineeDaily.SEASON && root.TraineeDaily.SEASON(q[0]); }); due = sea.length && rnd() < .7 ? sea : now.length && rnd() < .8 ? now : due; } // 두 번째 해에는 그 계절 · 그 장의 일부터
+        if (due.length) put(due[Math.floor(rnd() * due.length)][0], -1);
       }
       if (!out.length) { // 다 본 뒤: 아직 안 가 본 길이 남은 일부터, 오래전에 본 순서로 다시 (지난번에 고른 것을 알려 줌)
         var seen = {}; l.log.forEach(function (g) { seen[g.id + g.k] = 1; });
         // 다른 일의 결과로만 나오는 장면과, 이미 끝난 일(고양이 · 테이프 · 운동화 …)은 빼고
-        due = Object.keys(NODE).filter(function (k) { return l.done[k] && fits(k) && !L.made(k) && !(l.n > 330 && /^a_(cat|tape|shoes|umb|sub|radio|test|note)$/.test(k)) && /^(a_|z_|g_|b[2-5]_)\w*[a-z]\d?$/.test(k) && !/haru|하루[가는를에와도의 ]/.test(k + JSON.stringify([NODE[k].l, NODE[k].w])) && l.n - l.done[k] > 20; }).sort(function (a, b) { function left(k) { return NODE[k].c.some(function (c, i) { return !seen[k + i]; }) ? 0 : 1; } return left(a) - left(b) || l.done[a] - l.done[b]; });
+        due = Object.keys(NODE).filter(function (k) { return l.done[k] && fits(k) && !L.made(k) && !(l.n > 330 && /^a_(cat|tape|shoes|umb|sub|radio|test|note)$/.test(k)) && /^(a_|z_|g_|s2_|b[2-5]_)\w*[a-z]\d?$/.test(k) && !/haru|하루[가는를에와도의 ]/.test(k + JSON.stringify([NODE[k].l, NODE[k].w])) && l.n - l.done[k] > 20; }).sort(function (a, b) { function left(k) { return NODE[k].c.some(function (c, i) { return !seen[k + i]; }) ? 0 : 1; } return left(a) - left(b) || l.done[a] - l.done[b]; });
         put(due[Math.floor(rnd() * Math.min(3, due.length))] || ROOT[0][0], -1);
       }
       // 같은 날이면 아침 일을 먼저, 밤 일을 나중에
@@ -574,11 +582,14 @@
     },
     // 지금 어디에 있나: away = 낯선 도시(10장), mute = 목을 쉬는 중(7장), soft = 조금씩 소리를 내는 중(7장 끝)
     zone: function (l) { var d = l.done; return d.c10_1 && !d.c10_8 && !d.c11_1 ? "away" : d.c7_1 && !d.c7_7 ? (d.c7_6 ? "soft" : "mute") : ""; },
+    // 콩이가 떠나 있는 동안(19장)에는 콩이가 나오는 다른 일은 잠깐 미룸
+    apart: function (l) { return l.done.c19_1 && !l.done.c19_7; },
+    kongIn: function (id) { return !/^[cb]19_/.test(id) && /콩이|"kong"/.test(JSON.stringify([NODE[id].l, NODE[id].w, NODE[id].c.map(function (c) { return [c[0], c[2]]; })])); },
     sings: function (id) { if (!L.sing) L.sing = {}; if (L.sing[id] === undefined) { var Q = NODE[id]; L.sing[id] = /부른|부르|불렀|불러 |노래한|노래했|흥얼|콧노래|합창|화음|목소리가|고음|sing/.test(JSON.stringify([Q.me, Q.l, Q.c.map(function (c) { return [c[0], c[2], c[1].game]; })])); } return L.sing[id]; },
     // 아직 만나지 않은 사람 · 아직 없던 일이 먼저 나오지 않게
     known: function (id, l) {
-      if (!L.kn) L.kn = {}; var k = L.kn[id]; if (!k) { var t = JSON.stringify([NODE[id].l, NODE[id].q, NODE[id].c.map(function (c) { return [c[0], c[2]]; }), NODE[id].w]); k = L.kn[id] = [/^(c2|b2)_/.test(id) ? 0 : /\["dan",|단이가 말|단이도 말/.test(t), /^(c4|b4)_/.test(id) ? 0 : /트럭/.test(t), /^(c10|b10)_/.test(id) ? 0 : /리오|"rio"/.test(t), /^c/.test(id) ? 0 : /만 명/.test(t)]; }
-      return (!k[0] || l.done.c2_7) && (!k[1] || l.done.c4_5) && (!k[2] || l.done.c10_3) && (!k[3] || l.done.c5_6);
+      if (!L.kn) L.kn = {}; var k = L.kn[id]; if (!k) { var t = JSON.stringify([NODE[id].l, NODE[id].q, NODE[id].c.map(function (c) { return [c[0], c[2]]; }), NODE[id].w]); k = L.kn[id] = [/^(c2|b2)_/.test(id) ? 0 : /\["dan",|단이가 말|단이도 말/.test(t), /^(c4|b4)_/.test(id) ? 0 : /트럭/.test(t), /^(c10|b10)_/.test(id) ? 0 : /리오|"rio"/.test(t), /^c/.test(id) ? 0 : /만 명/.test(t), /^c13_/.test(id) ? 0 : /나기[가는를에와도의 ]|"nagi"/.test(t), /^c15_/.test(id) ? 0 : /서리[가는를에와도의 ]|"seori"/.test(t)]; }
+      return (!k[4] || l.done.c13_3) && (!k[5] || l.done.c15_6) && (!k[0] || l.done.c2_7) && (!k[1] || l.done.c4_5) && (!k[2] || l.done.c10_3) && (!k[3] || l.done.c5_6);
     },
     made: function (id) { if (!L.kids) { L.kids = {}; Object.keys(NODE).forEach(function (k) { NODE[k].c.forEach(function (c) { if (c[1].go) L.kids[c[1].go[0]] = 1; }); }); } return !!L.kids[id]; },
     // 어떤 답을 골라도 똑같이 이어지는 일인가 (그러면 "그래서…"라고 하지 않음)
@@ -599,7 +610,10 @@
       l.q = (l.q || []).filter(function (q) { return q && ok(q[0]); }); l.log = (l.log || []).filter(function (g) { return g && NODE[g.id] && NODE[g.id].c[g.k]; });
       if (L.echoPut) { if (!l.ec) { l.ec = []; l.log.slice(-15).forEach(function (g) { L.echoPut(l, g.id, g.k, g.u, g.n); }); } l.ec = l.ec.filter(function (e) { return e && L.echo(e[2], e[3]); }); } // 예전 기록은 최근에 고른 것부터 돌아옴
       l.x = l.x || {}; if (l.plan && !l.plan.every(function (id) { return NODE[id]; })) { l.plan = null; l.i = 0; }
-      if (l.n > 30 && !l.q.some(function (q) { return /^(sp|c\d|y\d)/.test(q[0]); }) && !l.done.y2_1) { var c = L.no(l), k = 7; while (k > 1 && !l.done["c" + c + "_" + k]) k--; if (k < 7) l.q.push(["c" + c + "_" + (k + 1), l.n, -1]); }
+      var spine = function (id) { return /^(sp|c\d|y\d)/.test(id); }; // 큰 줄기가 끊겨 있으면 이어 줌 (두 번째 해가 없던 때의 기록도 13장으로)
+      if (l.n > 30 && !l.q.some(function (q) { return spine(q[0]); }) && !(l.plan || []).slice(l.i || 0).some(spine) && !l.done.y3_1) {
+        var c = L.no(l), k = 7; while (k > 0 && !l.done["c" + c + "_" + k]) k--; if (k < 7 && NODE["c" + c + "_" + (k + 1)]) l.q.push(["c" + c + "_" + (k + 1), l.n, -1]);
+      }
       return l;
     },
     // 고른 것을 적고 다음 일을 심음
@@ -609,11 +623,11 @@
       l.done[id] = l.n; var back = !!L.echoPut && L.echoPut(l, id, k, l.u, l.n); if (!e.go || L.again(l, e.go[0], l.n + e.go[1])) return back;
       l.q.push([e.go[0], l.n + e.go[1], l.u]); return true;
     },
-    // 첫 해에는 한 번 본 일이 다시 오지 않음, 두 번째 해부터는 20일이 지나야
-    again: function (l, id, n) { return !!l.done[id] && (n < 356 || n - l.done[id] < 20); },
-    first: function (c) { return c > 12 ? "y2_1" : "c" + c + "_1"; }, // 그 장의 첫 이야기
-    no: function (l) { for (var c = 13; c > 1; c--) if (l.done[L.first(c)] || l.plan && l.plan.indexOf(L.first(c)) >= 0) return c; return 1; }, // 지금 몇 장인지 (13 = 2년째)
-    chap: function (l) { var c = L.no(l); return c > 12 ? Math.max(2, Math.ceil(l.n / 360)) + "년째" : c + "장 · " + CHAP[c - 1]; },
+    // 이야기를 끝까지 보기 전에는 한 번 본 일이 다시 오지 않음, 그 뒤로는 20일이 지나야
+    again: function (l, id, n) { return !!l.done[id] && (!l.done.y3_1 || n - l.done[id] < 20); },
+    first: function (c) { return c > 24 ? "y3_1" : c === 13 ? "y2_1" : "c" + c + "_1"; }, // 그 장의 첫 이야기
+    no: function (l) { for (var c = 25; c > 1; c--) if (l.done[L.first(c)] || l.plan && l.plan.indexOf(L.first(c)) >= 0) return c; return 1; }, // 지금 몇 장인지 (13~24 = 두 번째 해, 25 = 다 본 뒤)
+    chap: function (l) { var c = L.no(l); return c > 24 ? Math.max(3, Math.ceil(l.n / 360)) + "년째" : c + "장 · " + CHAP[c - 1]; },
     nick: function (b, v, top) { var k = NICK[b]; return (k && k[1][v[k[0]]] || "문을 연") + " " + { bold: "목소리", steady: "발걸음", warm: "불빛" }[top]; },
     at: function (l, u) { return l.log.filter(function (g) { return g.u === u; })[0]; },
     past: function (l, id) { for (var i = l.log.length - 1; i >= 0; i--) if (l.log[i].id === id) return l.log[i]; return null; },
@@ -632,5 +646,5 @@
   root.TraineeDaily = {
     add: n, root: function (id, day, ok) { ROOT.push([id, day, ok || null]); }, small: function (id, ok) { SMALL.push([id, ok || null]); }, hab: function (k, c, id, ok) { HAB[k].push([c, id, ok]); }, rel: function (k, v, id, day) { RELN.push([k, v, id, day]); },
     is: function (k, v) { return function (x) { return x.v[k] === v; }; }, r: function (k, v) { return function (x) { return x.r[k] >= v; }; }, lt: function (k, v) { return function (x) { return x.r[k] < v; }; },
-    CHAP: CHAP, NODE: NODE, NIGHT: NIGHT, MORN: MORN, SAY: SAY, AFTER: AFTER, HOME: HOME, REST: REST, ROOT: ROOT, L: L, fill: fill };
+    CHAP: CHAP, NODE: NODE, NEED: NEED, NIGHT: NIGHT, MORN: MORN, SAY: SAY, AFTER: AFTER, HOME: HOME, REST: REST, ROOT: ROOT, L: L, fill: fill };
 })(window);
