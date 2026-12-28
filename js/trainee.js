@@ -186,14 +186,14 @@
 
   /* ---------- 매일 ---------- */
   function dayGap(a, b) { var p = a.split("-"), q = b.split("-"); return Math.round((new Date(q[0], q[1] - 1, q[2]) - new Date(p[0], p[1] - 1, p[2])) / 864e5); }
-  function newDay() { var d = S.day, n = today(), g = d.d ? dayGap(d.d, n) : 0; if (d.d === n) return 0; if (d.d && g > 0) C.newDays(S, g); d.d = d.top = n; if (g < 0) return 0; d.k = (d.k || 0) + 1; d.m = {}; d.got = {}; d.snack = 0; d.gift = d.k > 1 ? 1 : 0; C.rec(S, "day"); return d.k; }
+  function newDay() { var d = S.day, n = today(), g = d.d ? dayGap(d.d, n) : 0; if (d.d === n) return 0; if (d.d && g > 0) C.newDays(S, g); d.d = d.top = n; if (g < 0) return 0; d.k = (d.k || 0) + 1; d.m = {}; d.got = {}; d.snack = 0; d.st = 0; d.gift = d.k > 1 ? 1 : 0; C.rec(S, "day"); return d.k; }
   var MIS = [["month", "한 달 보내기 3번", 3, 60], ["stage", "무대 게임 1번", 1, 60], ["talk", "이야기 나누기 1번", 1, 40], ["coord", "코디 대결 나가기", 1, 50], ["trip", "버스킹 여행 1번", 1, 40], ["photo", "포토카드 찍기", 1, 30]];
   var HI = ["다시 왔군요! {이} 기다리고 있었어요.", "어서 와요. 오늘도 문은 열려 있었어요.", "왔네요! 방금 물 끓였어요.", "딱 맞춰 왔어요. {이} 막 도착했거든요.", "반가워요. 어제보다 한 발짝만 더 가 볼까요?", "오늘도 왔네요. 이게 제일 어려운 일인데.", "어서 와요. {의} 신발이 벌써 현관에 있어요.", "좋은 날이에요. 목부터 천천히 풀고 시작해요."];
   async function start() {
     if (!S.story && S.cast.length) { S.story = storyNew(); S.story.day = 4; S.story.f = { keep: [], help: [], letter: "show" }; }
     if (S.story && S.story.day > 3 && !S.life) { S.life = DL.L.fresh(S.story.f); if (!S.story.f.hello) S.life.q.length = 1; }
     hud(); room(); newDay(); var k = S.day.k;
-    if (pro()) return S.story.i > 0 && storyOpen() ? storyRun() : home();
+    if (pro()) return S.story.i > 0 ? storyRun() : home();
     if (S.day.gift) { var c = 40 + Math.min(k, 10) * 10; S.day.gift = 0; S.coins += c; save(); sfx("coin"); await say("원장님", tx(HI[k % HI.length]) + " 출석 선물이에요. 일정표는 지금 " + S.tk + "장!", { fx: [["코인", c]] }); }
     home();
   }
@@ -209,8 +209,8 @@
     put(bubble(), h("p", { class: "tr__tip" + (ill ? " is-ill" : u.fan && u.fresh && best >= C.PASS && !quiet() ? " is-hot" : ""), text: tip }),
       h("div", { class: "tr__menu" },
         dailyBtn(),
-        canRest() ? btn([h("b", { text: "오늘은 쉬기" }), h("small", { text: "푹 쉬고, 이야기는 내일 이어서" })], restDay, "is-wide is-rest") : null,
-        btn([h("b", { text: "일정 짜기" }), h("small", { text: S.tk ? S.month + "월 · 일정표 " + S.tk + "장 남음" : "일정표를 다 썼어요" })], plan, (S.tk && !dailyOpen() ? "is-main" : "") + " is-wide"),
+        canRest() ? btn([h("b", { text: "오늘은 쉬기" }), h("small", { text: "목 · 스트레스가 좋아져요. 하루 한 번" })], restDay, "is-wide is-rest") : null,
+        btn([h("b", { text: "일정 짜기" }), h("small", { text: S.tk ? S.month + "월 · 일정표 " + S.tk + "장 남음" : "일정표를 다 썼어요" })], plan, (S.tk ? "is-hot" : "") + " is-wide"),
         btn([h("b", { text: "꾸미기" }), h("small", { text: S.coordN === S.n ? "옷 · 머리 · 화장" : "코디 대결 열림!" })], function () { closet(); }, "is-pinky"),
         btn([h("b", { text: tr.rank < 3 ? "오디션" : "큰 무대" }), h("small", { text: ill ? "다 나으면 볼 수 있어요" : R.up })], upView, u.fan && u.fresh && best >= C.PASS ? "is-hot" : "", ill),
         btn([h("b", { text: "대화하기" }), h("small", { text: tr.talked === S.n ? "이번 달 했어요" : "한 달에 한 번" })], talk, "", tr.talked === S.n),
@@ -224,7 +224,7 @@
         S.life && S.life.log.length ? btn([h("b", { text: "고른 것 일기" }), h("small", { text: S.life.log.length + "번 골랐어요" })], function () { diaryView(); }) : null,
         btn([h("b", { text: "모으기" }), h("small", { text: "카드 " + Object.keys(S.cards).length + " / " + D.CARDS.length })], cardsView),
         btn([h("b", { text: "게임하는 법" }), h("small", { text: "다시 보기" })], function () { howView(home); }, "is-long")),
-      demo && S.life ? h("div", { class: "tr__foot" }, !dailyOpen() && S.life.log.length && localStorage.getItem(KEY + "_day") ? btn("미리보기: 오늘을 다르게 골라 보기", again, "is-ghost") : null, dailyOpen() ? null : btn("미리보기: 내일이 됐다고 해 보기", tomorrow, "is-ghost"), DL.L.no(S.life) < 13 ? btn("미리보기: " + (DL.L.no(S.life) < 12 ? DL.L.no(S.life) + 1 + "장으" : "2년째") + "로 건너뛰기", skipChap, "is-ghost") : null) : null);
+      demo && S.life ? h("div", { class: "tr__foot" }, S.life.log.length && !(S.life.plan && S.life.i > 0) && localStorage.getItem(KEY + "_day") ? btn("미리보기: 방금 본 날을 다르게 골라 보기", again, "is-ghost") : null, DL.L.no(S.life) < 13 ? btn("미리보기: " + (DL.L.no(S.life) < 12 ? DL.L.no(S.life) + 1 + "장으" : "2년째") + "로 건너뛰기", skipChap, "is-ghost") : null) : null);
   }
   /* ---------- 진짜 활동 보너스 ---------- */
   // 홈페이지에서는 window.TraineeReal()이 이 학생의 기록을 [{ k, id, n }]으로 줌. 미리보기(data-demo)는 눌러서 시험
@@ -249,57 +249,57 @@
   /* ---------- 이야기 ---------- */
   function pro() { return !!(S && S.story && S.story.day <= 3); }
   function storyNew() { return { day: 1, i: 0, last: "", f: { keep: [] }, r: { moka: 0, kong: 0, zero: 0, haru: 0, boss: 0 }, t: { bold: 0, steady: 0, warm: 0 }, keep: [] }; }
-  function storyOpen() { return S.story.last !== today(); }
   function bubble() {
     if (!S.story) return null; var tr = T(), Q = S.story.t, top = topTrait(), L = ST.LINE[tr.stress > 70 ? "tired" : top]; if (!Q[top] && !S.cur) return null;
     var d = dayGap("2026-1-1", today()); return h("p", { class: "tr__bubble" }, h("b", { text: tr.name }), " " + (S.cur ? DL.HOME.junior[d % DL.HOME.junior.length] : S.life ? DL.L.home(S.life, { top: top }, tr.stress > 70) : L[S.story.day % L.length]));
   }
   function topTrait() { var Q = S.story.t; return ["bold", "steady", "warm"].sort(function (a, b) { return Q[b] - Q[a]; })[0]; }
   function proHome() {
-    hud(); room(); save(); var s = S.story, Y = ST.make(API).DAY, d = Y[s.day - 1], op = storyOpen(), nth = ["첫째 날", "둘째 날", "셋째 날"][s.day - 1];
+    hud(); room(); save(); var s = S.story, Y = ST.make(API).DAY, d = Y[s.day - 1], nth = ["첫째 날", "둘째 날", "셋째 날"][s.day - 1];
     put(bubble(), h("div", { class: "tr__menu" },
-      btn([h("b", { text: op ? "오늘의 이야기" : "다음 이야기는 내일" }), h("small", { text: nth + " · " + d.t })], storyRun, "is-wide is-story" + (op ? " is-main" : ""), !op),
+      btn([h("b", { text: "이야기 이어 보기" }), h("small", { text: nth + " · " + d.t })], storyRun, "is-wide is-story is-main"),
       btn([h("b", { text: "꾸미기" }), h("small", { text: "옷 · 머리 · 화장" })], function () { closet(); }, "is-pinky"),
-      btn([h("b", { text: "버스킹 여행" }), h("small", { text: "별 " + C.tourStars(S) + " / " + D.CITY.length * 3 })], function () { tourView(); }, "is-long" + (op ? "" : " is-hot")),
+      btn([h("b", { text: "버스킹 여행" }), h("small", { text: "별 " + C.tourStars(S) + " / " + D.CITY.length * 3 })], function () { tourView(); }, "is-long"),
       btn([h("b", { text: "사진 찍기" }), h("small", { text: "포토카드" })], function () { photo(home); }),
       btn([h("b", { text: "게임하는 법" }), h("small", { text: "다시 보기" })], function () { howView(home); }, "is-long")),
-      op ? null : h("p", { class: "tr__hint is-gap", text: "사흘이 지나면 매달 일정을 짜고, 오디션에 도전할 수 있어요." }),
-      demo ? h("div", { class: "tr__foot" }, op ? null : btn("미리보기: 내일이 됐다고 해 보기", function () { s.last = ""; C.newDays(S, 1); save(); home(); }, "is-ghost"), btn("미리보기: 2장으로 건너뛰기", skipChap, "is-ghost")) : null);
+      h("p", { class: "tr__hint is-gap", text: "셋째 날 이야기까지 보면 매달 일정을 짜고, 오디션에 도전할 수 있어요." }),
+      demo ? h("div", { class: "tr__foot" }, btn("미리보기: 2장으로 건너뛰기", skipChap, "is-ghost")) : null);
   }
   async function storyRun() {
     S.cur = 0; var s = S.story, Y = ST.make(API); Y.set(s.f, T().name); var d = Y.DAY[s.day - 1];
     if (s.i === 0) { show("black", {}); await new Promise(function (k) { put(h("div", { class: "tr__chap" }, h("small", { text: "1장 · " + ["첫째 날", "둘째 날", "셋째 날"][s.day - 1] }), h("h2", { text: d.t }), btn("시작", k, "is-main"))); }); }
     while (s.i < d.s.length) { await whole(function () { return d.s[s.i](); }); s.i++; save(); }
-    s.day++; s.i = 0; s.last = today(); C.rec(S, "story"); if (s.f.nick) T().nick = s.f.nick; if (s.f.key === "keep" && s.f.cry !== "key" && s.keep.indexOf("rabbit") < 0) s.keep.push("rabbit"); if (s.f.six === "haru" && s.keep.indexOf("cake") < 0) s.keep.push("cake"); if (s.f.zero === "duo" && s.keep.indexOf("pick") < 0) s.keep.push("pick");
+    s.day++; s.i = 0; C.rec(S, "story"); if (s.f.nick) T().nick = s.f.nick; if (s.f.key === "keep" && s.f.cry !== "key" && s.keep.indexOf("rabbit") < 0) s.keep.push("rabbit"); if (s.f.six === "haru" && s.keep.indexOf("cake") < 0) s.keep.push("cake"); if (s.f.zero === "duo" && s.keep.indexOf("pick") < 0) s.keep.push("pick");
     if (s.f.cry === "key") s.keep = s.keep.filter(function (x) { return x !== "rabbit"; });
-    if (s.day > 3) { S.life = DL.L.fresh(s.f); S.life.last = today(); }
+    if (s.day > 3) S.life = DL.L.fresh(s.f);
     save(); show("black", {}); sfx("coin");
-    await new Promise(function (k) { put(h("div", { class: "tr__chap" }, h("small", { text: "오늘 이야기는 여기까지" }), h("h2", { text: "내일 이어져요" }), h("p", { text: "다음 이야기 ‘" + (s.day > 3 ? DL.NODE["sp1_" + s.f.letter].a : d.next) + "’" }), s.day > 3 ? h("p", { class: "tr__hint", text: "이제 매달 일정도 짤 수 있어요. 이야기는 날마다 한 편씩, 고른 대로 이어져요." }) : null, btn("방으로", k, "is-main"))); });
-    room(); await lvCheck(); home();
+    var more = await new Promise(function (k) { put(h("div", { class: "tr__chap" }, h("small", { text: ["첫째 날", "둘째 날", "셋째 날"][s.day - 2] + " 이야기 끝" }), h("h2", { text: "‘" + (s.day > 3 ? DL.NODE["sp1_" + s.f.letter].a : d.next) + "’" }), h("p", { text: "다음 이야기가 바로 이어져요." }), s.day > 3 ? h("p", { class: "tr__hint", text: "이제 방에서 매달 일정을 짜고 오디션에도 도전할 수 있어요. 이야기를 한 편 볼 때마다 일정표가 1장씩 생겨요." }) : null, btn("이어서 보기", function () { k(1); }, "is-main"), btn("방으로", function () { k(0); }, "is-ghost"))); });
+    room(); await lvCheck(); return more ? (pro() ? storyRun() : dailyRun()) : home();
   }
-  /* ---------- 매일 이야기 (4일째부터) ---------- */
-  function dailyOpen() { return !!(S.life && S.life.last !== today()); }
+  /* ---------- 하루하루 이야기 (4일째부터) — 진짜 날짜와 상관없이 이어서 볼 수 있음 (원장님 2026-12-28 "그냥 계속 이어지게해줘") ---------- */
+  function dailyOpen() { return !!S.life; }
   function dailyBtn() {
     var l = S.life; if (!l) return null;
-    return dailyOpen() ? btn([h("b", { text: l.plan && l.i ? "오늘의 이야기 이어 보기" : "오늘의 이야기" }), h("small", { text: l.n + "일째 · " + (l.plan ? "‘" + tx(DL.NODE[l.plan[Math.min(l.i, l.plan.length - 1)]].a) + "’" : "새로운 하루") + (S.cur ? " · " + S.cast[0].name : "") })], dailyRun, "is-wide is-story is-main" + (canRest() ? " is-open" : "")) : l.restDay === today() ? btn([h("b", { text: "오늘은 푹 쉬는 날" }), h("small", { text: "그래도 이야기를 보고 싶으면 누르세요" })], function () { l.last = ""; dailyRun(); }, "is-wide is-story") : btn([h("b", { text: "오늘 이야기는 끝" }), h("small", { text: "내일 " + l.n + "일째 · " + nextTx(l) })], function () { diaryView(); }, "is-wide is-story");
+    return btn([h("b", { text: "이야기 이어 보기" }), h("small", { text: l.n + "일째 · " + (l.plan ? "‘" + tx(DL.NODE[l.plan[Math.min(l.i, l.plan.length - 1)]].a) + "’" : "새로운 하루") + (S.cur ? " · " + S.cast[0].name : "") })], dailyRun, "is-wide is-story is-main" + (canRest() ? " is-open" : ""));
   }
-  // 오늘은 쉬기 (원장님 2026-12-26 "오늘은 쉬기 이런 것도 있어?"): 하루 이야기를 통째로 내일로 미룸. 날짜(l.n)와 심어 둔 일은 그대로, 벌 없음
+  // 이야기를 한 편 보면 일정표 1장. 1년치를 다 본 뒤(다시 보기)에는 하루에 한 번만
+  function ticket() { if (S.life.n > 356 && S.day.st) return 0; S.day.st = 1; S.tk++; return 1; }
+  // 오늘은 쉬기 (원장님 2026-12-26 "오늘은 쉬기 이런 것도 있어?"): 하루에 한 번 목과 스트레스를 풀고, 아팠으면 바로 나음. 이야기는 그 자리에서 기다림
   function canRest() { var l = S.life; return dailyOpen() && l.restDay !== today() && !(l.plan && l.i > 0); }
   async function restDay() {
     if (S.cur) { S.cur = 0; hud(); }
-    var l = S.life, R = DL.REST[(l.rests || 0) % DL.REST.length]; l.rests = (l.rests || 0) + 1; l.restDay = l.last = today();
+    var l = S.life, R = DL.REST[(l.rests || 0) % DL.REST.length]; l.rests = (l.rests || 0) + 1; l.restDay = today(); l.rested = 1;
     var was = C.ill(S, T()), got = C.fx(S, T(), { t: 25, s: -25 }); if (was) T().sick = -1; save(); hud(); sfx("up"); show(R[0], { expr: R[1], pose: "stand" });
     await say("", tx(R[2]), { fx: got }); await say("me", was ? "푹 쉬었더니 다 나았어요! 이제 다시 노래할 수 있어요." : R[3]); home();
   }
   function nextTx(l) { if (l.plan) return "‘" + tx(DL.NODE[l.plan[0]].a) + "’"; var q = l.q.filter(function (x) { return x[1] <= l.n; })[0], id = q && DL.L.real(q[0], DL.L.ctx(S, topTrait())); return id && DL.NODE[id] ? "‘" + tx(DL.NODE[id].a) + "’" : "새로운 일이 생겨요"; }
   function tx(t) { return DL.fill(t, S.cast[0].name, S.life.v, josa); }
-  function tomorrow() { S.life.last = ""; if (S.life.restDay) S.life.restDay = "-"; S.day.d = ""; C.newDays(S, 1); newDay(); save(); home(); }
   // 미리보기 전용: 다음 장 첫날까지 아무거나 골랐다고 치고 건너뜀 (고른 것 일기도 그대로 쌓임)
   function skipChap() {
     S.cur = 0;
     if (!S.life) { // 첫 사흘도 건너뜀
       var s0 = S.story, pick = function (a) { return a[Math.floor(Math.random() * a.length)]; }, F0 = { hello: ["in", "sing", "open"], letter: ["show", "me", "duel"], kong: ["together", "secret", "alone"], six: ["haru", "prac", "both"], cry: ["knock", "water", "pass", "key"], zero: ["duo", "wait", "push"] }, g;
-      for (g in F0) if (!s0.f[g]) s0.f[g] = pick(F0[g]); s0.day = 4; s0.i = 0; s0.last = today(); S.life = DL.L.fresh(s0.f);
+      for (g in F0) if (!s0.f[g]) s0.f[g] = pick(F0[g]); s0.day = 4; s0.i = 0; S.life = DL.L.fresh(s0.f);
     }
     var LL = DL.L, l = S.life, goal = LL.first(LL.no(l) + 1), R = Math.random, x;
     function one(id) {
@@ -308,7 +308,7 @@
       if (e.game) l.v[e.game[3]] = .4 + R() * .6; if (e.act) e.act(x); if (e.badge) T().nick = LL.nick(e.badge, x.v, topTrait());
     }
     while (!l.q.some(function (q) { return q[0] === goal && q[1] <= l.n; })) { (l.plan || LL.plan(l, LL.ctx(S, topTrait()))).slice(l.i).forEach(one); for (var ec; ec = LL.echoNext(l);) LL.echoDone(l, ec); var Ns = LL.nights(l, x), n = Ns[Math.floor(R() * Ns.length)][0]; l.h[n]++; l.night = n; l.n++; l.plan = null; l.i = 0; l.from = {}; }
-    l.last = ""; save(); dailyRun();
+    save(); dailyRun();
   }
   function again() { S = C.fix(JSON.parse(localStorage.getItem(KEY + "_day"))); save(); dailyRun(); }
   function chapCard(sm, big, p, b, cls) { return new Promise(function (k) { put(h("div", { class: "tr__chap " + (cls || "") }, h("small", { text: sm }), big ? h("h2", { text: big }) : null, p ? h("p", { text: p }) : null, btn(b || "다음", k, "is-main"))); }); }
@@ -335,12 +335,13 @@
   function whyView(x) { return new Promise(function (d) { put(h("div", { class: "tr__recap" }, h("h2", { text: "그날의 무대를 만든 것" }), h("dl", {}, (x.v.why || []).map(function (w) { return h("div", {}, h("dt", { text: w[0] }), h("dd", { text: (w[1] > 0 ? "+" : "−") + Math.abs(w[1]) })); }), h("div", {}, h("dt", { text: "노래 실력과 합친 점수" }), h("dd", { text: x.v.score + "점" }))), h("p", { class: "tr__hint", text: x.v.whyT || "한 달 동안 고른 것들이에요. 다르게 골랐다면 점수도, 결과도 달라졌어요." }), btn("다음", d, "is-main"))); }); }
   async function dailyRun() {
     if (S.cur) { S.cur = 0; hud(); }
+    if (S.day.d !== today()) newDay(); // 이어 보다가 날이 바뀐 때
     var l = S.life, LL = DL.L, x = LL.ctx(S, topTrait()), i, k;
     if (!l.plan) { l.plan = LL.plan(l, x); l.i = 0; save(); }
     if (l.i === 0) { if (demo) try { localStorage.setItem(KEY + "_day", JSON.stringify(S)); } catch (e) { } }
     if (l.i === 0) {
       show("black", {}); await chapCard(LL.chap(l) + " · " + l.n + "일째", tx(DL.NODE[l.plan[0]].a), "", "시작");
-      if (l.restDay && l.restDay !== today()) { l.restDay = ""; show("room", { expr: "happy", pose: "stand" }); await say("", "하루 푹 쉬고 났더니 몸이 가볍다. 미뤄 둔 이야기가 그 자리에서 기다리고 있었다."); }
+      if (l.rested) { l.rested = 0; show("room", { expr: "happy", pose: "stand" }); await say("", "푹 쉬고 났더니 몸이 가볍다. 이야기는 그 자리에서 기다리고 있었다."); }
       else if (l.night) { var M = LL.morn(l, x); show("room", { expr: "smile", pose: "stand" }); await say("", tx(M[0])); await say("me", tx(M[1])); }
     }
     while (l.i < l.plan.length) { await whole(function () { return scene1(l.plan[l.i], x); }); l.i++; x = LL.ctx(S, topTrait()); save(); }
@@ -349,11 +350,11 @@
     var Ni = LL.nights(l, x, T().throat < 20), nx = LL.nightX(l); if (nx) Ni = [nx].concat(Ni); show("room", { expr: "calm", pose: "stand" }, { night: 1 });
     i = await say("", ["밤이 됐다.", "창밖이 까맣다.", "가로등이 켜졌다.", "하루가 다 갔다.", "동네가 조용해졌다."][l.n % 5] + " 자기 전에 딱 하나만 할 수 있다. (내일 아침이 달라져요)", { ch: Ni.map(function (q) { return q[1] + (l.h[q[0]] ? " · " + (l.h[q[0]] + 1) + "번째" : ""); }) });
     k = Ni[i]; remember({ t: k[2], r: k[0] === "call" ? { haru: 1 } : k[4] || null }); LL.nightPick(l, k[0]); var got = C.fx(S, T(), k[3]); hud(); sfx("up");
-    var mine = l.log.filter(function (g) { return g.n === l.n; }), soon = l.q.filter(function (q) { return q[1] <= l.n + 1; }).length, later = l.q.length - soon + l.ec.length, fx2 = chips(got);
-    l.n++; l.last = today(); l.i = 0; l.from = {}; l.plan = LL.plan(l, LL.ctx(S, topTrait())); C.rec(S, "story"); save(); // 내일 이야기를 미리 정해 두고 제목으로 예고 show("black", {}); sfx("coin");
-    await new Promise(function (d) { put(h("div", { class: "tr__recap" }, h("h2", { text: "오늘 고른 것" }), h("dl", {}, mine.map(function (g) { return h("div", {}, h("dt", { text: tx(DL.NODE[g.id].a) }), h("dd", { text: tx(DL.NODE[g.id].c[g.k][0]) })); }), h("div", {}, h("dt", { text: "자기 전에" }), h("dd", { text: k[1] }))), fx2,
-      h("p", { class: "tr__say", text: soon + later ? "지금까지 고른 것 가운데 " + (soon + later) + "개가 곧 이야기로 돌아와요." : "오늘은 여기까지. 푹 자요!" }), h("p", { class: "tr__tip", text: "내일: " + nextTx(l) }), btn("잘 자요", d, "is-main"))); });
-    room(); await lvCheck(); home();
+    var mine = l.log.filter(function (g) { return g.n === l.n; }), soon = l.q.filter(function (q) { return q[1] <= l.n + 1; }).length, later = l.q.length - soon + l.ec.length, tk = ticket(), fx2 = chips(got.concat(tk ? [["일정표", 1]] : []));
+    l.n++; l.i = 0; l.from = {}; l.plan = LL.plan(l, LL.ctx(S, topTrait())); C.rec(S, "story"); save(); // 내일 이야기를 미리 정해 두고 제목으로 예고 show("black", {}); sfx("coin");
+    var more = await new Promise(function (d) { put(h("div", { class: "tr__recap" }, h("h2", { text: "오늘 고른 것" }), h("dl", {}, mine.map(function (g) { return h("div", {}, h("dt", { text: tx(DL.NODE[g.id].a) }), h("dd", { text: tx(DL.NODE[g.id].c[g.k][0]) })); }), h("div", {}, h("dt", { text: "자기 전에" }), h("dd", { text: k[1] }))), fx2,
+      h("p", { class: "tr__say", text: soon + later ? "지금까지 고른 것 가운데 " + (soon + later) + "개가 곧 이야기로 돌아와요." : "푹 자요!" }), h("p", { class: "tr__tip", text: "다음 날: " + nextTx(l) }), btn("다음 날로", function () { d(1); }, "is-main"), btn("방으로", function () { d(0); }, "is-ghost"))); });
+    room(); await lvCheck(); return more ? dailyRun() : home();
   }
   async function scene1(id, x) {
     var l = S.life, Q = DL.NODE[id], b = because(l.from[id] === undefined ? -1 : l.from[id]), old = DL.L.past(l, id), i, me = Q.me.split(" "), W = Q.w.slice();
@@ -644,9 +645,9 @@
 
   /* ---------- 하루 분량 · 레벨 · 올해의 모습 · 버스킹 여행 ---------- */
   function restView() {
-    show("sleep", {}); put(title("오늘 일정표를 다 썼어요", "내일 " + D.DAY + "장이 새로 생겨요. 못 온 날 것은 " + D.KEEP + "장까지 모여요."),
+    show("sleep", {}); put(title("일정표를 다 썼어요", "이야기를 한 편 보면 1장이 생겨요. 날이 바뀌어도 " + D.DAY + "장이 생겨요."),
       h("p", { text: "일정표 없이도 할 수 있는 일이 많아요." }),
-      h("div", { class: "tr__menu" }, btn([h("b", { text: "버스킹 여행" }), h("small", { text: C.ill(S, T()) ? "다 나으면 갈 수 있어요" : "별 모으기" })], function () { tourView(); }, "is-hot is-long", C.ill(S, T())),
+      h("div", { class: "tr__menu" }, dailyBtn(), btn([h("b", { text: "버스킹 여행" }), h("small", { text: C.ill(S, T()) ? "다 나으면 갈 수 있어요" : "별 모으기" })], function () { tourView(); }, "is-hot is-long", C.ill(S, T())),
         btn([h("b", { text: "꾸미기" }), h("small", { text: S.coordN === S.n ? "새 코디 짜기" : "코디 대결" })], function () { closet(); }, "is-pinky"),
         btn([h("b", { text: "진짜 활동" }), h("small", { text: "일정표 더 받기" })], realView)),
       demo ? h("div", { class: "tr__foot" }, btn("미리보기: 내일이 됐다고 해 보기", function () { S.day.d = ""; C.newDays(S, 1); newDay(); save(); home(); }, "is-ghost")) : null);
