@@ -1338,7 +1338,7 @@
         if (memo.length) recs.push({ gid: gid, key: "memo", memo: true, time: "", row: memo, head: sh.head, section: "평일" });
         recs = recs.filter(function (e) {
           var n = (db.cnotes || []).filter(function (x) { return x.gid === e.gid && x.key === e.key; })[0];
-          e.note = n && !n.gone ? { id: n.id, day: n.day, sheet: n.sheet, updated: n.updated, moved: dir ? movedOf("note", n.id) : null } : null;
+          e.note = n && !n.gone ? { id: n.id, day: n.day, sheet: n.sheet, title: n.title || null, updated: n.updated, moved: dir ? movedOf("note", n.id) : null } : null;
           return !(n && n.gone);
         });
       }
@@ -1346,8 +1346,16 @@
         recs: recs,
         items: (db.cnotes || []).filter(function (n) { return n.member === a.p_member && !n.gid; }).map(function (n) {
         var b = db.fb.bookings.filter(function (y) { return y.id === n.booking; })[0], sl = b && db.fb.slots.filter(function (x) { return x.id === b.slot; })[0];
-        return { id: n.id, day: n.day, sheet: n.sheet, booking: n.booking, when: sl ? fbWhen(sl.at) : null, kind: b ? b.kind : null, updated: n.updated, moved: dir ? movedOf("note", n.id) : null };
-      }).sort(function (x, y) { return x.day < y.day ? 1 : -1; }) };
+        return { id: n.id, day: n.day, sheet: n.sheet, title: n.title || null, booking: n.booking, when: sl ? fbWhen(sl.at) : null, kind: b ? b.kind : null, updated: n.updated, moved: dir ? movedOf("note", n.id) : null };
+      }).sort(function (x, y) { return x.day < y.day ? 1 : x.day > y.day ? -1 : y.id - x.id; }) };
+    },
+    consult_note_title: function (a, uid) {
+      if (uid && (myTeacher(uid) || {}).name !== "원장님") return fail("원장님 · 관리자만 쓸 수 있어요.");
+      var n = (db.cnotes || []).filter(function (x) { return x.id === a.p_id; })[0];
+      if (!n) return fail("그 기록을 찾을 수 없어요.");
+      n.title = String(a.p_title || "").trim() || null;
+      save();
+      return { ok: true, title: n.title };
     },
     consult_note_save: function (a, uid) {
       if (uid && (myTeacher(uid) || {}).name !== "원장님") return fail("원장님 · 관리자만 쓸 수 있어요.");

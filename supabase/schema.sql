@@ -14842,3 +14842,75 @@ create trigger consult_sheet_follow after update of member_id or delete on publi
 drop trigger if exists consult_sheet_follow on public.consult_notes;
 create trigger consult_sheet_follow after update or delete on public.consult_notes
   for each row execute function private.consult_sheet_follow('note');
+
+
+-- ===== leesh_consult_note_title =====
+-- 원장님 2026-12-28 "탭 제목 수정도 안 돼요": 컨설팅 기록 탭 이름 (비우면 날짜로 보임). 고치는 사람 · 보는 사람 범위는 그대로
+alter table public.consult_notes add column if not exists title text;
+alter table public.consult_notes drop constraint if exists consult_notes_title_len;
+alter table public.consult_notes add constraint consult_notes_title_len check (title is null or char_length(title) between 1 and 60);
+
+create or replace function public.consult_note_title(p_id bigint, p_title text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v text := nullif(btrim(regexp_replace(coalesce(p_title, ''), '\s+', ' ', 'g')), '');
+begin
+  if not private.consult_writer() then return private.fail('원장님 · 관리자만 쓸 수 있어요.'); end if;
+  if char_length(v) > 60 then return private.fail('탭 이름은 60자까지예요.'); end if;
+  update public.consult_notes set title = v where id = p_id and not gone;
+  if not found then return private.fail('그 기록을 찾을 수 없어요. 새로 고침해 주세요.'); end if;
+  return jsonb_build_object('ok', true, 'title', v);
+end $$;
+revoke all on function public.consult_note_title(bigint, text) from public, anon;
+grant execute on function public.consult_note_title(bigint, text) to authenticated;
+
+CREATE OR REPLACE FUNCTION public.consult_notes_of(p_member text, p_gid text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare t public.teachers := private.my_teacher(); w boolean := private.consult_writer(); own boolean; g public.director_consults;
+begin
+  own := w or (t.id is not null and p_member is not null and private.teaches(t, p_member));
+  if p_gid is not null then select * into g from public.director_consults where gid = p_gid; end if;
+  if own is not true and (g.gid is null or private.consult_can(t, g) is not true) then return private.fail('이 학생의 컨설팅 결과를 볼 수 없어요.'); end if;
+  return jsonb_build_object('ok', true, 'write', w,
+    'name', coalesce((select name from public.members where id = p_member), g.name),
+    'teacher', coalesce((select substring(memo from '담당\s*([^\s·,]+)') from public.members where id = p_member), g.sheet_teacher),
+    'pre', case when w then
+      (select jsonb_build_object('who', r ->> 1, 'body', r ->> 2, 'term', r ->> 3)
+       from public.director_consults d, jsonb_array_elements(d.rows) with ordinality q(r, o)
+       where (d.member_id = p_member or d.gid = p_gid) and not d.missing and coalesce(btrim(r ->> 0), '') <> '' and coalesce(btrim(r ->> 1), '') <> ''
+       order by (d.section = '퇴원'), d.pos, o limit 1) end,
+    'recs', coalesce((select jsonb_agg(z.x order by z.o1, z.o2, z.o3) from (
+        select e.x, (d.section = '퇴원')::int o1, d.pos o2, e.o o3
+        from public.director_consults d, jsonb_array_elements(private.consult_recs(d)) with ordinality e(x, o)
+        where (d.member_id = p_member or d.gid = p_gid) and private.consult_can(t, d)) z), '[]'::jsonb),
+    'items', case when own is true then coalesce((select jsonb_agg(jsonb_build_object('id', n.id, 'day', n.day, 'sheet', n.sheet, 'title', n.title, 'booking', n.booking_id,
+        'when', case when s.id is not null then private.reminder_when(s.at) end, 'kind', b.kind, 'updated', n.updated_at,
+        'moved', case when w then (select jsonb_build_object('id', x.id, 'at', x.updated_at, 'edited', x.site_edited)
+          from public.lesson_sheets x where x.src_kind = 'note' and x.src_ref = n.id) end) order by n.day desc, n.id desc)
+      from public.consult_notes n left join public.feedback_bookings b on b.id = n.booking_id left join public.feedback_slots s on s.id = b.slot_id
+      where n.member_id = p_member and n.src_gid is null), '[]'::jsonb) else '[]'::jsonb end);
+end $function$;
+
+CREATE OR REPLACE FUNCTION private.consult_recs(d director_consults)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  with r as (select x as cells, o, btrim(coalesce(x ->> 0, '')) as tm from jsonb_array_elements(d.rows) with ordinality q(x, o)),
+  k as (
+    select cells, o, tm, md5(tm) || '#' || row_number() over (partition by tm order by o desc) as key, false as memo from r where tm <> ''
+    union all
+    select jsonb_agg(cells order by o), 100000, '', 'memo', true from r where tm = '' having count(*) > 0),
+  -- 홈페이지에서 고친 뒤 구글시트에서 그 줄의 시간이 바뀌거나 지워진 기록도 잃지 않게 맨 뒤에
+  a as (select * from k union all select null, 200000 + n.id, '', n.src_key, false from public.consult_notes n where n.src_gid = d.gid and not n.gone and not exists (select 1 from k where k.key = n.src_key))
+  select coalesce(jsonb_agg(jsonb_build_object('gid', d.gid, 'key', k.key, 'memo', k.memo, 'time', k.tm, 'row', k.cells, 'head', d.head, 'section', d.section,
+      'note', case when n.id is not null then jsonb_build_object('id', n.id, 'day', n.day, 'sheet', n.sheet, 'title', n.title, 'updated', n.updated_at,
+        'moved', case when private.consult_writer() then (select jsonb_build_object('id', x.id, 'at', x.updated_at, 'edited', x.site_edited)
+          from public.lesson_sheets x where x.src_kind = 'note' and x.src_ref = n.id) end) end) order by k.o), '[]'::jsonb)
+  from a k left join public.consult_notes n on n.src_gid = d.gid and n.src_key = k.key
+  where not coalesce(n.gone, false);
+$function$;

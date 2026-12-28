@@ -492,14 +492,14 @@
     }
 
     /* --- 쓰기 --- */
-    function sync() {
+    function sync(quiet) {
       var v = cellDiv(act.r, act.c), k = key(act.r, act.c);
       if (!v) return;
       var html = R.clean(v.innerHTML), x = d.c[k] || {};
       if (textOf(html).trim()) x.t = html; else delete x.t;
       if (x.t || (x.s && Object.keys(x.s).length)) d.c[k] = x; else delete d.c[k];
       showFx();
-      changed();
+      if (!quiet) changed();
     }
     function beginEdit(where) {
       if (mode === "edit") return;
@@ -1449,7 +1449,7 @@
       node: wrap,
       /** 저장할 표 (빈 칸 빼고). */
       get: function () {
-        if (mode === "edit") sync();
+        if (mode === "edit") sync(true); // 읽기만 (고치는 중에 저장해도 "고치는 중…"이 끝나지 않고 2초마다 다시 저장되던 것, 2026-12-28)
         var out = { v: 1, n: d.n, w: {}, h: {}, c: {} };
         Object.keys(d.w).forEach(function (k) { if (Number(d.w[k]) !== CW) out.w[k] = Math.round(d.w[k]); });
         Object.keys(d.h).forEach(function (k) { if (Number(d.h[k]) > RH) out.h[k] = Math.round(d.h[k]); });
