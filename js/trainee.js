@@ -59,27 +59,31 @@
   function music(on) { clearInterval(bgm); bgm = null; if (on && snd) bgm = setInterval(step, 230); }
 
   /* ---------- 화면 뼈대 ---------- */
-  var cv = h("canvas", { width: A.W, height: A.H, role: "img", "aria-label": "연습생 방" }), cx = cv.getContext("2d", { willReadFrequently: true });
+  var cv = h("canvas", { width: A.W * A.RS, height: A.H * A.RS, role: "img", "aria-label": "연습생 방" }), cx = cv.getContext("2d");
   var pop = h("div", { class: "tr__pop", "aria-hidden": "true" });
   var top = h("header", { class: "tr__top" }), mini = h("div", { class: "tr__mini", "aria-hidden": "true" }), side = h("aside", { class: "tr__side", "aria-label": "연습생 상태" }), panel = h("section", { class: "tr__panel", "aria-live": "polite" });
   root.textContent = "";
   root.appendChild(top); root.appendChild(h("div", { class: "tr__left" }, h("div", { class: "tr__screen" }, cv, pop), mini, panel)); root.appendChild(side);
-  var view = { sc: "title", who: {}, o: {} }, t0 = performance.now(), drawn = 0;
+  var view = { sc: "title", who: {}, o: {} }, t0 = performance.now(), drawn = 0, slow = 0, shots = 0;
   function frame(now) {
     requestAnimationFrame(frame);
     if (now - drawn < (calm ? 900 : 105) || document.hidden || !root.offsetParent) return; drawn = now;
     var t = (now - t0) / 1000, w = {}, k; for (k in view.who) w[k] = view.who[k];
     if (w.pose2 && !w.hold) { w.pose = Math.floor(t * 2.6) % 2 ? view.who.pose2 : view.who.pose; w.pose2 = null; }
-    try { Scene.draw(cx, view.sc, calm ? 1 : t, w, view.o); } catch (e) { if (!frame.err) { frame.err = 1; if (window.console) console.error(e); } }
+    var c0 = performance.now(); try { Scene.draw(cx, view.sc, calm ? 1 : t, w, view.o); } catch (e) { if (!frame.err) { frame.err = 1; if (window.console) console.error(e); } }
+    // 느린 휴대폰이면 그림을 조금 덜 촘촘하게
+    slow += performance.now() - c0; if (++shots === 12) { if (slow / 12 > 34 && A.RS > 1.5) { A.RS = 1.5; cv.width = A.W * A.RS; cv.height = A.H * A.RS; drawn = 0; } slow = shots = 0; }
   }
   requestAnimationFrame(frame);
   function look(tr) { return { girl: tr.girl, hair: tr.hair, color: tr.color, eye: tr.eye, skin: tr.skin, make: tr.make, hl: tr.hl, wear: tr.wear }; }
+  var NEAR = { room: 1.62, style: 1.3, clinic: 1.3 };
   function show(sc, extra, o) {
     var w = S && S.cast.length ? look(T()) : {}, k, q = { month: S ? S.month : 4, lv: S ? T().rank + 1 : 1, girl: w.girl, keep: S && S.story ? S.story.keep : null };
     for (k in extra || {}) if (extra[k] !== undefined) w[k] = extra[k];
     for (k in o || {}) q[k] = o[k];
     if (S && sc === "concert") q.group = S.cast.filter(function (x) { return x !== T(); }).map(function (x, i) { var l = look(x); l.pose = i % 2 ? "d2" : "d1"; l.pose2 = null; l.mic = 0; l.expr = "happy"; return l; });
     if (w.mic && quiet()) { w.mic = 0; w.pose = "d1"; w.pose2 = "d2"; w.expr = "happy"; }
+    if (q.near === undefined) q.near = NEAR[sc] || 1; // 이야기 · 방에서는 얼굴이 잘 보이게 카메라를 당김
     view = { sc: sc, who: w, o: q }; cv.setAttribute("aria-label", "그림: " + sc);
   }
   // 이야기에서 목을 쉬는 동안(7장): 노래하는 활동은 잠기고, 무대는 춤과 표정으로 채움 (후배는 그대로)
@@ -414,7 +418,7 @@
   }
   var API = {
     josa: josa, sfx: function (n) { sfx(n); }, r: function () { return S.story.r; }, top: topTrait,
-    scene: function (sc, me, others, o) { var q = { with: (others || []).map(person), crowd: 0, group: [] }, k; for (k in o || {}) q[k] = o[k]; show(sc, me, q); },
+    scene: function (sc, me, others, o) { var q = { with: (others || []).map(person), crowd: 0, group: [], near: /stage|concert|hall|title|black|closet|sleep|fan/.test(sc) ? 1.12 : (others || []).length > 1 ? 1.3 : (others || []).length ? 1.56 : 1.74 }, k; for (k in o || {}) q[k] = o[k]; show(sc, me, q); },
     look: function (e, p, o) { view.who.expr = e; view.who.pose = p; view.who.pose2 = null; view.who.mic = o && o.mic ? 1 : 0; },
     say: function (who, tx) { return say(who, tx); },
     black: function (tx) { show("black", {}); return say("", tx); },
@@ -758,8 +762,8 @@
   }
 
   /* ---------- 꾸미기방 ---------- */
-  var CROP = { top: [-126, .7], bottom: [-58, .56], shoes: [-14, 1.25], head: [-214, .72], eyes: [-187, 1.15], neck: [-146, 1.1], bag: [-118, .42], back: [-128, .42], hair: [-190, .62], face: [-187, 1.15] };
-  function thumb(who, crop) { var c = h("canvas", { width: 72, height: 72, "aria-hidden": "true" }), x = c.getContext("2d"), q = CROP[crop], w = {}, k; for (k in who) w[k] = who[k]; w.x = 36; w.y = 36 - q[0] * q[1]; w.scale = q[1]; w.t = 1; w.still = 1; w.noShadow = 1; w.pose = "stand"; w.expr = "smile"; w.pose2 = null; x.fillStyle = "#e3f2fb"; x.fillRect(0, 0, 72, 72); A.char(x, w); A.finish(x); return c; }
+  var CROP = { top: [-146, .78], bottom: [-72, .56], shoes: [-12, 1.3], head: [-222, .8], eyes: [-198, 1.3], neck: [-168, 1.2], bag: [-128, .42], back: [-146, .42], hair: [-190, .62], face: [-198, 1.3] };
+  function thumb(who, crop) { var c = h("canvas", { width: 144, height: 144, "aria-hidden": "true" }), x = c.getContext("2d"), q = CROP[crop], w = {}, k; for (k in who) w[k] = who[k]; w.x = 36; w.y = 36 - q[0] * q[1]; w.scale = q[1]; w.t = 1; w.still = 1; w.noShadow = 1; w.pose = "stand"; w.expr = "smile"; w.pose2 = null; x.scale(2, 2); x.fillStyle = "#e3f2fb"; x.fillRect(0, 0, 72, 72); A.char(x, w); return c; }
   function copy(w) { return JSON.parse(JSON.stringify(w)); }
   function stars(v) { var n = C.clamp(Math.round(v / 2.2), 0, 5); return "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(n); }
   function closet(back) {
@@ -829,10 +833,10 @@
 
   /* ---------- 포토카드 ---------- */
   function card(p, big) {
-    var a = h("canvas", { width: A.W, height: A.H }), c = h("canvas", { width: 460, height: 640, role: "img", "aria-label": p.name + " 포토카드" }), x = c.getContext("2d"), F = D.FRAME.filter(function (f) { return f[0] === p.frame; })[0], ink = p.frame === "green" || p.frame === "night" ? "#ffffff" : "#33202e", w = {}, k;
+    var a = h("canvas", { width: A.W * A.RS, height: A.H * A.RS }), c = h("canvas", { width: 460, height: 640, role: "img", "aria-label": p.name + " 포토카드" }), x = c.getContext("2d"), F = D.FRAME.filter(function (f) { return f[0] === p.frame; })[0], ink = p.frame === "green" || p.frame === "night" ? "#ffffff" : "#33202e", w = {}, k;
     for (k in p.who) w[k] = p.who[k]; w.pose = p.pose; w.expr = p.expr; if (p.pose === "sing2") { w.mic = 1; w.front = 1; }
-    Scene.draw(a.getContext("2d", { willReadFrequently: true }), p.sc, 1.3, w, { month: p.month, lv: 4, girl: w.girl, crowd: 0, group: [], zoom: 1 });
-    x.fillStyle = F[2]; x.fillRect(0, 0, 460, 640); x.imageSmoothingEnabled = false; x.drawImage(a, (p.cx || 238) - 121, 0, 242, 300, 20, 20, 420, 520); x.strokeStyle = "#33202e"; x.lineWidth = 6; x.strokeRect(20, 20, 420, 520); x.strokeRect(3, 3, 454, 634);
+    Scene.draw(a.getContext("2d"), p.sc, 1.3, w, { month: p.month, lv: 4, girl: w.girl, crowd: 0, group: [], zoom: 1 });
+    x.fillStyle = F[2]; x.fillRect(0, 0, 460, 640); x.imageSmoothingEnabled = true; x.drawImage(a, ((p.cx || 238) - 121) * A.RS, 0, 242 * A.RS, 300 * A.RS, 20, 20, 420, 520); x.strokeStyle = "#33202e"; x.lineWidth = 6; x.strokeRect(20, 20, 420, 520); x.strokeRect(3, 3, 454, 634);
     x.fillStyle = ink; x.textBaseline = "alphabetic"; x.font = "700 38px Galmuri11, sans-serif"; x.fillText(p.name, 28, 592); x.font = "22px Galmuri11, sans-serif"; x.fillText(p.sub, 28, 622); x.textAlign = "right"; x.fillText(p.date, 432, 622); A.k.star(x, 414, 576, 17, "#f5c518", "#33202e");
     if (big) c.className = "tr__card"; else c.className = "tr__card is-small"; return c;
   }

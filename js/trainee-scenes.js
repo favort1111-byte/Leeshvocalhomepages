@@ -93,23 +93,29 @@
   S.black = function (c) { rect(c, 0, 0, W, H, "#12101a"); };
   S.title = function (c, me, o) { grad(c, 0, H, "#12302f", "#4f9488"); for (var i = 0; i < 30; i++) spark(c, (i * 97) % W, (i * 53) % 170, 1.6 + Math.abs(Math.sin(S.t * 1.6 + i)) * 3, i % 3 ? "#fff4bf" : "#ffffff"); beam(c, 90, -10, -.5 + Math.sin(S.t * .7) * .08, 58, "#f5c518", .3); beam(c, 390, -10, .5 + Math.sin(S.t * .7) * .08, 58, "#f5c518", .3); beam(c, 240, -10, 0, 74, "#fff4bf", .22); circ(c, 240, 276, 220, "#1d4948", L, 26); circ(c, 240, 270, 200, "#f5c518", null, 19); circ(c, 240, 267, 190, "#fbe27a", null, 16); (o.cast || []).forEach(function (g, i) { me([96, 384, 168, 312][i], [262, 262, 268, 268][i], [.86, .86, .95, .95][i], g); }); me(240, 278, 1.06); };
 
+  function glow(c, x, y, r) { var g = c.createRadialGradient(x, y, r * .2, x, y, r); g.addColorStop(0, "rgba(255,250,236,.34)"); g.addColorStop(.5, "rgba(255,250,236,.13)"); g.addColorStop(1, "rgba(255,250,236,0)"); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
+  var AT = {}; // 장면마다 사람이 선 자리 (카메라를 당길 때 씀)
   function draw(c, name, t, who, o) {
-    S.t = t; S.o = o || {}; c.save(); c.imageSmoothingEnabled = true;
-    var at = [238, 266, 1];
+    S.t = t; S.o = o || {}; c.save(); c.setTransform(A.RS, 0, 0, A.RS, 0, 0); c.imageSmoothingEnabled = true;
+    var at = [238, 266, 1], N = S.o.near || 1, key = name + (S.o.face ? "f" : ""), a0 = AT[key];
+    if (N > 1) { if (!a0) { c.restore(); var o2 = {}, kk; for (kk in o) o2[kk] = o[kk]; o2.near = 1; AT[key] = [238, 266, 1]; draw(c, name, t, who, o2); a0 = AT[key]; S.t = t; S.o = o || {}; c.save(); c.setTransform(A.RS, 0, 0, A.RS, 0, 0); }
+      var vw = W / N, vh = H / N, mid = a0[0] + ((o.with || []).length === 1 ? 52 : 0), vx = Math.max(0, Math.min(W - vw, mid - vw / 2)), vy = Math.max(0, Math.min(H - vh, a0[1] - 250 * a0[2])); c.save(); c.scale(N, N); c.translate(-vx, -vy); }
     (S[name] || S.room)(c, function (x, y, s, extra) {
       if (!extra) at = [x, y, s];
       var p = {}, q; for (q in who) p[q] = who[q];
       if (extra === "head") { p.pose = "stand"; p.outfit = "pajama"; p.expr = "sleep"; p.noShadow = true; c.save(); c.beginPath(); c.rect(-60, -46, 120, 78); c.clip(); p.x = 0; p.y = 193; p.scale = 1; p.t = 1; p.still = true; A.char(c, p); c.restore(); return; }
       if (extra && extra.outfit && !extra.wear) { p.wear = null; p.make = p.hl = "none"; p.skin = 0; p.eye = undefined; }
       if (extra) for (q in extra) p[q] = extra[q];
-      p.x = x; p.y = y; p.scale = s * (o && o.zoom || 1); p.t = t; A.char(c, p);
+      p.x = x; p.y = y; p.scale = s * (o && o.zoom || 1); p.t = t; if (!extra) glow(c, x, y - 118 * p.scale, 124 * p.scale); A.char(c, p);
     }, S.o);
     // 이야기에 나오는 다른 사람들
     (S.o.with || []).forEach(function (g, i) { var p = {}, q, n = S.o.with.length; for (q in g) p[q] = g[q]; p.x = at[0] + (n > 1 && !i ? -104 : 104); p.y = at[1] + 3; p.scale = at[2] * (g.s || 1); p.t = t + i * 1.7 + .8; A.char(c, p); });
+    AT[key] = at; if (N > 1) c.restore();
     if (S.o.rain) for (var i = 0; i < 70; i++) { var rx = (i * 73 + t * 40) % W, ry = (i * 47 + t * 420) % H; rect(c, rx, ry, 1.4, 9, "#bfdcf7"); }
-    if (S.o.dark) { var li = S.o.light || 0, gr = c.createRadialGradient(at[0], at[1] - 90, 14 + li * 18, at[0], at[1] - 90, 90 + li * 62); gr.addColorStop(0, "rgba(18,16,26,.12)"); gr.addColorStop(1, "rgba(18,16,26,.9)"); c.fillStyle = gr; c.fillRect(0, 0, W, H); for (i = 0; i < li * 3; i++) circ(c, 40 + (i * 131) % 400, 262 + (i * 17) % 26, 3 + Math.sin(t * 3 + i), "#fff4bf"); }
+    if (S.o.dark) { var li = S.o.light || 0, lx = N > 1 ? (at[0] - vx) * N : at[0], ly = N > 1 ? (at[1] - 130 - vy) * N : at[1] - 90, gr = c.createRadialGradient(lx, ly, 14 + li * 18, lx, ly, 90 + li * 62); gr.addColorStop(0, "rgba(18,16,26,.12)"); gr.addColorStop(1, "rgba(18,16,26,.9)"); c.fillStyle = gr; c.fillRect(0, 0, W, H); for (i = 0; i < li * 3; i++) circ(c, 40 + (i * 131) % 400, 262 + (i * 17) % 26, 3 + Math.sin(t * 3 + i), "#fff4bf"); }
     if (S.o.phones) for (i = 0; i < 90; i++) if ((i * 7 + Math.floor(t * 2)) % 11) circ(c, (i * 53) % W, 232 + (i * 29) % (H - 236), i % 5 ? 1.8 : 2.8, i % 3 ? "#fff4bf" : "#ffffff"); // 객석의 휴대폰 불빛
-    c.restore(); A.finish(c);
+    var vg = c.createRadialGradient(W / 2, H * .46, 130, W / 2, H * .46, 320); vg.addColorStop(0, "rgba(40,14,44,0)"); vg.addColorStop(1, "rgba(40,14,44,.2)"); c.fillStyle = vg; c.fillRect(0, 0, W, H);
+    c.restore();
   }
   window.TraineeScene = { draw: draw, names: Object.keys(S).filter(function (n) { return typeof S[n] === "function"; }) };
 })();
