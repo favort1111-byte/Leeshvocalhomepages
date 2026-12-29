@@ -144,6 +144,7 @@ python3 -c 'import json,sys; print(json.dumps({"query": sys.stdin.read()}))' | c
 | `leesh_sync_reping` | 1분마다 | 시트가 안 가져간 줄 다시 알림 · 오래된 결제 요청 닫기 |
 | `leesh_notify_retry` | 5분마다 | 못 간 텔레그램 다시 보내기 |
 | `leesh_attendance_stale` · `leesh_payment_stale` | 10분마다 | 늦어지면 텔레그램 |
+| `leesh_payment_flag` | 5분마다 | "새 회차 확인 필요"가 30분 넘게 안 풀리면 텔레그램 (0~9시는 셈에서 뺌) |
 | `leesh_notify_digest` | 매시 정각 | 예약 · 신청 알림 모아 보내기 (0~7시는 아침 7시에) |
 | `leesh_reminders` | 매시 2분 | 알림톡 자동 발송 (지금은 꺼져 있어 아무것도 안 보냄) |
 | `leesh_consult_sheet` | 매시 41분 | 원장 컨설팅 시트 가져오기 |
