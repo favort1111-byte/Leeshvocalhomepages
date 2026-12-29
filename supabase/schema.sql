@@ -14914,3 +14914,55 @@ AS $function$
   from a k left join public.consult_notes n on n.src_gid = d.gid and n.src_key = k.key
   where not coalesce(n.gone, false);
 $function$;
+
+-- ===== leesh_payment_flag_wait (2026-12-29) =====
+-- "새 회차 확인 필요" 텔레그램: 30분 넘게 안 풀릴 때만 (사용자 2026-12-29)
+-- 신규 학생이 카드로 첫 결제를 하면 시트의 15분 작업(09~24시)이 첫 회차를 열기 전까지 표시가 잠깐 붙었다 사라짐 → 그때는 안 보냄.
+-- 시트 작업이 쉬는 0~9시는 셈에서 뺌 (밤에 붙은 표시는 아침 9시부터 30분).
+create table if not exists private.payment_flag_wait (
+  member_id text primary key,
+  since timestamptz not null default now(),
+  alerted_at timestamptz
+);
+revoke all on private.payment_flag_wait from public, anon, authenticated;
+
+create or replace function private.payment_flag_alert() returns trigger
+language plpgsql security definer set search_path to '' as $f$
+begin
+  if '새 회차 확인 필요' = any(coalesce(new.flags, '{}'::text[])) then
+    insert into private.payment_flag_wait (member_id) values (new.member_id) on conflict (member_id) do nothing;
+  else
+    delete from private.payment_flag_wait where member_id = new.member_id;
+  end if;
+  return null;
+end $f$;
+
+create or replace function private.payment_flag_check(p_now timestamptz default now()) returns integer
+language plpgsql security definer set search_path to '' as $f$
+declare r record; n int := 0;
+  open_at timestamptz := (date_trunc('day', p_now at time zone 'Asia/Seoul') + interval '9 hours') at time zone 'Asia/Seoul';
+begin
+  delete from private.payment_flag_wait w where not exists (
+    select 1 from public.payment_student p where p.member_id = w.member_id and '새 회차 확인 필요' = any(p.flags));
+  for r in
+    select w.member_id, p.teacher, m.name
+    from private.payment_flag_wait w
+    join public.payment_student p on p.member_id = w.member_id
+    left join public.members m on m.id = w.member_id
+    where w.alerted_at is null and p_now >= greatest(w.since, open_at) + interval '30 minutes'
+    order by w.since for update of w
+  loop
+    update private.payment_flag_wait set alerted_at = p_now where member_id = r.member_id;
+    perform private.notify_send('🧾 새 회차 확인 필요 · ' || coalesce(r.name, '(명단에 없음)') || ' (' || r.member_id || ')'
+      || coalesce(' · ' || nullif(r.teacher, '') || 'T', '') || chr(10)
+      || '첫 결제가 다음 회차 몫으로 잡힌 채 30분 넘게 그대로예요. 4회를 채우기 전에 학생관리 쪽에 막아 달라고 알려 주세요.');
+    n := n + 1;
+  end loop;
+  return n;
+end $f$;
+revoke all on function private.payment_flag_check(timestamptz), private.payment_flag_alert() from public, anon, authenticated;
+
+insert into private.payment_flag_wait (member_id)
+select member_id from public.payment_student where '새 회차 확인 필요' = any(flags) on conflict do nothing;
+
+select cron.schedule('leesh_payment_flag', '*/5 * * * *', 'select private.payment_flag_check()');
