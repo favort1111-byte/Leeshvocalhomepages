@@ -45,8 +45,10 @@
     });
   }
   // 배경 그림 bg_<이름>.webp: 있는 것만 적음. 그림이 오면 돌려주고, 불러오는 중이면 null, 없으면 false (예전 배경으로)
-  var BGS = "room vocal", BGH = {}; BGS.split(" ").forEach(function (n) { BGH[n] = 1; });
+  var BGS = "room room_night stage street practice hall vocal dance act style write school park park_spring park_fall park_winter park_night cafe help record tv fan concert door office sea clinic world movie cover desk volunteer closet sleep", BGH = {}; BGS.split(" ").forEach(function (n) { BGH[n] = 1; });
   P.bg = function (n) { if (!P.on || !BGH[n]) return false; var i = img("bg_" + n), q = IM["bg_" + n]; return i || (q.bad ? false : null); };
+  // 자주 나오는 배경은 첫 그림이 온 뒤 하나씩 미리 받아 둠
+  P.when(function () { "room room_night closet vocal practice sleep dance stage".split(" ").forEach(function (n, i) { setTimeout(function () { P.bg(n); }, 1500 + i * 700); }); });
   P.bgHas = function (n) { return !!(P.on && BGH[n]); };
   // 그림에 맞게 고른 머리색 · 옷색
   var HAIR = { black: "#3b323c", brown: "#8a5c45", honey: "#c48a55", ash: "#928b9b", pink: "#ec94b2", navy: "#3f4f84", red: "#b24a44", blond: "#e6c384", mint: "#7cc5b4", lilac: "#b7a2de", silver: "#cbc9d4" };
