@@ -13,7 +13,7 @@
   var D = (function () {
     var items = [], info = { can_write: false, open: true, login: false }, busy = null;
     function api() { return window.LeeshAPI; }
-    function norm(x) { return { id: String(x.id), tag: x.tag || '보컬', text: x.text, at: Date.parse(x.at) || Date.now(), likes: +x.likes || 0, mine: !!x.mine, liked: !!x.liked, sheep: !!x.sheep }; }
+    function norm(x) { return { id: String(x.id), tag: x.tag || '보컬', text: x.text, at: Date.parse(x.at) || Date.now(), likes: +x.likes || 0, mine: !!x.mine, liked: !!x.liked }; }
     function find(id) { for (var i = 0; i < items.length; i++) if (items[i].id === String(id)) return items[i]; return null; }
     function refresh() {
       if (!api()) return Promise.resolve({ ok: false });
@@ -1277,7 +1277,7 @@
     lb.querySelector('b').textContent = ws.length; q('.n3__sh i').textContent = ws.length + '개';
     list.innerHTML = sideList.innerHTML = ws.map(function (w, i) {
       var ti = tagIdx(w.tag);
-      return '<li data-id="' + w.id + '"><span class="n3__ic" style="--c:' + TAGS[ti][3] + '" title="' + TAGS[ti][0] + '">' + TAGS[ti][1] + '</span><div><p class="n3__who">' + (w.sheep ? '🐑 새해 양' : '익명') + ' · ' + TAGS[ti][0] + (w.mine ? ' <em>내 목표</em>' : '') + ' · ' + ago(w.at) + '</p><p class="n3__txt">' + esc(w.text) + '</p></div>' +
+      return '<li data-id="' + w.id + '"><span class="n3__ic" style="--c:' + TAGS[ti][3] + '" title="' + TAGS[ti][0] + '">' + TAGS[ti][1] + '</span><div><p class="n3__who">익명 · ' + TAGS[ti][0] + (w.mine ? ' <em>내 목표</em>' : '') + ' · ' + ago(w.at) + '</p><p class="n3__txt">' + esc(w.text) + '</p></div>' +
         (w.mine ? '<button type="button" class="n3__del" aria-label="내 목표 지우기">지우기</button>' : '') +
         '<button type="button" class="n3__like' + (w.liked ? ' is-on' : '') + '" aria-label="응원하기">' + (w.liked ? '♥' : '♡') + ' ' + likes(w) + '</button></li>';
     }).join('') || '<li class="n3__empty">아직 하늘에 뜬 연이 없어요. 첫 목표 연을 날려 주세요 🪁</li>';
@@ -1303,7 +1303,7 @@
   function showPop(id) {
     var w = find(id); popObj = tagById(id); if (!w || !popObj) return;
     popId = id;
-    var tj = tagIdx(w.tag); pop.innerHTML = '<p class="n3__who">' + TAGS[tj][1] + ' ' + TAGS[tj][0] + ' · ' + (w.sheep ? '🐑 새해 양' : '익명') + (w.mine ? ' <em>내 목표</em>' : '') + '</p><p class="n3__txt">' + esc(w.text) + '</p><button type="button" class="n3__like' + (w.liked ? ' is-on' : '') + '">' + (w.liked ? '♥' : '♡') + ' ' + likes(w) + '</button>';
+    var tj = tagIdx(w.tag); pop.innerHTML = '<p class="n3__who">' + TAGS[tj][1] + ' ' + TAGS[tj][0] + ' · ' + '익명' + (w.mine ? ' <em>내 목표</em>' : '') + '</p><p class="n3__txt">' + esc(w.text) + '</p><button type="button" class="n3__like' + (w.liked ? ' is-on' : '') + '">' + (w.liked ? '♥' : '♡') + ' ' + likes(w) + '</button>';
     pop.hidden = false; placePop();
   }
   function hidePop() { pop.hidden = true; popId = null; popObj = null; }

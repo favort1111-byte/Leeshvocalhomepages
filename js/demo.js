@@ -391,12 +391,12 @@
     return db.wishes;
   }
   function goalDb() {
-    if (!db.goals || db.goals.items.some(function (x) { return /체험 모드 예시/.test(x.text); })) {
+    if (!db.goals || db.goals.items.some(function (x) { return /체험 모드 예시|꼭 최종 합격/.test(x.text); })) {
       var ago = function (h) { return new Date(Date.now() - h * 36e5).toISOString(); };
       db.goals = { seq: 4, items: [
-        { id: 1, tag: '오디션', text: '올해는 꼭 최종 합격까지!', at: ago(2), who: '예시', sheep: true, likes: [], hidden: false },
+        { id: 1, tag: '오디션', text: '올해는 우리 모두 최종 합격까지!', at: ago(2), who: '예시', sheep: true, likes: [], hidden: false },
         { id: 2, tag: '보컬', text: '고음에서 목 안 조이기', at: ago(2.1), who: '예시', sheep: true, likes: [], hidden: false },
-        { id: 3, tag: '입시', text: '1지망 실용음악과 합격', at: ago(2.2), who: '예시', sheep: true, likes: [], hidden: false },
+        { id: 3, tag: '입시', text: '다 같이 1지망 실용음악과 합격!', at: ago(2.2), who: '예시', sheep: true, likes: [], hidden: false },
         { id: 4, tag: '생활', text: '하루 30분 연습 빼먹지 않기', at: ago(2.3), who: '예시', sheep: true, likes: [], hidden: false }
       ] };
     }
@@ -695,7 +695,7 @@
     goal_list: function (a, uid) {
       var me = wishMe(uid), g = goalDb();
       return { ok: true, open: true, login: !!uid, can_write: !!me, items: g.items.filter(function (x) { return !x.hidden; }).map(function (x) {
-        return { id: x.id, tag: x.tag, text: x.text, at: x.at, sheep: !!x.sheep, likes: x.likes.length, mine: !!me && x.who === me, liked: !!uid && x.likes.indexOf(uid) >= 0 };
+        return { id: x.id, tag: x.tag, text: x.text, at: x.at, likes: x.likes.length, mine: !!me && x.who === me, liked: !!uid && x.likes.indexOf(uid) >= 0 };
       }).sort(function (x, y) { return x.at < y.at ? 1 : -1; }) };
     },
     goal_add: function (a, uid) {
@@ -722,7 +722,7 @@
     },
     admin_goals: function () {
       return { ok: true, items: goalDb().items.slice().sort(function (x, y) { return x.at < y.at ? 1 : -1; }).map(function (x) {
-        return { id: x.id, tag: x.tag, text: x.text, at: x.at, hidden: x.hidden, likes: x.likes.length, who: x.sheep ? '🐑 새해 양 (학원이 띄운 글)' : x.who.indexOf('t:') === 0 ? x.who.slice(2) + ' 선생님' : x.who };
+        return { id: x.id, tag: x.tag, text: x.text, at: x.at, hidden: x.hidden, likes: x.likes.length, who: x.sheep ? '학원이 띄운 글' : x.who.indexOf('t:') === 0 ? x.who.slice(2) + ' 선생님' : x.who };
       }) };
     },
     admin_goal_hide: function (a) {
