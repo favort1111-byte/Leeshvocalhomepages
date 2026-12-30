@@ -682,7 +682,7 @@
     if (!goals.length) { ul.innerHTML = '<li class="ny__empty">아직 남긴 목표가 없어요. 첫 번째 목표를 남겨 보세요! 🐑</li>'; return; }
     ul.innerHTML = goals.map(function (g) {
       var t = TAGS.some(function (x) { return x[0] === g.tag; }) ? g.tag : '보컬';
-      return '<li class="ny__note ny__note--' + t + '"><span class="ny__nt">' + tagIcon(t) + ' ' + esc(t) + '</span>' + esc(g.text) +
+      return '<li class="ny__note ny__note--' + t + '"><span class="ny__nt">' + tagIcon(t) + ' ' + esc(t) + (g.sheep ? ' · 🐑 새해 양' : '') + '</span>' + esc(g.text) +
         '<div class="ny__nf"><button type="button" class="ny__like' + (g.liked ? ' is-on' : '') + '" data-like="' + g.id + '" aria-label="응원하기">♡ ' + g.likes + '</button>' +
         (g.mine ? '<button type="button" class="ny__del" data-del="' + g.id + '">지우기</button>' : '') + '</div></li>';
     }).join('');

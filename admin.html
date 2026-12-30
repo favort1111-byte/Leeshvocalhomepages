@@ -77,6 +77,7 @@
       <button type="button" role="tab" data-tab="kakao" aria-selected="false">카톡 보내기</button>
       <button type="button" role="tab" data-tab="gameevent" aria-selected="false">오락실 이벤트</button>
       <button type="button" role="tab" data-tab="wishes" aria-selected="false">소원나무</button>
+      <button type="button" role="tab" data-tab="goals" aria-selected="false">새해 목표</button>
       <button type="button" role="tab" data-tab="practice" aria-selected="false">연습 도구 (시험)</button>
       <button type="button" role="tab" data-tab="adminlog" aria-selected="false">작업 기록</button>
       <button type="button" role="tab" data-tab="settings" aria-selected="false">설정</button>
@@ -714,6 +715,15 @@
       <ul class="adm__cards" id="wishList"></ul>
     </section>
 
+    <section class="sys-card" data-panel="goals" hidden>
+      <h3 class="sys-h">🪁 2027 새해 목표 연 (1월 1일 ~ 31일)</h3>
+      <p class="sys-note">설날 마을 · 새해 창에서 날린 목표예요. 홈페이지에는 작성자 없이 익명으로 보이고, 여기서만 누가 썼는지 보여요. 쓰기 · ♡ 응원은 카카오로 로그인한 학원생 · 선생님만 (한 사람 하루 3개). "🐑 새해 양"은 학원이 처음에 띄워 둔 글이에요.</p>
+      <p class="sys-note">맞지 않는 내용이면 <b>숨기기</b> → 홈페이지에서 바로 사라져요 (다시 보이기 가능).</p>
+      <div class="adm__bar"><button type="button" class="sys-btn sys-btn--ghost" id="goalReload">새로 고침</button></div>
+      <p class="sys-note" id="goalCount"></p>
+      <ul class="adm__cards" id="goalList"></ul>
+    </section>
+
     <!-- 관리자 작업 기록 (원장님 2026-11-10): 누가 · 언제 · 무엇을 추가 · 고침 · 지움. 서버가 저절로 남기고, 지울 수 없음 -->
     <section class="sys-card" data-panel="adminlog" hidden>
       <h3 class="sys-h">관리자 작업 기록</h3>
@@ -833,6 +843,6 @@
 <script src="js/specialadmin.js?v=298eb0f4"></script>
 <script src="js/consultnote.js?v=22238691"></script>
 <script src="js/practicetools.js?v=6a487eaf"></script>
-<script src="js/admin.js?v=59db723f"></script>
+<script src="js/admin.js?v=b446496b"></script>
 </body>
 </html>

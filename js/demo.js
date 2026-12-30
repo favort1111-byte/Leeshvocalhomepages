@@ -394,10 +394,10 @@
     if (!db.goals) {
       var ago = function (h) { return new Date(Date.now() - h * 36e5).toISOString(); };
       db.goals = { seq: 4, items: [
-        { id: 1, tag: '오디션', text: '올해는 꼭 최종 합격까지! (체험 모드 예시)', at: ago(26), who: '예시', likes: ['x1', 'x2'], hidden: false },
-        { id: 2, tag: '보컬', text: '고음에서 목 안 조이기 (체험 모드 예시)', at: ago(14), who: '예시', likes: ['x1'], hidden: false },
-        { id: 3, tag: '입시', text: '1지망 실용음악과 합격 (체험 모드 예시)', at: ago(6), who: '예시', likes: [], hidden: false },
-        { id: 4, tag: '생활', text: '하루 30분 연습 빼먹지 않기 (체험 모드 예시)', at: ago(2), who: '예시', likes: [], hidden: false }
+        { id: 1, tag: '오디션', text: '올해는 꼭 최종 합격까지!', at: ago(2), who: '예시', sheep: true, likes: [], hidden: false },
+        { id: 2, tag: '보컬', text: '고음에서 목 안 조이기', at: ago(2.1), who: '예시', sheep: true, likes: [], hidden: false },
+        { id: 3, tag: '입시', text: '1지망 실용음악과 합격', at: ago(2.2), who: '예시', sheep: true, likes: [], hidden: false },
+        { id: 4, tag: '생활', text: '하루 30분 연습 빼먹지 않기', at: ago(2.3), who: '예시', sheep: true, likes: [], hidden: false }
       ] };
     }
     return db.goals;
@@ -695,7 +695,7 @@
     goal_list: function (a, uid) {
       var me = wishMe(uid), g = goalDb();
       return { ok: true, open: true, login: !!uid, can_write: !!me, items: g.items.filter(function (x) { return !x.hidden; }).map(function (x) {
-        return { id: x.id, tag: x.tag, text: x.text, at: x.at, likes: x.likes.length, mine: !!me && x.who === me, liked: !!uid && x.likes.indexOf(uid) >= 0 };
+        return { id: x.id, tag: x.tag, text: x.text, at: x.at, sheep: !!x.sheep, likes: x.likes.length, mine: !!me && x.who === me, liked: !!uid && x.likes.indexOf(uid) >= 0 };
       }).sort(function (x, y) { return x.at < y.at ? 1 : -1; }) };
     },
     goal_add: function (a, uid) {
@@ -719,6 +719,16 @@
       if (!x) return fail('없는 목표예요.');
       var i = x.likes.indexOf(uid); if (i >= 0) x.likes.splice(i, 1); else x.likes.push(uid);
       save(); return { ok: true, liked: i < 0, likes: x.likes.length };
+    },
+    admin_goals: function () {
+      return { ok: true, items: goalDb().items.slice().sort(function (x, y) { return x.at < y.at ? 1 : -1; }).map(function (x) {
+        return { id: x.id, tag: x.tag, text: x.text, at: x.at, hidden: x.hidden, likes: x.likes.length, who: x.sheep ? '🐑 새해 양 (학원이 띄운 글)' : x.who.indexOf('t:') === 0 ? x.who.slice(2) + ' 선생님' : x.who };
+      }) };
+    },
+    admin_goal_hide: function (a) {
+      var x = goalDb().items.filter(function (y) { return y.id === +a.p_id; })[0];
+      if (!x) return fail('없는 목표예요.');
+      x.hidden = a.p_hide !== false; save(); return { ok: true };
     },
     admin_wishes: function () {
       return { ok: true, ends: '2026-12-26T15:00:00Z', items: wishDb().items.slice().sort(function (x, y) { return x.at < y.at ? 1 : -1; }).map(function (x) {

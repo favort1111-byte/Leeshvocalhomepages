@@ -85,8 +85,9 @@ LEGAL = ('<footer class="legal"><a href="privacy.html"><b>개인정보처리방�
          f'<span>© 이송희 보컬레슨 학원 · {blog.DIRECTIONS["address"]} '
          '<span class="legal__tel">(상담문의 : <a href="tel:01044585448">010-4458-5448</a>)</span></span></footer>\n')
 
-def foot(*extra):
-    scripts = ["config", "api"] + list(extra) + ["pagenav", "install"]  # 홈으로 · 맨 위로 (skips the desktop by itself)
+def foot(*extra, season=True):
+    # 2027 정미년 새해 화면 (js/newyear.js, 2027-01-01 ~ 01-31 한국 시간에만 저절로 나옴): 관리자 · 선생님 · 학부모 화면 빼고 모두. 2월에 뺄 것
+    scripts = ["config", "api"] + list(extra) + ["pagenav", "install"] + (["newyear"] if season else []) + (["newyear3d"] if season and "xsnow" in extra else [])  # 홈으로 · 맨 위로 (skips the desktop by itself)
     return LEGAL + "".join(f'<script src="js/{n}.js"></script>\n' for n in scripts) + "</body>\n</html>\n"
 
 
@@ -637,7 +638,7 @@ teacher_page = (head("선생님 | 이송희보컬레슨", "이송희보컬레슨
                 + '<main class="stage booking">\n'
                 + nav("teacher", "dark") + "\n"
                 + TEACHER_APP
-                + "</main>\n" + foot("richtext", "grid", "photos", "fbstatus", "consultnote", "lessonroom", "dropouts", "consultlist", "ipsireport", "attendance", "mystudents", "reviewco", "teacher"))
+                + "</main>\n" + foot("richtext", "grid", "photos", "fbstatus", "consultnote", "lessonroom", "dropouts", "consultlist", "ipsireport", "attendance", "mystudents", "reviewco", "teacher", season=False))
 
 # ---------- PARENT: 학부모 화면 (js/parent.js; 원장님 2026-11-05, 부모님 카카오 → 학원 승인 → 자녀 월말평가 · 일정·공지 · 메시지 보기만) ----------
 PARENT_APP = """  <div class="booking__inner">
@@ -651,7 +652,7 @@ parent_page = (head("학부모 | 이송희보컬레슨", "이송희보컬레슨 
                + '<main class="stage booking">\n'
                + nav("parent", "dark") + "\n"
                + PARENT_APP
-               + "</main>\n" + foot("evalcard", "visitrules", "roomrules", "parent"))
+               + "</main>\n" + foot("evalcard", "visitrules", "roomrules", "parent", season=False))
 
 # ---------- GAMES: 보컬 오락실 (js/games.js) ----------
 # (id, emoji, name, what, skill, group). fly·pitch·rhythm·breath live in js/games.js, the rest in js/games2.js
