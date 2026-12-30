@@ -44,6 +44,10 @@
       if (color && color !== "sky") x.drawImage(tint(im, w, w, h, CLO[color] || A.CLOTH[color], 1.08), 0, 0); return c;
     });
   }
+  // 배경 그림 bg_<이름>.webp: 있는 것만 적음. 그림이 오면 돌려주고, 불러오는 중이면 null, 없으면 false (예전 배경으로)
+  var BGS = "room vocal", BGH = {}; BGS.split(" ").forEach(function (n) { BGH[n] = 1; });
+  P.bg = function (n) { if (!P.on || !BGH[n]) return false; var i = img("bg_" + n), q = IM["bg_" + n]; return i || (q.bad ? false : null); };
+  P.bgHas = function (n) { return !!(P.on && BGH[n]); };
   // 그림에 맞게 고른 머리색 · 옷색
   var HAIR = { black: "#3b323c", brown: "#8a5c45", honey: "#c48a55", ash: "#928b9b", pink: "#ec94b2", navy: "#3f4f84", red: "#b24a44", blond: "#e6c384", mint: "#7cc5b4", lilac: "#b7a2de", silver: "#cbc9d4" };
   var CLO = { white: "#fbfaf9", black: "#3a3a46", gray: "#a7a4ad", beige: "#e6d3b4", brown: "#94694a", red: "#cf4a48", pink: "#f6a9c2", orange: "#ec8e4c", yellow: "#f5d25c", green: "#6fa564", teal: "#2f6664", mint: "#98d0bd", blue: "#4a72c4", navy: "#34446f", purple: "#9079c4" };

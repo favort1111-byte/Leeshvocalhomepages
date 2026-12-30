@@ -93,14 +93,53 @@
   S.black = function (c) { rect(c, 0, 0, W, H, "#12101a"); };
   S.title = function (c, me, o) { grad(c, 0, H, "#12302f", "#4f9488"); for (var i = 0; i < 30; i++) spark(c, (i * 97) % W, (i * 53) % 170, 1.6 + Math.abs(Math.sin(S.t * 1.6 + i)) * 3, i % 3 ? "#fff4bf" : "#ffffff"); beam(c, 90, -10, -.5 + Math.sin(S.t * .7) * .08, 58, "#f5c518", .3); beam(c, 390, -10, .5 + Math.sin(S.t * .7) * .08, 58, "#f5c518", .3); beam(c, 240, -10, 0, 74, "#fff4bf", .22); circ(c, 240, 276, 220, "#1d4948", L, 26); circ(c, 240, 270, 200, "#f5c518", null, 19); circ(c, 240, 267, 190, "#fbe27a", null, 16); (o.cast || []).forEach(function (g, i) { me([96, 384, 168, 312][i], [262, 262, 268, 268][i], [.86, .86, .95, .95][i], g); }); me(240, 278, 1.06); };
 
+  /* ---------- 그림 배경 (assets/trainee/bg_*.webp) ----------
+     배경 그림 위에 사람을 세우고, 그 위에 움직이는 것만 더함. AT 자리 = [x, 발 y, 크기], 앞에 얹는 것은 FRONT */
+  var SPOT = { concert: [240, 250, .92], stage: [240, 264, 1], hall: [240, 268, .98] };
+  function notes(c, x, y, n, f) { for (var i = 0; i < n; i++) { var q = (S.t * .45 + i / n) % 1; c.globalAlpha = Math.sin(q * Math.PI); note(c, x + q * 60 + i * 7, y - q * 78 + Math.sin(q * 8 + i) * 7, 1.2, i % 2 ? f || "#f5c518" : "#ffffff"); } c.globalAlpha = 1; }
+  function fans(c, y, rows, lights) { // 객석 뒷모습
+    for (var r = 0; r < rows; r++) for (var i = -1; i < 23; i++) {
+      var x = i * 23 + (r % 2) * 11, yy = y + r * 18 - Math.abs(Math.sin(S.t * 3.4 + i * 1.7 + r)) * 3.4, s = .9 + ((i * 7 + r * 5) % 5) * .05; c.fillStyle = r % 2 ? "#17121f" : "#1f1829";
+      c.beginPath(); c.ellipse(x, yy, 9 * s, 10.5 * s, 0, 0, 7); c.fill(); c.beginPath(); c.moveTo(x - 17, yy + 34); c.quadraticCurveTo(x - 16, yy + 11, x, yy + 9); c.quadraticCurveTo(x + 16, yy + 11, x + 17, yy + 34); c.fill();
+      if ((i * 7 + r * 3 + 40) % 3 === 0) { var a = Math.sin(S.t * 3 + i) * 6, lx = x + 12 + a, ly = yy - 18, g = c.createRadialGradient(lx, ly, 1, lx, ly, 13), f = lights[(i + r + 40) % lights.length]; g.addColorStop(0, "#ffffff"); g.addColorStop(.28, f); g.addColorStop(1, "rgba(255,255,255,0)"); c.globalAlpha = .85; c.fillStyle = g; c.fillRect(lx - 13, ly - 13, 26, 26); c.globalAlpha = 1; }
+    }
+  }
+  function drift(c, n, f, sp, r) { for (var i = 0; i < n; i++) { c.save(); c.globalAlpha = .85; c.translate((i * 61 + S.t * sp + Math.sin(S.t + i) * 14) % (W + 30) - 15, (i * 43 + S.t * sp * 1.3) % (H + 20) - 10); c.rotate(S.t + i); c.fillStyle = f[i % f.length]; c.beginPath(); c.ellipse(0, 0, r * 1.5, r, 0, 0, 7); c.fill(); c.restore(); } }
+  function lights(c, al) { [70, 180, 300, 410].forEach(function (x, i) { beam(c, x, -8, Math.sin(S.t * 1.2 + i * 1.6) * .34, 40, ["#ffe9a0", "#ffc4dc", "#bdf0dc", "#c4dcff"][i], al); }); }
+  var BACK = { // 사람 뒤
+    vocal: function (c) { notes(c, 286, 128, 4); }, practice: function (c) { notes(c, 296, 128, 3, "#fbe27a"); }, record: function (c) { notes(c, 268, 118, 3); }, street: function (c) { notes(c, 284, 120, 3); },
+    stage: function (c) { lights(c, .17); }, concert: function (c) { lights(c, .2); }, act: function (c) { lights(c, .1); }
+  };
+  var FRONT = { // 사람 앞
+    stage: function (c, o) { if (o.crowd !== 0) fans(c, 280, 1, ["#f5c518", "#fbe27a", "#86c1ab"]); },
+    concert: function (c, o) { fans(c, 262, 2, ["#f5c518", "#fbe27a", "#86c1ab", "#f79bbb"]); confetti(c, o.confetti ? 60 : 18); },
+    tv: function (c, o) { if (o.confetti) confetti(c, 40); },
+    park_spring: function (c) { drift(c, 16, ["#f9bcd2", "#fbd9e4"], 22, 2.2); }, park_fall: function (c) { drift(c, 12, ["#e8762c", "#f5c518", "#c23a34"], 24, 2.6); }, park_winter: function (c) { drift(c, 34, ["#ffffff"], 16, 1.8); }
+  };
+  // 때에 맞는 배경 이름 (그림이 없으면 기본 것으로)
+  function bgName(n, o) {
+    var P = A.pic, m = o.month || 4, v = n; if (!P || !P.bgHas) return "";
+    if (n === "room" && o.night) v = "room_night";
+    if (n === "park") v = o.night ? "park_night" : m >= 3 && m <= 4 ? "park_spring" : m >= 9 && m <= 11 ? "park_fall" : m === 12 || m <= 2 ? "park_winter" : "park";
+    return P.bgHas(v) ? v : P.bgHas(n) ? n : "";
+  }
   function glow(c, x, y, r) { var g = c.createRadialGradient(x, y, r * .2, x, y, r); g.addColorStop(0, "rgba(255,250,236,.34)"); g.addColorStop(.5, "rgba(255,250,236,.13)"); g.addColorStop(1, "rgba(255,250,236,0)"); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
   var AT = {}; // 장면마다 사람이 선 자리 (카메라를 당길 때 씀)
   function draw(c, name, t, who, o) {
     S.t = t; S.o = o || {}; c.save(); c.setTransform(A.RS, 0, 0, A.RS, 0, 0); c.imageSmoothingEnabled = true;
-    var at = [238, 266, 1], N = S.o.near || 1, key = name + (S.o.face ? "f" : ""), a0 = AT[key];
+    var at = [238, 266, 1], N = S.o.near || 1, key = name + (S.o.face ? "f" : ""), bn = bgName(name, S.o), bi = bn ? A.pic.bg(bn) : false, sp = SPOT[name] || [240, 270, 1], a0;
+    if (bi !== false) { AT[key] = sp; } else if (AT[key] === SPOT[name] || bn) delete AT[key];
+    a0 = AT[key];
+    if (bi !== false) { // 배경은 사람보다 덜 당겨서 넓어 보이게
+      if (bi) { var z = 1 + (N - 1) * .42, bw = W * z, bh = H * z; c.imageSmoothingQuality = "high"; c.drawImage(bi, 0, 0, bi.width, bi.height, (W - bw) / 2, (H - bh) * .62, bw, bh); } else grad(c, 0, H, "#f3e4d6", "#d9c3ae");
+      if (bi && BACK[name]) BACK[name](c);
+    }
     if (N > 1) { if (!a0) { c.restore(); var o2 = {}, kk; for (kk in o) o2[kk] = o[kk]; o2.near = 1; AT[key] = [238, 266, 1]; draw(c, name, t, who, o2); a0 = AT[key]; S.t = t; S.o = o || {}; c.save(); c.setTransform(A.RS, 0, 0, A.RS, 0, 0); }
       var vw = W / N, vh = H / N, mid = a0[0] + ((o.with || []).length === 1 ? 52 : 0), vx = Math.max(0, Math.min(W - vw, mid - vw / 2)), vy = Math.max(0, Math.min(H - vh, a0[1] - 250 * a0[2])); c.save(); c.scale(N, N); c.translate(-vx, -vy); }
-    (S[name] || S.room)(c, function (x, y, s, extra) {
+    (bi !== false ? function (c2, me) { if (S.o.group && name === "concert") S.o.group.forEach(function (g, i) { var x = [150, 330, 96, 384][i]; if (x) me(x, 236, .8, g); }); me(sp[0], sp[1], sp[2]);
+      if (!(S.o.with || []).length && name === "cafe") o2(c2, sp[0] + 104);
+      if (!(S.o.with || []).length && name === "office") A.char(c2, { x: sp[0] + 108, y: sp[1] + 3, girl: true, art: 1, hair: "lob", color: "black", wear: { fit: ["suit", "navy"] }, pose: "wave", expr: "smile", t: S.t, flip: true });
+    } : S[name] || S.room)(c, function (x, y, s, extra) {
       if (!extra) at = [x, y, s];
       var p = {}, q; for (q in who) p[q] = who[q];
       if (extra === "head") { p.pose = "stand"; p.outfit = "pajama"; p.expr = "sleep"; p.noShadow = true; c.save(); c.beginPath(); c.rect(-60, -46, 120, 78); c.clip(); p.x = 0; p.y = 193; p.scale = 1; p.t = 1; p.still = true; A.char(c, p); c.restore(); return; }
@@ -111,6 +150,7 @@
     // 이야기에 나오는 다른 사람들
     (S.o.with || []).forEach(function (g, i) { var p = {}, q, n = S.o.with.length; for (q in g) p[q] = g[q]; p.x = at[0] + (n > 1 && !i ? -104 : 104); p.y = at[1] + 3; p.scale = at[2] * (g.s || 1); p.t = t + i * 1.7 + .8; A.char(c, p); });
     AT[key] = at; if (N > 1) c.restore();
+    if (bi && FRONT[bn || name]) FRONT[bn || name](c, S.o); else if (bi && FRONT[name]) FRONT[name](c, S.o);
     if (S.o.rain) for (var i = 0; i < 70; i++) { var rx = (i * 73 + t * 40) % W, ry = (i * 47 + t * 420) % H; rect(c, rx, ry, 1.4, 9, "#bfdcf7"); }
     if (S.o.dark) { var li = S.o.light || 0, lx = N > 1 ? (at[0] - vx) * N : at[0], ly = N > 1 ? (at[1] - 130 - vy) * N : at[1] - 90, gr = c.createRadialGradient(lx, ly, 14 + li * 18, lx, ly, 90 + li * 62); gr.addColorStop(0, "rgba(18,16,26,.12)"); gr.addColorStop(1, "rgba(18,16,26,.9)"); c.fillStyle = gr; c.fillRect(0, 0, W, H); for (i = 0; i < li * 3; i++) circ(c, 40 + (i * 131) % 400, 262 + (i * 17) % 26, 3 + Math.sin(t * 3 + i), "#fff4bf"); }
     if (S.o.phones) for (i = 0; i < 90; i++) if ((i * 7 + Math.floor(t * 2)) % 11) circ(c, (i * 53) % W, 232 + (i * 29) % (H - 236), i % 5 ? 1.8 : 2.8, i % 3 ? "#fff4bf" : "#ffffff"); // 객석의 휴대폰 불빛
