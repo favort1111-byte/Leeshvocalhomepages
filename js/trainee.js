@@ -75,7 +75,8 @@
     slow += performance.now() - c0; if (++shots === 12) { if (slow / 12 > 34 && A.RS > 1.5) { A.RS = 1.5; cv.width = A.W * A.RS; cv.height = A.H * A.RS; drawn = 0; } slow = shots = 0; }
   }
   requestAnimationFrame(frame);
-  function look(tr) { return { girl: tr.girl, hair: tr.hair, color: tr.color, eye: tr.eye, skin: tr.skin, make: tr.make, hl: tr.hl, wear: tr.wear }; }
+  function look(tr) { return { girl: tr.girl, hair: tr.hair, color: tr.color, eye: tr.eye, skin: tr.skin, make: tr.make, hl: tr.hl, wear: tr.wear, art: 1 }; }
+  C.art = function (tr) { return tr.girl && A.pic && A.pic.on; };
   var NEAR = { room: 1.62, style: 1.3, clinic: 1.3 };
   function show(sc, extra, o) {
     var w = S && S.cast.length ? look(T()) : {}, k, q = { month: S ? S.month : 4, lv: S ? T().rank + 1 : 1, girl: w.girl, keep: S && S.story ? S.story.keep : null };
@@ -137,7 +138,8 @@
   /* ---------- 첫 화면 · 새 연습생 ---------- */
   function titleView() {
     S = S || null; var old = load(); hud(); root.classList.add("is-title"); top.textContent = ""; side.textContent = "";
-    view = { sc: "title", who: { girl: true, hair: "pony", color: "brown", outfit: "white", pose: "sing", expr: "sing", mic: 1, front: 1 }, o: { cast: [{ girl: false, hair: "comma", color: "black", outfit: "red", pose: "d2", mic: 0, front: 0, expr: "smile" }, { girl: false, hair: "wolf", color: "ash", outfit: "star", pose: "cheer", mic: 0, front: 0, expr: "happy" }, { girl: true, hair: "twin", color: "pink", outfit: "star", pose: "wave", mic: 0, front: 0, expr: "happy" }, { girl: true, hair: "bob", color: "honey", outfit: "red", pose: "hips", mic: 0, front: 0, expr: "smile" }] } };
+    if (A.pic && A.pic.on) view = { sc: "title", who: { girl: true, art: 1, hair: "long", color: "brown", wear: { fit: ["stage", "sky"] }, pose: "stand", expr: "smile" }, o: {} };
+    else view = { sc: "title", who: { girl: true, hair: "pony", color: "brown", outfit: "white", pose: "sing", expr: "sing", mic: 1, front: 1 }, o: { cast: [{ girl: false, hair: "comma", color: "black", outfit: "red", pose: "d2", mic: 0, front: 0, expr: "smile" }, { girl: false, hair: "wolf", color: "ash", outfit: "star", pose: "cheer", mic: 0, front: 0, expr: "happy" }, { girl: true, hair: "twin", color: "pink", outfit: "star", pose: "wave", mic: 0, front: 0, expr: "happy" }, { girl: true, hair: "bob", color: "honey", outfit: "red", pose: "hips", mic: 0, front: 0, expr: "smile" }] } };
     if (old) old.cast.slice(0, 1).forEach(function (x) { var l = look(x), k; for (k in l) view.who[k] = l[k]; delete view.who.outfit; });
     put(h("div", { class: "tr__open" }, load.bad ? h("p", { class: "tr__warn", text: "지난 기록을 읽지 못했어요. 원래 기록은 이 기기에 따로 남겨 뒀으니 선생님께 알려 주세요." }) : null, h("h1", {}, "아이돌 ", h("br"), "연습생 키우기"), h("p", { text: "당신은 트레이너. 한 달 일정을 짜서 연습생을 데뷔시키고, 월드 스타를 지나 끝없는 레전드로 키워 주세요." }),
       h("div", { class: "tr__row" }, old ? btn("이어서 하기 · " + old.cast[old.cur].name + ", " + "시즌 " + old.year + " · " + old.month + "월", function () { S = old; music(true); start(); }, "is-main") : btn("시작하기", function () { music(true); create(true); }, "is-main"),
@@ -158,7 +160,7 @@
   function create(first) {
     if (first) S = null;
     var o = { girl: true, hair: "pony", color: "brown", talent: "voice", name: "", birth: 0, set: first ? "casual" : "practice" }, nameIn;
-    function pic() { view = { sc: "vocal", who: { girl: o.girl, hair: o.hair, color: o.color, wear: C.fullWear(D.SET[o.set](o.girl)), pose: "wave", expr: "happy" }, o: { month: 4 } }; }
+    function pic() { view = { sc: "vocal", who: { girl: o.girl, hair: o.hair, color: o.color, art: 1, wear: C.fullWear(D.SET[o.set](o.girl)), pose: "wave", expr: "happy" }, o: { month: 4 } }; }
     function seg(list, key, lab) { return h("fieldset", { class: "tr__seg" }, h("legend", { text: lab }), list.map(function (x) { return btn(x[1], function () { keep(); o[key] = x[0]; if (key === "girl") o.hair = D.HAIR[x[0] ? "girl" : "boy"][0][0]; draw(); }, "is-seg" + (o[key] === x[0] ? " is-on" : "")); })); }
     function keep() { if (nameIn) o.name = nameIn.value; }
     function draw() {
@@ -763,15 +765,20 @@
 
   /* ---------- 꾸미기방 ---------- */
   var CROP = { top: [-146, .78], bottom: [-72, .56], shoes: [-12, 1.3], head: [-222, .8], eyes: [-198, 1.3], neck: [-168, 1.2], bag: [-128, .42], back: [-146, .42], hair: [-190, .62], face: [-198, 1.3] };
-  function thumb(who, crop) { var c = h("canvas", { width: 144, height: 144, "aria-hidden": "true" }), x = c.getContext("2d"), q = CROP[crop], w = {}, k; for (k in who) w[k] = who[k]; w.x = 36; w.y = 36 - q[0] * q[1]; w.scale = q[1]; w.t = 1; w.still = 1; w.noShadow = 1; w.pose = "stand"; w.expr = "smile"; w.pose2 = null; x.scale(2, 2); x.fillStyle = "#e3f2fb"; x.fillRect(0, 0, 72, 72); A.char(x, w); return c; }
+  var PCROP = { fit: [-92, .3], head: [-196, 1.15], eyes: [-192, 1.7], neck: [-168, 1.2], bag: [-110, .42], back: [-120, .36], hair: [-176, .72] };
+  function thumb(who, crop) { var art = A.pic && A.pic.has(who); if (art && !A.pic.ready(who)) A.pic.when(function again() { if (!A.pic.ready(who)) return A.pic.when(again); x.fillRect(0, 0, 72, 72); A.char(x, w); }); var c = h("canvas", { width: 144, height: 144, "aria-hidden": "true" }), x = c.getContext("2d"), q = (art ? PCROP[crop] : 0) || CROP[crop], w = {}, k; for (k in who) w[k] = who[k]; w.x = 36; w.y = 36 - q[0] * q[1]; w.scale = q[1]; w.t = 1; w.still = 1; w.noShadow = 1; w.pose = "stand"; w.expr = "smile"; w.pose2 = null; x.scale(2, 2); x.fillStyle = "#e3f2fb"; x.fillRect(0, 0, 72, 72); A.char(x, w); return c; }
   function copy(w) { return JSON.parse(JSON.stringify(w)); }
   function stars(v) { var n = C.clamp(Math.round(v / 2.2), 0, 5); return "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(n); }
   function closet(back) {
-    var tr = T(), w = copy(tr.wear), tab = "top", last = ["stand", "hips", "wave", "cheer", "shy"], pi = 0, keepY = 0, ok = C.has, prev = null;
+    var tr = T(), w = copy(tr.wear), art = C.art(tr), tab = art ? "fit" : "top", last = ["stand", "hips", "wave", "cheer", "shy"], pi = 0, keepY = 0, ok = C.has, prev = null;
     if (typeof back !== "function") back = home;
+    // 일러스트 옷으로 처음 들어오면, 가진 상의에 맞는 옷을 그대로 넘겨줌
+    if (art) { D.WEAR.top.forEach(function (x) { if (ok(S, "top", x[0])) S.own["fit." + A.pic.fit({ top: x })[0]] = 1; }); if (w.fit[0] === "none") { w.fit = A.pic.fit(w).concat("plain"); tr.wear = copy(w); } save(); }
+    else if (w.fit[0] !== "none") { w.fit = ["none", "red"]; tr.wear = copy(w); save(); }
+    var slots = D.SLOT.filter(function (s) { return art ? !/^(top|bottom|shoes)$/.test(s[0]) : s[0] !== "fit"; });
     function who() { var l = look(tr); l.wear = w; return l; }
-    function pic(sp) { var f = tab === "hair" || tab === "make" || tab === "eyes"; show("closet", { wear: w, pose: last[pi], expr: sp && !f ? "happy" : "smile" }, { face: f, sparkle: sp ? (performance.now() - t0) / 1000 + .8 : 0 }); }
-    function need() { return D.SLOT.map(function (s) { return s[0]; }).filter(function (s) { return !ok(S, s, w[s][0]); }); }
+    function pic(sp) { var f = tab === "hair" || tab === "make" || tab === "eyes"; show("closet", { wear: w, pose: last[pi], expr: sp && !f ? "happy" : "smile" }, { face: f, big: art, sparkle: sp ? (performance.now() - t0) / 1000 + .8 : 0 }); }
+    function need() { return slots.map(function (s) { return s[0]; }).filter(function (s) { return !ok(S, s, w[s][0]); }); }
     function cost() { return need().reduce(function (a, s) { return a + C.item(s, w[s][0])[2]; }, 0); }
     function wearNow() { if (!need().length) { tr.wear = copy(w); save(); } }
     function sw(list, cur, on, hexOf) { return h("div", { class: "tr__sw", role: "group" }, list.map(function (c) { var b = h("button", { type: "button", class: cur === c[0] ? "is-on" : "", title: c[1], "aria-label": c[1], "aria-pressed": cur === c[0] ? "true" : "false", on: function () { actx(); sfx("tap"); on(c[0]); } }); b.style.background = hexOf(c); return b; })); }
@@ -782,14 +789,14 @@
       if (tab === "hair") {
         body.push(grid(D.HAIR[tr.girl ? "girl" : "boy"].map(function (x) { var l = who(); l.hair = x[0]; l.wear = C.fullWear(w); l.wear.head = ["none", "red"]; return cell(thumb(l, "hair"), x[1], "", function () { tr.hair = x[0]; save(); draw(1); }, tr.hair === x[0] ? "is-on" : ""); })));
         body.push(h("h3", { text: "머리 색" }), sw(D.COLOR, tr.color, function (c) { tr.color = c; save(); draw(1); }, function (c) { return A.HAIRC[c[0]][0]; }));
-        body.push(h("h3", { text: "앞머리 브릿지" }), sw([["none", "없음"]].concat(D.COLOR), tr.hl, function (c) { tr.hl = c; save(); draw(1); }, function (c) { return c[0] === "none" ? "linear-gradient(135deg,#fff 46%,#c23a34 46% 54%,#fff 54%)" : A.HAIRC[c[0]][0]; }));
+        if (!art) body.push(h("h3", { text: "앞머리 브릿지" }), sw([["none", "없음"]].concat(D.COLOR), tr.hl, function (c) { tr.hl = c; save(); draw(1); }, function (c) { return c[0] === "none" ? "linear-gradient(135deg,#fff 46%,#c23a34 46% 54%,#fff 54%)" : A.HAIRC[c[0]][0]; }));
       } else if (tab === "make") {
         body.push(grid(D.MAKE.map(function (x) { var l = who(); l.make = x[0]; l.wear = C.fullWear(w); l.wear.eyes = ["none", "red"]; return cell(thumb(l, "face"), x[1], "", function () { tr.make = x[0]; save(); draw(1); }, tr.make === x[0] ? "is-on" : ""); })));
         body.push(h("h3", { text: "눈 색" }), sw(D.EYE, tr.eye, function (c) { tr.eye = c; save(); draw(1); }, function (c) { return c[0]; }));
         body.push(h("h3", { text: "피부 톤" }), sw(D.SKIN, String(tr.skin), function (c) { tr.skin = +c; save(); draw(1); }, function (c) { return A.SKINS[+c[0]][0]; }));
       } else {
         var v = w[tab];
-        body.push(grid(D.WEAR[tab].filter(function (x) { return !x[5] || tr.girl; }).map(function (x) {
+        body.push(grid(D.WEAR[tab].filter(function (x) { return (!x[5] || tr.girl) && !(tab === "fit" && x[0] === "none"); }).map(function (x) {
           var l = who(), own = ok(S, tab, x[0]), can = C.can(S, tab, x[0]); l.wear = copy(w); l.wear[tab] = [x[0], v[1], v[2]]; if (tab === "top") { l.wear.neck = ["none", "red"]; l.wear.bag = ["none", "red"]; }
           return cell(thumb(l, tab), x[1], own ? (x[4] ? x[4].split(" ").map(function (q) { return D.STYLE[q]; }).join(" · ") : "") : can ? (x[2] ? num(x[2]) + " 코인" : "받을 수 있어요") : x[6] ? "코디 1등 " + x[6] + "번" : D.rank(x[3]).n + "부터", function () { w[tab] = [x[0], v[1], v[2] || "plain"]; wearNow(); draw(1); }, (v[0] === x[0] ? "is-on " : "") + (own ? "" : can ? "is-new" : "is-lock"));
         })));
@@ -800,8 +807,8 @@
       put(title("꾸미기방", "코인 " + num(S.coins) + " · 모은 옷 " + C.count(S) + "벌", function () { back(); }),
         h("p", { class: "tr__mood", text: best.map(function (k) { return D.STYLE[k] + " " + stars(st[k]); }).join("   ") + (C.harmony(w) >= 1 ? "   색 조화 좋아요" : C.harmony(w) < .5 ? "   색이 조금 많아요" : "") }),
         h("div", { class: "tr__row is-tools" }, btn(prev ? "되돌리기" : "랜덤", function () { if (prev) { w = prev; prev = null; wearNow(); return draw(1); } prev = copy(w); w = C.shuffle(S, tr); wearNow(); pi = (pi + 1) % last.length; draw(1); }), btn("포즈", function () { pi = (pi + 1) % last.length; pic(); }), btn("저장", looks), btn("사진", function () { photo(function () { closet(back); }); }), btn("대결", function () { coord(function () { closet(back); }); }, S.coordN === S.n ? "" : "is-hot")),
-        h("div", { class: "tr__tabs is-slots", role: "group", "aria-label": "꾸밀 곳" }, [["hair", "머리"], ["make", "화장 · 눈"]].concat(D.SLOT).map(function (x) { return btn(x[1], function () { tab = x[0]; prev = null; draw(); }, "is-seg" + (tab === x[0] ? " is-on" : "")); })),
-        h("div", { class: "tr__wear" }, body),
+        h("div", { class: "tr__tabs is-slots", role: "group", "aria-label": "꾸밀 곳" }, [["hair", "머리"]].concat(art ? [] : [["make", "화장 · 눈"]], slots).map(function (x) { return btn(x[1], function () { tab = x[0]; prev = null; draw(); }, "is-seg" + (tab === x[0] ? " is-on" : "")); })),
+        h("div", { class: "tr__wear" }, body), demo && tr.girl ? btn(art ? "미리보기: 예전 그림으로 보기" : "미리보기: 새 그림으로 보기", function () { A.pic.set(!art); closet(back); }, "is-ghost") : null,
         nd.length ? h("div", { class: "tr__sticky" }, h("p", { class: "tr__fore", text: lock.length ? "아직 가질 수 없는 옷이에요. 구경만 할 수 있어요." : "입어 보는 중 · " + nd.map(function (s) { return C.item(s, w[s][0])[1]; }).join(", ") }), h("div", { class: "tr__row is-half" }, btn("벗기", function () { nd.forEach(function (s) { w[s] = tr.wear[s].slice(); }); draw(); }), btn(lock.length ? "아직 잠겨 있어요" : co ? "사서 입기 · " + num(co) + " 코인" : "받아서 입기", function () { if (nd.every(function (s) { return C.buy(S, s, w[s][0]); })) { wearNow(); sfx("up"); fly("새 옷이 생겼어요!"); hud(); draw(1); } }, "is-main", lock.length || S.coins < co))) : null);
       if (Math.abs(scrollY - y) > 2 && draw.on) scrollTo(0, y); draw.on = 1;
     }
@@ -818,7 +825,7 @@
 
   /* ---------- 이달의 코디 대결 ---------- */
   function coord(back) {
-    var tr = T(), H = C.theme(S), done = S.coordN === S.n, slot = D.SLOT.filter(function (s) { return s[0] === H[3]; })[0][1], col = D.CLOTHC.filter(function (c) { return c[0] === H[4]; })[0][1], has = tr.wear[H[3]][0] !== "none", hasC = D.SLOT.some(function (s) { return tr.wear[s[0]][0] !== "none" && tr.wear[s[0]][1] === H[4]; }), m = C.match(tr.wear, tr.make, H[2]);
+    var tr = T(), H = C.theme(S), done = S.coordN === S.n, slot = D.SLOT.filter(function (s) { return s[0] === H[3]; })[0][1], col = D.CLOTHC.filter(function (c) { return c[0] === H[4]; })[0][1], has = tr.wear[H[3]][0] !== "none", hasC = C.slots(tr.wear).some(function (s) { return tr.wear[s[0]][0] !== "none" && tr.wear[s[0]][1] === H[4]; }), m = C.match(tr.wear, tr.make, H[2]);
     show("style", { pose: "hips", expr: "fire" });
     put(title("이달의 코디 대결", "한 달에 한 번, 주제가 매달 바뀌어요.", back), h("p", { class: "tr__goal", text: "주제: " + H[0] }), h("p", { text: H[1] }),
       h("ul", { class: "tr__need is-gap" }, h("li", { class: m > .72 ? "is-ok" : "", text: "느낌: " + H[2].split(" ").map(function (q) { return D.STYLE[q]; }).join(" · ") + (m > .72 ? " (아주 좋아요)" : m > .5 ? " (괜찮아요)" : " (아직 달라요)") }), h("li", { class: has ? "is-ok" : "", text: "꼭 있으면 좋은 것: " + slot }), h("li", { class: hasC ? "is-ok" : "", text: "오늘의 색: " + col }), h("li", { class: C.harmony(tr.wear) >= 1 ? "is-ok" : "", text: "색은 세 가지까지가 예뻐요 (지금 " + C.colors(tr.wear) + "가지)" })),

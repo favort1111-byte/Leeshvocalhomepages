@@ -334,7 +334,9 @@
     c.restore(); shape(c, "M" + (-hw + 1.4) + " " + (y0 + 1.4) + " H" + (hw - 1.4), null, bh, 1.6);
   }
 
+  var ALIAS = { half: "long", hime: "long", lob: "long", perm: "bob", pixie: "bob", side: "braid", space: "bun", low: "twin", curl2: "pony" }; // 일러스트에만 있는 머리
   function chr(c, o) {
+    if (ALIAS[o.hair]) o.hair = ALIAS[o.hair];
     var t = o.t || 0, g = !!o.girl, s = o.scale || 1, w = o.outfit !== "pajama" && o.wear || null, f = w ? build(c, w, g) : OUT[o.outfit] || OUT.uniform;
     SKIN = SKINS[o.skin || 0]; var hd = w || {}; o.hl = o.hl === "none" ? null : o.hl;
     o.hc = HAIRC[o.color] || HAIRC.black;
@@ -456,4 +458,5 @@
   }
 
   A.HAIRC = HAIRC; A.SKINS = SKINS; A.CLOTH = CLOTH; A.OUT = OUT; A.char = chr;
+  A.parts = { shape: shape, soft: soft, back: back, guitar: guitar, neck: neck, glasses: glasses, hat: hat, hold: hold }; // 일러스트 연습생(trainee-pic.js)이 소품만 빌려 씀
 })();

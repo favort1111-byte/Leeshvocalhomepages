@@ -79,7 +79,7 @@
     rect(c, 12, 26, 118, 206, "#84552f", L); rect(c, 20, 34, 102, 190, "#5b3a24", L); limb(c, [22, 52, 120, 52], 4, "#c9c3cc"); ["#e85d5a", "#85b4ec", "#f5c518", "#86c1ab", "#f79bbb", "#ffffff"].forEach(function (f, i) { var x = 34 + i * 15; shape(c, "M" + x + " 52 v7", null, "#c9c3cc", 1.6); shape(c, "M" + (x - 9) + " 66 L" + x + " 58 L" + (x + 9) + " 66 V" + (124 + (i % 3) * 9) + " H" + (x - 9) + "Z", f); }); rect(c, 20, 166, 102, 6, "#b07a45", L); [["#c23a34", 32], ["#22305e", 62], ["#ffffff", 92]].forEach(function (q) { shape(c, "M" + q[1] + " 218 v-14 h9 v7 q12 0 12 7Z", q[0]); });
     rect(c, 352, 22, 112, 210, "#f5c518", L); rect(c, 361, 31, 94, 192, "#bfdcf7", L); poly(c, [366, 32, 396, 32, 362, 130, 362, 70], "#e3f2fb"); for (i = 0; i < 6; i++) { circ(c, 356.5, 40 + i * 35, 3.6, (S.t * 2 + i) % 2 > 1 ? "#ffffff" : "#fbe27a", L); circ(c, 459.5, 40 + i * 35, 3.6, (S.t * 2 + i) % 2 > 1 ? "#fbe27a" : "#ffffff", L); }
     circ(c, 240, 284, 104, "#f284ab", L, 17); circ(c, 240, 281, 92, "#f9bcd2", null, 13);
-    if (o.face) me(240, 588, 2.16); else me(240, 288, 1.05);
+    if (o.face) me(240, 588, 2.16); else me(240, o.big ? 294 : 288, o.big ? 1.22 : 1.05);
     if (o.sparkle && S.t < o.sparkle) for (i = 0; i < 14; i++) spark(c, 150 + (i * 47) % 180, 30 + (i * 71) % 230, 5 + Math.sin(S.t * 9 + i * 2) * 4, i % 2 ? "#f5c518" : "#ffffff");
   };
   // 비 오는 밤 연습실 문 앞
