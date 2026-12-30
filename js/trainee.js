@@ -76,7 +76,7 @@
   }
   requestAnimationFrame(frame);
   function look(tr) { return { girl: tr.girl, hair: tr.hair, color: tr.color, eye: tr.eye, skin: tr.skin, make: tr.make, hl: tr.hl, wear: tr.wear, art: 1 }; }
-  C.art = function (tr) { return tr.girl && A.pic && A.pic.on; };
+  C.art = function (tr) { return A.pic && A.pic.on; };
   var NEAR = { room: 1.62, style: 1.3, clinic: 1.3 };
   function show(sc, extra, o) {
     var w = S && S.cast.length ? look(T()) : {}, k, q = { month: S ? S.month : 4, lv: S ? T().rank + 1 : 1, girl: w.girl, keep: S && S.story ? S.story.keep : null };
@@ -401,7 +401,7 @@
     });
   }
   function person(q) {
-    var p = q.split(":"), X = ST.CAST[p[0]], o = { girl: X.girl, hair: X.hair, color: X.color, eye: X.eye, s: X.s, wear: C.fullWear(X.wear), expr: "calm", pose: "stand" };
+    var p = q.split(":"), X = ST.CAST[p[0]], o = { girl: X.girl, hair: X.hair, color: X.color, eye: X.eye, s: X.s, wear: C.fullWear(X.wear), expr: "calm", pose: "stand", art: 1, face: p[0] };
     if (p[1] === "sad") { o.expr = "sad"; o.pose = "shy"; } else if (p[1] === "sing") { o.expr = "sing"; o.pose = "sing2"; o.mic = 1; o.front = 1; } else if (p[1] === "guitar") { o.wear.bag = ["guitar", "brown"]; o.expr = "calm"; } else if (p[0] === "boss" || p[0] === "haru") o.expr = "smile"; else if (p[0] === "moka") { o.expr = "fire"; o.pose = "hips"; } else if (p[0] === "kong") { o.expr = "wow"; o.pose = "shy"; }
     return o;
   }
@@ -773,7 +773,7 @@
     var tr = T(), w = copy(tr.wear), art = C.art(tr), tab = art ? "fit" : "top", last = ["stand", "hips", "wave", "cheer", "shy"], pi = 0, keepY = 0, ok = C.has, prev = null;
     if (typeof back !== "function") back = home;
     // 일러스트 옷으로 처음 들어오면, 가진 상의에 맞는 옷을 그대로 넘겨줌
-    if (art) { D.WEAR.top.forEach(function (x) { if (ok(S, "top", x[0])) S.own["fit." + A.pic.fit({ top: x })[0]] = 1; }); if (w.fit[0] === "none") { w.fit = A.pic.fit(w).concat("plain"); tr.wear = copy(w); } save(); }
+    if (art) { D.WEAR.top.forEach(function (x) { if (ok(S, "top", x[0])) S.own["fit." + A.pic.fit({ top: x }, tr.girl)[0]] = 1; }); if (w.fit[0] === "none") { w.fit = A.pic.fit(w, tr.girl).concat("plain"); tr.wear = copy(w); } save(); }
     else if (w.fit[0] !== "none") { w.fit = ["none", "red"]; tr.wear = copy(w); save(); }
     var slots = D.SLOT.filter(function (s) { return art ? !/^(top|bottom|shoes)$/.test(s[0]) : s[0] !== "fit"; });
     function who() { var l = look(tr); l.wear = w; return l; }
@@ -796,9 +796,9 @@
         body.push(h("h3", { text: "피부 톤" }), sw(D.SKIN, String(tr.skin), function (c) { tr.skin = +c; save(); draw(1); }, function (c) { return A.SKINS[+c[0]][0]; }));
       } else {
         var v = w[tab];
-        body.push(grid(D.WEAR[tab].filter(function (x) { return (!x[5] || tr.girl) && !(tab === "fit" && x[0] === "none"); }).map(function (x) {
+        body.push(grid(D.WEAR[tab].filter(function (x) { return C.fits(x, tr.girl) && !(tab === "fit" && x[0] === "none"); }).map(function (x) {
           var l = who(), own = ok(S, tab, x[0]), can = C.can(S, tab, x[0]); l.wear = copy(w); l.wear[tab] = [x[0], v[1], v[2]]; if (tab === "top") { l.wear.neck = ["none", "red"]; l.wear.bag = ["none", "red"]; }
-          return cell(thumb(l, tab), x[1], own ? (x[4] ? x[4].split(" ").map(function (q) { return D.STYLE[q]; }).join(" · ") : "") : can ? (x[2] ? num(x[2]) + " 코인" : "받을 수 있어요") : x[6] ? "코디 1등 " + x[6] + "번" : D.rank(x[3]).n + "부터", function () { w[tab] = [x[0], v[1], v[2] || "plain"]; wearNow(); draw(1); }, (v[0] === x[0] ? "is-on " : "") + (own ? "" : can ? "is-new" : "is-lock"));
+          return cell(thumb(l, tab), !tr.girl && tab === "fit" && D.BOYFIT[x[0]] || x[1], own ? (x[4] ? x[4].split(" ").map(function (q) { return D.STYLE[q]; }).join(" · ") : "") : can ? (x[2] ? num(x[2]) + " 코인" : "받을 수 있어요") : x[6] ? "코디 1등 " + x[6] + "번" : D.rank(x[3]).n + "부터", function () { w[tab] = [x[0], v[1], v[2] || "plain"]; wearNow(); draw(1); }, (v[0] === x[0] ? "is-on " : "") + (own ? "" : can ? "is-new" : "is-lock"));
         })));
         if (v[0] !== "none") body.push(h("h3", { text: "색" }), sw(D.CLOTHC, v[1], function (c) { v[1] = c; wearNow(); draw(); }, function (c) { return A.CLOTH[c[0]]; }));
         if (tab === "top" || tab === "bottom") body.push(h("h3", { text: "무늬" }), h("div", { class: "tr__tabs" }, D.PAT.map(function (x) { return btn(x[1], function () { v[2] = x[0]; wearNow(); draw(); }, "is-seg" + (v[2] === x[0] ? " is-on" : "")); })));
@@ -808,7 +808,7 @@
         h("p", { class: "tr__mood", text: best.map(function (k) { return D.STYLE[k] + " " + stars(st[k]); }).join("   ") + (C.harmony(w) >= 1 ? "   색 조화 좋아요" : C.harmony(w) < .5 ? "   색이 조금 많아요" : "") }),
         h("div", { class: "tr__row is-tools" }, btn(prev ? "되돌리기" : "랜덤", function () { if (prev) { w = prev; prev = null; wearNow(); return draw(1); } prev = copy(w); w = C.shuffle(S, tr); wearNow(); pi = (pi + 1) % last.length; draw(1); }), btn("포즈", function () { pi = (pi + 1) % last.length; pic(); }), btn("저장", looks), btn("사진", function () { photo(function () { closet(back); }); }), btn("대결", function () { coord(function () { closet(back); }); }, S.coordN === S.n ? "" : "is-hot")),
         h("div", { class: "tr__tabs is-slots", role: "group", "aria-label": "꾸밀 곳" }, [["hair", "머리"]].concat(art ? [] : [["make", "화장 · 눈"]], slots).map(function (x) { return btn(x[1], function () { tab = x[0]; prev = null; draw(); }, "is-seg" + (tab === x[0] ? " is-on" : "")); })),
-        h("div", { class: "tr__wear" }, body), demo && tr.girl ? btn(art ? "미리보기: 예전 그림으로 보기" : "미리보기: 새 그림으로 보기", function () { A.pic.set(!art); closet(back); }, "is-ghost") : null,
+        h("div", { class: "tr__wear" }, body), demo ? btn(art ? "미리보기: 예전 그림으로 보기" : "미리보기: 새 그림으로 보기", function () { A.pic.set(!art); closet(back); }, "is-ghost") : null,
         nd.length ? h("div", { class: "tr__sticky" }, h("p", { class: "tr__fore", text: lock.length ? "아직 가질 수 없는 옷이에요. 구경만 할 수 있어요." : "입어 보는 중 · " + nd.map(function (s) { return C.item(s, w[s][0])[1]; }).join(", ") }), h("div", { class: "tr__row is-half" }, btn("벗기", function () { nd.forEach(function (s) { w[s] = tr.wear[s].slice(); }); draw(); }), btn(lock.length ? "아직 잠겨 있어요" : co ? "사서 입기 · " + num(co) + " 코인" : "받아서 입기", function () { if (nd.every(function (s) { return C.buy(S, s, w[s][0]); })) { wearNow(); sfx("up"); fly("새 옷이 생겼어요!"); hud(); draw(1); } }, "is-main", lock.length || S.coins < co))) : null);
       if (Math.abs(scrollY - y) > 2 && draw.on) scrollTo(0, y); draw.on = 1;
     }

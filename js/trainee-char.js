@@ -334,7 +334,7 @@
     c.restore(); shape(c, "M" + (-hw + 1.4) + " " + (y0 + 1.4) + " H" + (hw - 1.4), null, bh, 1.6);
   }
 
-  var ALIAS = { half: "long", hime: "long", lob: "long", perm: "bob", pixie: "bob", side: "braid", space: "bun", low: "twin", curl2: "pony" }; // 일러스트에만 있는 머리
+  var ALIAS = { half: "long", hime: "long", lob: "long", perm: "bob", pixie: "bob", side: "braid", space: "bun", low: "twin", curl2: "pony", full: "dandy", see: "comma" }; // 일러스트에만 있는 머리
   function chr(c, o) {
     if (ALIAS[o.hair]) o.hair = ALIAS[o.hair];
     var t = o.t || 0, g = !!o.girl, s = o.scale || 1, w = o.outfit !== "pajama" && o.wear || null, f = w ? build(c, w, g) : OUT[o.outfit] || OUT.uniform;

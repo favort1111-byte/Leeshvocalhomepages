@@ -24,6 +24,7 @@
   C.buy = function (S, slot, id) { var x = C.item(slot, id); if (C.has(S, slot, id)) return true; if (!C.can(S, slot, id) || S.coins < x[2]) return false; S.coins -= x[2]; S.own[slot + "." + id] = 1; C.count(S); return true; };
   C.count = function (S) { var n = 0; D.SLOT.forEach(function (s) { D.WEAR[s[0]].forEach(function (x) { if (x[0] !== "none" && C.has(S, s[0], x[0])) n++; }); }); S.rec.clothes = n; return n; };
   // 느낌 점수: 옷 하나마다 느낌 2점(둘이면 1.5점씩), 색 1점
+  C.fits = function (x, girl) { return !x[5] || x[5] === (girl ? 1 : 2); };
   C.slots = function (w) { var f = w.fit && w.fit[0] !== "none"; return D.SLOT.filter(function (s) { return !(f && /^(top|bottom|shoes)$/.test(s[0])); }); };
   C.style = function (w, make) {
     var o = {}, k; for (k in D.STYLE) o[k] = 0;
@@ -44,7 +45,7 @@
   };
   C.shuffle = function (S, T) {
     var w = C.fullWear(null); var pal = [pick(D.CLOTHC)[0], pick(D.CLOTHC)[0], pick(["white", "black", "beige"])], art = C.art && C.art(T);
-    D.SLOT.forEach(function (s) { if (s[0] === "fit" && !art) return; var L = D.WEAR[s[0]].filter(function (x) { return C.has(S, s[0], x[0]) && (!x[5] || T.girl); }), must = s[0] === "fit" || s[0] === "top" || s[0] === "bottom" || s[0] === "shoes"; var x = !must && rnd() < .45 ? L[0] : pick(L); if (s[0] === "fit") x = pick(L.slice(1)); w[s[0]] = [x[0], pick(pal), rnd() < .3 ? pick(D.PAT)[0] : "plain"]; });
+    D.SLOT.forEach(function (s) { if (s[0] === "fit" && !art) return; var L = D.WEAR[s[0]].filter(function (x) { return C.has(S, s[0], x[0]) && C.fits(x, T.girl); }), must = s[0] === "fit" || s[0] === "top" || s[0] === "bottom" || s[0] === "shoes"; var x = !must && rnd() < .45 ? L[0] : pick(L); if (s[0] === "fit") x = pick(L.slice(1)); w[s[0]] = [x[0], pick(pal), rnd() < .3 ? pick(D.PAT)[0] : "plain"]; });
     return w;
   };
   // 예전 기록(옷 한 벌씩) 옮기기

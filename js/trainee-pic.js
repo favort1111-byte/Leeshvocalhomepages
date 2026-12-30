@@ -1,12 +1,12 @@
 /* 아이돌 연습생 키우기 — 일러스트 연습생 (2026-12-30)
    머리 그림(얼굴 · 머리카락 · 표정)과 옷 그림을 목에서 이어 붙이고 색을 입힘. 그림은 assets/trainee/*.webp
    h_<머리>.webp = [얼굴 300×430][머리카락 회색 300×430][표정 넷 150×110: happy calm sad sing], b_<옷>.webp = [옷][색 바뀌는 곳 회색]
-   턱 자리: 머리 (150,232) · 옷 (가운데,40). 턱에서 발끝까지 700. 여자 연습생만(남자는 아직 그린 그림) */
+   턱 자리: 머리 (150,232) · 옷 (가운데,40). 턱에서 발끝까지 700. h_m_ · b_m_ = 남자 연습생, h_f_ = 이야기 친구들(자기 얼굴 그대로) */
 (function () {
   "use strict";
   var A = window.TraineeArt, D = window.TraineeData, old = A.char, IM = {}, MADE = {}, keys = [], wait = [], U = 180 / 700;
   var EXP = { happy: 0, calm: 1, tired: 1, sleep: 1, sad: 2, sing: 3, wow: 3 };
-  var P = A.pic = { on: true, has: function (o) { return !!(P.on && o.girl && o.art); } };
+  var P = A.pic = { on: true, has: function (o) { return !!(P.on && o.art); } };
   try { if (localStorage.getItem("leesh_trainee_pic") === "0") P.on = false; } catch (e) { /* private */ }
   P.set = function (v) { P.on = v; try { localStorage.setItem("leesh_trainee_pic", v ? "1" : "0"); } catch (e) { /* private */ } };
   P.when = function (fn) { wait.push(fn); };
@@ -33,7 +33,7 @@
     return memo("h" + h + color + e, function () {
       var c = cv(300, 430), x = c.getContext("2d"); x.drawImage(im, 0, 0, 300, 430, 0, 0, 300, 430);
       if (e >= 0) x.drawImage(im, 600, e * 110, 150, 110, 75, 125, 150, 110);
-      if (e === -2) x.drawImage(im, 600, 110, 150, 52, 75, 125, 150, 52); // 눈 깜빡임
+      if (e === -2) x.drawImage(im, 600, 110, 150, 74, 75, 125, 150, 74); // 눈 깜빡임
       x.drawImage(tint(im, 300, 300, 430, HAIR[color] || HAIR.brown, 1.18), 0, 0); return c;
     });
   }
@@ -50,14 +50,24 @@
   P.HAIR = HAIR;
   // 예전 옷차림 → 옷 그림
   var TOP = { tee: "tshirt", shirt: "vest", blazer: "school", hoodie: "hoodie", knit: "knit", cardigan: "cardigan", track: "sport", sailor: "vest", denim: "denim", ruffle: "ruffle", coat: "coat", leather: "band", stage: "stage", sequin: "march" };
-  P.fit = function (w) { if (w && w.fit && w.fit[0] !== "none") return w.fit; var t = w && w.top || ["knit", "sky"]; return [TOP[t[0]] || "knit", t[1]]; };
-  P.hair = function (h) { return ART_H[h] ? (h === "curl2" ? "curl" : h) : "long"; };
-  var ART_H = {}; D.HAIR.girl.forEach(function (x) { ART_H[x[0]] = 1; });
-  P.ready = function (o) { var f = o.outfit === "pajama" ? ["pajama", "sky"] : P.fit(o.wear); return !!(img("h_" + P.hair(o.hair)) && img("b_" + f[0])); };
+  var TOPB = { tee: "hoodie", shirt: "jacket", blazer: "school", hoodie: "hoodie", knit: "knit", cardigan: "knit", track: "sport", sailor: "school", denim: "jacket", ruffle: "suit", coat: "coat", leather: "jacket", stage: "suit", sequin: "march" };
+  var BOYB = { knit: 1, hoodie: 1, school: 1, suit: 1, jacket: 1 }; // 남자 몸으로 따로 그린 옷
+  P.fit = function (w, girl) {
+    if (w && w.fit && w.fit[0] !== "none") { var x = D.WEAR.fit.filter(function (q) { return q[0] === w.fit[0]; })[0]; if (x && (!x[5] || x[5] === (girl ? 1 : 2))) return w.fit; return ["knit", w.fit[1]]; }
+    var t = w && w.top || ["knit", "sky"]; return [(girl ? TOP : TOPB)[t[0]] || "knit", t[1]];
+  };
+  P.hair = function (h, girl) { if (!girl) return "m_" + ({ wolf: "part", tied: "see" }[h] || (BOY_H[h] ? h : "dandy")); return ART_H[h] ? (h === "curl2" ? "curl" : h) : "long"; };
+  // 이야기 친구들: 얼굴은 저마다 다르고 옷은 정해져 있음 [옷, 색]
+  var FR = { moka: ["band", "black"], kong: ["hoodie", "green"], zero: ["hoodie", "black"], haru: ["school", "teal"], boss: ["suit", "teal"], dan: ["sport", "yellow"], rio: ["jacket", "beige"], nagi: ["padding", "yellow"], seori: ["knit", "white"], pal: 0 };
+  function headOf(o) { return o.face && FR[o.face] !== undefined ? "f_" + o.face : P.hair(o.hair, o.girl); }
+  function fitOf(o) { return o.outfit === "pajama" ? ["pajama", "sky"] : o.face && FR[o.face] || P.fit(o.wear, o.girl); }
+  function bodyOf(f, o) { return (!o.girl && BOYB[f] ? "m_" : "") + f; }
+  var ART_H = {}, BOY_H = {}; D.HAIR.girl.forEach(function (x) { ART_H[x[0]] = 1; }); D.HAIR.boy.forEach(function (x) { BOY_H[x[0]] = 1; });
+  P.ready = function (o) { return !!(img("h_" + headOf(o)) && img("b_" + bodyOf(fitOf(o)[0], o))); };
   function pic(c, o) {
-    var t = o.t || 0, s = (o.scale || 1) * 1.07, still = o.still, f = o.outfit === "pajama" ? ["pajama", "sky"] : P.fit(o.wear), ex = o.expr || "smile", e = EXP[ex] === undefined ? -1 : EXP[ex];
+    var t = o.t || 0, s = (o.scale || 1) * 1.07, still = o.still, f = fitOf(o), bn = bodyOf(f[0], o), wide = !o.girl && bn === f[0] ? 1.08 : 1, ex = o.expr || "smile", e = EXP[ex] === undefined ? -1 : EXP[ex];
     if (!still && e === -1 && t % 3.6 < .13) e = -2;
-    var B = bodyPic(f[0], f[1]), H = headPic(P.hair(o.hair), o.color, e), w = o.wear || {}, X = A.parts, ps = o.pose || "stand";
+    var B = bodyPic(bn, f[1]), H = headPic(headOf(o), o.color, e), w = o.wear || {}, X = A.parts, fr = o.face && FR[o.face], small = o.s && o.s < .95 ? 1 + (1 - o.s) * .55 : 1, ps = o.pose || "stand";
     c.save(); c.translate(o.x, o.y); c.scale(s * (o.flip ? -1 : 1), s); c.imageSmoothingQuality = "high";
     if (!o.noShadow) X.soft(c, 0, 1.6, 26, 5, "#2a1226", .5);
     if (!B || !H) { c.restore(); return; }
@@ -66,13 +76,14 @@
     c.translate(0, -hop); c.rotate(lean * Math.PI / 180);
     if (w.back && w.back[0] !== "none") { c.save(); c.translate(0, -172); X.back(c, w.back, 0, t); c.restore(); }
     if (w.bag && w.bag[0] === "guitar") X.guitar(c, w.bag, -172);
-    if (w.bag && w.bag[0] === "backpack") { var bp = A.CLOTH[w.bag[1]]; [-1, 1].forEach(function (q) { X.shape(c, "M" + q * 10 + " -166 H" + q * 24 + " Q" + q * 30 + " -146 " + q * 27 + " -112 H" + q * 10 + "Z", bp); }); }
-    c.save(); c.translate(0, -180 - br * .5); c.scale(U, U * (1 + br * .0028)); c.drawImage(B, -B.width / 2, -40); c.restore();
+    if (w.bag && !fr && w.bag[0] === "backpack") { var bp = A.CLOTH[w.bag[1]]; [-1, 1].forEach(function (q) { X.shape(c, "M" + q * 10 + " -166 H" + q * 24 + " Q" + q * 30 + " -146 " + q * 27 + " -112 H" + q * 10 + "Z", bp); }); }
+    c.save(); c.translate(0, -180 - br * .5); c.scale(U * wide, U * (1 + br * .0028)); c.drawImage(B, -B.width / 2, -40); c.restore();
     if (w.bag && w.bag[0] === "cross") { var cb = A.CLOTH[w.bag[1]]; X.shape(c, "M12 -166 L-20 -104", null, cb, 2); X.shape(c, "M-31 -106 h18 v11 q0 4 -4 4 h-10 q-4 0 -4 -4Z", cb); }
-    if (w.neck && w.neck[0] !== "none") { c.save(); c.translate(0, -169); c.scale(.92, .92); X.neck(c, w.neck, 0); c.restore(); }
-    c.save(); c.translate(0, -180 + D0 - br); c.rotate(tilt * Math.PI / 180); c.save(); c.scale(U, U); c.drawImage(H, -150, -232); c.restore();
+    if (w.bag && !fr && w.bag[0] === "backpack") [-1, 1].forEach(function (q) { X.shape(c, "M" + q * 15 + " -167 Q" + q * 19 + " -146 " + q * 20 + " -118", null, A.CLOTH[w.bag[1]], 3.4); });
+    if (w.neck && w.neck[0] !== "none" && (!fr || w.neck[0] === "necklace")) { c.save(); c.translate(0, -169); c.scale(.92, .92); X.neck(c, w.neck, 0); c.restore(); }
+    c.save(); c.translate(0, -180 + D0 - br); c.rotate(tilt * Math.PI / 180); c.scale(small, small); c.save(); c.scale(U, U); c.drawImage(H, -150, -232); c.restore();
     // 소품: 눈 가운데를 맞춰 얹음
-    c.translate(0, -12.5); c.scale(.52, .52); c.translate(0, -4.6);
+    c.translate(0, o.girl ? -12.5 : -13.8); c.scale(o.girl ? .52 : .48, .52); c.translate(0, -4.6);
     if (w.eyes && w.eyes[0] !== "none") X.glasses(c, w.eyes);
     if (w.head && w.head[0] !== "none") { c.save(); c.scale(1.02, 1); X.hat(c, w.head, 1, t); c.restore(); }
     c.restore();
