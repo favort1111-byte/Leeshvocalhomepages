@@ -391,7 +391,7 @@
     return db.wishes;
   }
   function goalDb() {
-    if (!db.goals) {
+    if (!db.goals || db.goals.items.some(function (x) { return /체험 모드 예시/.test(x.text); })) {
       var ago = function (h) { return new Date(Date.now() - h * 36e5).toISOString(); };
       db.goals = { seq: 4, items: [
         { id: 1, tag: '오디션', text: '올해는 꼭 최종 합격까지!', at: ago(2), who: '예시', sheep: true, likes: [], hidden: false },
