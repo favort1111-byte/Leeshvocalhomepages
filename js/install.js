@@ -162,7 +162,7 @@
     setTimeout(function show() {
       if (standalone() || get(HIDE)) return;
       // 인터뷰 팝업 · 다른 창이 떠 있으면 닫힐 때까지 기다림 (3초마다, 2분까지)
-      if (document.querySelector('[aria-modal="true"]') && ++tries < 40) { setTimeout(show, 3000); return; }
+      if (Array.prototype.some.call(document.querySelectorAll('[aria-modal="true"]'), function (m) { return m.getClientRects().length > 0; }) && ++tries < 40) { setTimeout(show, 3000); return; }
       bar = el("div", "inst__bar");
       bar.innerHTML = '<img src="assets/img/icon-192.png" alt=""><span><b>홈 화면에 추가</b>하면 앱처럼 바로 열려요</span>'
         + '<button type="button" class="inst__add" data-install>추가하기</button>'

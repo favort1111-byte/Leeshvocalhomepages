@@ -1321,7 +1321,7 @@
   q('.n3__pc').addEventListener('click', function () { panel.hidden = true; });
 
   // ---------- 소원 쓰기 ----------
-  var errEl = q('.n3__err'), loginBtn = q('.n3__login'), okBtn = q('.n3__ok');
+  var errEl = q('.n3__err'), loginBtn = q('.n3__login'), okBtn = modal.querySelector('.n3__ok');
   function showErr(msg, needLogin) { errEl.textContent = msg || ''; errEl.hidden = !msg; loginBtn.hidden = !needLogin; }
   function openModal() {
     drawList(); sideList.scrollTop = 0; panel.hidden = true; modal.hidden = false; ta.value = ''; cnt.textContent = '0 / 60'; keys = {}; hidePop();
@@ -1334,7 +1334,7 @@
   loginBtn.addEventListener('click', function () { D.login(); });
   function closeModal() { modal.hidden = true; }
   ta.addEventListener('input', function () { cnt.textContent = ta.value.length + ' / 60'; });
-  q('.n3__no').addEventListener('click', closeModal);
+  modal.querySelector('.n3__no').addEventListener('click', closeModal);
   modal.addEventListener('click', function (e) { if (e.target === modal || e.target.classList.contains('n3__duo')) closeModal(); });
   okBtn.addEventListener('click', function () {
     var v = ta.value.trim();

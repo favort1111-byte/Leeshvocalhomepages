@@ -208,6 +208,21 @@
     '.ny-bookband{position:absolute;left:0;right:0;top:0;height:5px;border-radius:4px 12px 0 0;pointer-events:none;background:linear-gradient(90deg,#E5484D 0 20%,#F7C948 20% 40%,#3FA66B 40% 60%,#4F86D9 60% 80%,#F48FB1 80%)}' +
     '@media (prefers-reduced-motion:reduce){#nymascot,.ny-banner__front{animation:none}}' +
     // 새해 창
+    // 겹침 정리 (사용자 2026-12-31 정밀 점검): 팝업 · 설치 띠는 장식보다 위 · 큰 창이나 게임이 열리면 장식 숨김 · 맨 아래 글씨 · 버튼이 양 밑에 안 깔리게
+    '.pop{z-index:9050!important}.inst__bar{z-index:9040!important}' +
+    'html.ny-busy #nyfall,html.ny-busy #nybtn,html.ny-busy #nysun,html.ny-busy #nygoat,html.ny-busy .ny-banner,html.ny-busy .ny-lamb,html.ny-busy .ny-kite,html.ny-busy .ny-pop,html.ny-busy .ny-bit,html.ny-busy #nymascot,html.ny-busy .nymascot__x,html.ny-busy #nydawn,html.ny-busy .nyp,html.ny-busy .nykite,html.ny-busy .nydrop,html.ny-busy .nypeek,html.ny-busy .nysit,html.ny-busy .nysay{display:none!important}' +
+    'html.ny-off #nysun,html.ny-off #nygoat,html.ny-off .ny-banner,html.ny-off .ny-kite,html.ny-off .icon__img [class^="ny-"]{display:none!important}' +
+    'body.has-nysun .legal{padding-bottom:178px}html.ny-off body.has-nysun .legal{padding-bottom:14px}' +
+    'html.ny-lite:not(.ny-off) .pagenav{bottom:calc(124px + env(safe-area-inset-bottom,0px))}@media (max-width:600px){html.ny-lite:not(.ny-off) .pagenav{bottom:calc(100px + env(safe-area-inset-bottom,0px))}}' +
+    '@media (min-width:1000px){#nybtn{position:absolute}}' +
+    '@media (min-width:1000px) and (min-height:621px){.ny-banner{position:absolute;transform-origin:0 0;scale:var(--k,1)}}' +
+    '@media (min-width:1000px) and (max-height:800px){#nysun{scale:.72;transform-origin:100% 100%}#nygoat{width:122px;height:98px;bottom:14px}}' +
+    '@media (min-width:601px) and (max-width:999px){#nybtn{top:auto;bottom:176px}}' +
+    '@media (max-width:600px){.ny-banner{width:136px;left:8px;padding:14px 5px 8px}.ny-banner small{letter-spacing:.06em}.ny-banner b i{display:none}}' +
+    '.ny-banner b i{font-style:normal}' +
+    '@media (max-width:999px){html:not(.ny-off) body.has-nysun .inst__bar{bottom:172px}}' +
+    '@media (max-width:1200px){.ny-roof{height:20px;background-size:24px 20px}.ny-lantern{top:18px}html.ny-lite .ny-navsheep{display:none}}' +
+    '@media (max-width:760px){html.ny-lite:not(.ny-off) .nav{margin-top:10px}}' +
     '#ny{position:fixed;inset:0;z-index:9500;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(40,16,14,.55)}' +
     '#ny[hidden]{display:none}' +
     '.ny__box{position:relative;width:min(560px,100%);max-height:calc(100vh - 32px);overflow:auto;background:#FFF6E6;color:#3A1F1C;font-family:"Gmarket Sans",sans-serif;box-shadow:6px 6px 0 #A3261F;border:3px solid #3A1F1C}' +
@@ -263,7 +278,8 @@
   var COLS = ['#E5484D', '#F7C948', '#3FA66B', '#4F86D9', '#F48FB1', '#FFFFFF']; // 색동 (빨강 · 금만 쓰면 중국풍이라)
   function label() { tb.textContent = fall ? '✦ 장식 끄기' : '✦ 장식 켜기'; }
   label();
-  tb.addEventListener('click', function () { fall = !fall; if (!fall) cx.clearRect(0, 0, W, H); label(); });
+  tb.addEventListener('click', function () { fall = !fall; setOff(!fall); label(); }); // 끄면 양 · 해 · 현판까지 모두 숨김 (다른 메뉴와 같이 이 기기에 기억)
+  if (home && offNow()) { fall = false; document.documentElement.classList.add('ny-off'); label(); }
   function make(any) { return { x: Math.random() * W, y: any ? Math.random() * H : -10, v: 0.35 + Math.random() * 0.45, a: Math.random() * 6.28, w: 0.01 + Math.random() * 0.02, s: Math.random() < 0.7 ? 3 : 4, c: COLS[(Math.random() * COLS.length) | 0], star: Math.random() < 0.12 }; }
   function size() {
     W = innerWidth; H = innerHeight; cv.width = Math.ceil(W / 2); cv.height = Math.ceil(H / 2);
@@ -327,12 +343,34 @@
   /* ---------- 새해 배너 (아기 양이 올라탐) ---------- */
   var ban = document.createElement('div'); ban.className = 'ny-banner'; ban.setAttribute('role', 'button'); ban.tabIndex = 0; ban.setAttribute('aria-label', '2027 정미년 새해 운세 · 내 목표 열기');
   ban.innerHTML = '<i class="ny-banner__p" aria-hidden="true"></i><i class="ny-banner__front" aria-hidden="true">' + front + '</i>' +
-    '<small>HAPPY NEW YEAR</small><span class="ny-banner__num" aria-hidden="true">' + pixNum('2027') + '</span><b>새해 복 많이 받으세요 · 정미년</b>' +
+    '<small>HAPPY NEW YEAR</small><span class="ny-banner__num" aria-hidden="true">' + pixNum('2027') + '</span><b>새해 복 많이 받으세요<i> · 정미년</i></b>' +
     '<i class="ny-banner__tassel ny-banner__tassel--l" aria-hidden="true"></i><i class="ny-banner__tassel ny-banner__tassel--r" aria-hidden="true"></i>';
   document.body.appendChild(ban);
   ban.addEventListener('click', function () { open('f'); });
   ban.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open('f'); } });
   if (!reduce) setInterval(function () { ban.classList.toggle('is-step'); }, 650);
+
+  // 컴퓨터: "내 폴더" 말풍선과 map 아이콘 사이 빈자리에 맞춰 놓음 (안내 글 · 아이콘을 안 가리게, 화면과 같이 스크롤)
+  function placeBan() {
+    if (!home) return;
+    if (innerWidth < 1000 || innerHeight < 621) { ban.style.left = ban.style.top = ''; ban.style.removeProperty('--k'); return; }
+    var bub = document.querySelector('.icon__bubble'), nav = document.querySelector('.nav'), map = null, ins = null;
+    document.querySelectorAll('.wall .icon').forEach(function (a) { var t = (a.querySelector('.icon__label') || a).textContent; if (/^\s*map/.test(t)) map = a; if (/^\s*Instagram/.test(t)) ins = a; });
+    if (!bub || !map || !ins || !nav) return;
+    var L = bub.getBoundingClientRect().right + 8, R = (map.querySelector('.icon__img') || map).getBoundingClientRect().left - 8, T0 = nav.getBoundingClientRect().bottom + scrollY + 6, B = ins.getBoundingClientRect().top + scrollY - 10;
+    var bw = 300, bh = ban.offsetHeight || 140, k = Math.max(0.5, Math.min(1, (R - L) / (bw + 52), (B - T0) / (bh + 56 + 24)));
+    ban.style.setProperty('--k', k.toFixed(3));
+    ban.style.left = ((L + R) / 2 + scrollX) + 'px'; ban.style.top = (T0 + 56 * k) + 'px';
+  }
+  placeBan(); setTimeout(placeBan, 600); setTimeout(placeBan, 3500); addEventListener('load', placeBan); addEventListener('resize', placeBan);
+
+  // 큰 창(영상 · 새 창)이나 오락실 게임이 열려 있으면 장식을 잠깐 숨김
+  function shown(e) { return !e.closest('#ny, #n3, .pop') && e.getClientRects().length > 0; }
+  setInterval(function () {
+    var boot = document.getElementById('boot'), b = !!(boot && getComputedStyle(boot).visibility !== 'hidden');
+    if (!b) b = Array.prototype.some.call(document.querySelectorAll('[aria-modal="true"], .game'), shown);
+    document.documentElement.classList.toggle('ny-busy', b);
+  }, 250);
 
   function locked() { return document.documentElement.classList.contains('scene-lock') || !root.hidden; }
   function pop(x, y, svg, cls, dx, dy, ms) {
@@ -445,7 +483,7 @@
      가까운 양이 달려가 등에 메고 돌아다니다 펑(복 동전) / 화면 옆에서 빼꼼 / 제목 옆에 앉아 다리 흔드는 양. 누르면 폴짝 + "메에~" */
   if (!home && !reduce) {
     var mobile = innerWidth < 600;
-    var paused = function () { var c = document.documentElement.classList; return c.contains('ny-off') || c.contains('scene-lock') || document.hidden || (root && !root.hidden); };
+    var paused = function () { var c = document.documentElement.classList; return c.contains('ny-off') || c.contains('ny-busy') || c.contains('scene-lock') || document.hidden || (root && !root.hidden); };
     function say(x, y, txt) { var e = document.createElement('span'); e.className = 'nysay'; e.textContent = txt; e.style.left = x + 'px'; e.style.top = y + 'px'; document.body.appendChild(e); setTimeout(function () { e.remove(); }, 1400); }
     function burst(x, y, n) { for (var i = 0; i < n; i++) { var a = i / n * 6.283 + Math.random() * 0.4, d = 26 + Math.random() * 18; pop(x - 7, y - 7, i % 2 ? COIN : HEART, 'ny-bit', Math.cos(a) * d, Math.sin(a) * d, 750); } }
     function hop(el) { el.classList.remove('is-hop'); void el.offsetWidth; el.classList.add('is-hop'); }
@@ -512,12 +550,13 @@
         if (left + SW > Math.min(box.right + 40, innerWidth - 8)) return false;
         var s = document.createElement('button'); s.type = 'button'; s.className = 'nysit'; s.setAttribute('aria-label', '앉아 있는 아기 양');
         s.innerHTML = sitA.replace('<svg ', '<svg class="a" ') + sitB.replace('<svg ', '<svg class="b" ');
-        s.style.left = (left + scrollX) + 'px'; s.style.top = (last.bottom + scrollY - SH + 2) + 'px';
+        s.style.left = (left + scrollX) + 'px'; s.style.top = (Math.min(last.bottom, box.bottom) + scrollY - SH - 2) + 'px';
         s.addEventListener('click', function () { hop(s); var r = s.getBoundingClientRect(); say(r.left + r.width / 2, r.top - 4, BAAS[(Math.random() * BAAS.length) | 0]); burst(r.left + r.width / 2, r.top + 8, 5); });
         document.body.appendChild(s); sits.push(s); lastY = y; return false;
       });
     }
     setTimeout(placeSits, 900); setTimeout(placeSits, 3500);
+    if (window.ResizeObserver) { var roT, roH = 0; new ResizeObserver(function () { var h = document.body.offsetHeight; if (h === roH) return; roH = h; clearTimeout(roT); roT = setTimeout(placeSits, 250); }).observe(document.body); } // 로그인 · 게임으로 화면이 바뀌면 자리 다시
     var rsT; addEventListener('resize', function () { clearTimeout(rsT); rsT = setTimeout(placeSits, 300); });
     setInterval(function () { if (paused()) return; sits.forEach(function (s) { s.classList.toggle('is-step'); if (Math.random() < 0.08) s.classList.toggle('is-flip'); }); }, 520);
     // --- 컴퓨터: 화면 아래쪽으로 마우스를 가져가면 가까운 양이 따라옴 ---
