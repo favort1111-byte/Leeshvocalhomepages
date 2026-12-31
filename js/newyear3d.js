@@ -1651,7 +1651,7 @@
       drawTags(); drawList(); resize(); huntShow(); collShow();
       D.refresh().then(function () { if (!root.hidden) { drawTags(); drawList(); } });
       requestAnimationFrame(function () {
-        root.classList.add('is-open'); loadEl.hidden = true; titleEl.classList.remove('is-fold'); clearTimeout(foldT); if (root.clientWidth < 700) foldT = setTimeout(function () { titleEl.classList.add('is-fold'); }, 9000);
+        root.classList.add('is-open'); loadEl.hidden = true; titleEl.classList.remove('is-fold'); clearTimeout(foldT); if (root.clientWidth < 700 || root.clientHeight < 560) foldT = setTimeout(function () { titleEl.classList.add('is-fold'); }, 9000);
         tOpen = performance.now(); last = 0; if (!raf) raf = requestAnimationFrame(loop);
       });
     }, function () { close(); if (window.LeeshNewYear) window.LeeshNewYear.open('g'); });

@@ -101,6 +101,7 @@
       '.nyg__btn{flex:1 1 0;min-width:64px;min-height:56px;padding:0 10px;border:0;cursor:pointer;font:700 17px ' + FONT + ';background:' + RED + ';color:#fff;box-shadow:0 4px 0 #7E2A22;touch-action:manipulation}' +
       '.nyg__btn--sub{background:#F3E4C4;color:#5A3E3F;box-shadow:0 4px 0 #CDB487}' +
       '.nyg__btn--on{background:' + GOLD + ';color:' + DARK + ';box-shadow:0 4px 0 #B8902A}' +
+      '@media (max-height:480px) and (orientation:landscape){.nyg__how{display:none}.nyg__lv{margin:4px 0 6px}.nyg__lv button{min-height:30px}.nyg__btn{min-height:44px}.nyg__x{height:36px}}' +
       '.nyg__btn:active{transform:translateY(3px);box-shadow:none}.nyg__btn:disabled{opacity:.45;cursor:default;transform:none}' +
       '.nyg__res{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:14px;box-sizing:border-box;line-height:1.45;text-align:center;background:rgba(255,248,238,.95)}' +
       '.nyg__res[hidden]{display:none}.nyg__res .a{font-size:15px;color:#8A6A5A}.nyg__res .b{font-size:24px;font-weight:700;color:' + RED + '}.nyg__res .c{font-size:30px;font-weight:700}.nyg__res .d{font-size:13px;color:#5A3E3F}' +

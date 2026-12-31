@@ -220,6 +220,8 @@
     '@media (min-width:601px) and (max-width:999px){#nybtn{top:auto;bottom:176px}}' +
     '@media (max-width:600px){.ny-banner{width:136px;left:8px;padding:14px 5px 8px}.ny-banner small{letter-spacing:.06em}.ny-banner b i{display:none}}' +
     '.ny-banner b i{font-style:normal}' +
+    '@media (max-width:350px){#nysun{width:186px}}' +
+    '@media (max-height:480px) and (orientation:landscape){#nysun{scale:.55;transform-origin:100% 100%}#nygoat{width:74px;height:60px;bottom:8px;right:10px}.ny-banner,.ny-lamb{display:none}#nybtn{top:auto;bottom:104px}}' + // 휴대폰을 가로로 눕혔을 때
     '@media (max-width:999px){html:not(.ny-off) body.has-nysun .inst__bar{bottom:172px}}' +
     '@media (max-width:1200px){.ny-roof{height:20px;background-size:24px 20px}.ny-lantern{top:18px}html.ny-lite .ny-navsheep{display:none}}' +
     '@media (max-width:760px){html.ny-lite:not(.ny-off) .nav{margin-top:10px}}' +
