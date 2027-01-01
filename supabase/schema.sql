@@ -15091,3 +15091,30 @@ select true, v.tag, v.body, v.at::timestamptz from (values
   ('보컬', '고음에서 목 안 조이기', '2027-01-01 00:00:03+09'),
   ('오디션', '올해는 우리 모두 최종 합격까지!', '2027-01-01 00:00:04+09')) v(tag, body, at)
 where not exists (select 1 from public.goals g where g.sheep);
+
+-- ---------------------------------------------------------------- 마이그레이션 leesh_backup_fast (2027-01-01)
+-- 백업 묶음이 느려서(28~40초) 제한 시간에 걸리던 것 고침 (사용자 2027-01-01 "응 고쳐줘")
+-- 원인: 큰 레슨 노트 200줄을 jsonb 로 다시 조립하는 데 오래 걸림 → 같은 내용을 json 글자로 바로 이어 붙임 (약 30배 빠름), 제한 시간 30초 → 50초.
+-- 받는 내용은 그대로, 비밀번호 해시(pin_hash) 칸은 여전히 뺌. 돌려주는 종류가 jsonb → json 이라 지우고 다시 만듦.
+drop function if exists public.backup_rows(text, text, int, int);
+create function public.backup_rows(p_key text, p_table text, p_offset int default 0, p_limit int default 200) returns json
+language plpgsql security definer set search_path = '' set statement_timeout = '50s' as $$
+declare sch text; tbl text; ord text; cols text; rows json;
+begin
+  if not private.backup_key_ok(p_key) then return private.fail('연결 열쇠가 맞지 않아요.')::json; end if;
+  if not (p_table = any (private.backup_list())) then return private.fail('백업하는 표가 아니에요.')::json; end if;
+  sch := split_part(p_table, '.', 1); tbl := split_part(p_table, '.', 2);
+  select string_agg(format('%I', a.attname), ', ' order by k.ord) into ord
+  from pg_index i join pg_class c on c.oid = i.indrelid join pg_namespace n on n.oid = c.relnamespace
+  cross join lateral unnest(i.indkey) with ordinality k(attnum, ord)
+  join pg_attribute a on a.attrelid = c.oid and a.attnum = k.attnum
+  where i.indisprimary and n.nspname = sch and c.relname = tbl;
+  select string_agg(format('%I', a.attname), ', ' order by a.attnum) into cols
+  from pg_attribute a join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = sch and c.relname = tbl and a.attnum > 0 and not a.attisdropped and a.attname <> 'pin_hash';
+  execute format('select coalesce(json_agg(to_json(x)), ''[]''::json) from (select %s from %I.%I order by %s limit %s offset %s) x',
+    cols, sch, tbl, coalesce(ord, 'ctid'), greatest(1, least(coalesce(p_limit, 200), 1000)), greatest(0, coalesce(p_offset, 0))) into rows;
+  return json_build_object('ok', true, 'rows', rows);
+end $$;
+revoke all on function public.backup_rows(text, text, int, int) from public;
+grant execute on function public.backup_rows(text, text, int, int) to anon, authenticated;
