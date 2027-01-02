@@ -728,6 +728,21 @@
 .lr__info p{margin:0 0 4px;}
 .lr__acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
 .lr__danger{color:#A33A22;}
+/* 서로 바꾸기 · 당일 시간만 · 촬영 (2027-01-02) */
+.lr__swaps{margin:0 0 10px;padding:10px 12px;border:1px solid #1D4948;border-radius:10px;background:#E9F3F1;display:grid;gap:8px;font-size:14px;}
+.lr__swaps[hidden],.lr__shootbtn[hidden],.lr__field[hidden]{display:none;}
+.lr__swap{padding:10px 12px;border-radius:8px;background:#fff;}
+.lr__swap p{margin:0 0 4px;}
+.lr__swap.is-out{opacity:.9;}
+.lr__swap-slots{font-weight:700;}
+.lr__swap-prev:not(:empty){margin:0 0 10px;padding:10px 12px;border-radius:8px;background:#EEF6F4;}
+.lr__swap-prev p{margin:4px 0 0;}
+.lr__rooms{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0;}
+.lr__rooms-t{font-size:14px;}
+.lr__kind:disabled{opacity:.45;cursor:default;}
+.lr__shootbtn{min-height:36px;padding:0 12px;}
+.lr__blk--shoot,.lr__blk--shoot.is-other{border-left-color:#7A4FA3;background:#EFE6F7;color:#3D2757;}
+.lr__wkitem.is-shoot,.lr__wkitem.is-shoot.is-other,.lr__wkitem.is-shoot.is-mine{border-left-color:#7A4FA3;background:#EFE6F7;color:#3D2757;}
 .lr__free{margin:0 0 10px;padding:10px 12px;border:1px solid #E3DED3;border-radius:10px;background:#FBFAF7;display:flex;flex-direction:column;gap:6px;}
 .lr__free-title{font-size:14px;}
 .lr__free-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;}

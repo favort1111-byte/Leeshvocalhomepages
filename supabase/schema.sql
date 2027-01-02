@@ -15118,3 +15118,604 @@ begin
 end $$;
 revoke all on function public.backup_rows(text, text, int, int) from public;
 grant execute on function public.backup_rows(text, text, int, int) to anon, authenticated;
+
+-- ---------------------------------------------------------------- 마이그레이션 leesh_teacher_unpaid_swap_shoot (2027-01-02)
+-- 선생님 의견 3가지 (사용자 2027-01-02): ① 담당 학생 맨 위 미결제 학생(레슨 3일 전부터) ② 레슨 시간 서로 바꾸기 ③ 레슨실 촬영 칸
+alter table public.lesson_bookings drop constraint lesson_bookings_kind_check;
+alter table public.lesson_bookings add constraint lesson_bookings_kind_check check (kind in ('정규', '보강', '촬영'));
+alter table public.lesson_bookings add constraint lesson_bookings_shoot check (kind <> '촬영' or member_id is null);
+
+-- 다른 선생님 수업과 바꿀 때의 요청 (상대 선생님 · 관리자 · 원장님이 수락해야 바뀜). 그때 시간 · 방을 같이 적어 둠 → 그 사이 바뀌면 수락 안 됨
+create table public.lesson_swaps (
+  id bigint generated always as identity primary key,
+  a_booking bigint not null references public.lesson_bookings(id) on delete cascade,
+  a_day date not null, a_room integer not null, a_st integer not null, a_en integer not null,
+  b_booking bigint not null references public.lesson_bookings(id) on delete cascade,
+  b_day date not null, b_room integer not null, b_st integer not null, b_en integer not null,
+  mode text not null check (mode in ('once', 'from')),
+  from_teacher integer not null references public.teachers(id) on delete cascade,
+  to_teacher integer not null references public.teachers(id) on delete cascade,
+  memo text check (char_length(memo) <= 200),
+  status text not null default '대기' check (status in ('대기', '수락', '거절', '취소')),
+  decided_by text, created_at timestamptz not null default now(), decided_at timestamptz,
+  check (a_booking <> b_booking)
+);
+create index lesson_swaps_wait on public.lesson_swaps (to_teacher) where status = '대기';
+create unique index lesson_swaps_one on public.lesson_swaps (a_booking, a_day, b_booking, b_day) where status = '대기';
+alter table public.lesson_swaps enable row level security;
+revoke all on public.lesson_swaps from public, anon, authenticated;
+create trigger zz_admin_log after insert or update or delete on public.lesson_swaps for each row execute function private.log_change();
+
+-- 그날 이미 누른 출석을 새 예약으로 이어 줌 (같은 날 시간만 바뀔 때 · 두 번 적히지 않게). 시트로 다시 보내지 않음
+create function private.lesson_att_follow(p_old bigint, p_new bigint, p_day date) returns void
+language sql security definer set search_path = '' as $$
+  update public.lesson_attendance set booking_id = p_new where booking_id = p_old and lesson_day = p_day and p_old <> p_new
+     and not exists (select 1 from public.lesson_attendance x where x.booking_id = p_new and x.lesson_day = p_day);
+$$;
+
+-- 그날 그 수업을 지금 바꿀 수 있는지 (안 되면 까닭)
+create function private.lesson_swap_why(b public.lesson_bookings, d date) returns text
+language plpgsql stable security definer set search_path = '' as $$
+declare k timestamp := private.now_kst(); today date := k::date;
+begin
+  if b.id is null or b.status <> '확정' then return '이미 취소됐거나 없는 예약이에요. 새로고침해 주세요.'; end if;
+  if d is null or extract(dow from d)::int <> b.weekday or d < b.first_day or d > coalesce(b.last_day, 'infinity'::date)
+     or exists (select 1 from public.lesson_skips s where s.booking_id = b.id and s.day = d) then
+    return to_char(d, 'FMMM/FMDD') || '에는 그 수업이 없어요. 새로고침해 주세요.';
+  end if;
+  if d < today or (d = today and b.start_min <= extract(hour from k)::int * 60 + extract(minute from k)::int) then
+    return '이미 시작했거나 지난 수업은 바꿀 수 없어요.';
+  end if;
+  return null;
+end $$;
+
+-- 한 수업을 그날(once) 또는 그날부터(from) 새 자리로. 새 예약 번호를 돌려줌 (겹침은 둘 다 옮긴 뒤에 확인)
+create function private.lesson_swap_put(b public.lesson_bookings, d date, p_mode text, p_room integer, p_day date, p_st integer, p_by text, p_actor text) returns bigint
+language plpgsql security definer set search_path = '' as $$
+declare nid bigint; en int := p_st + b.end_min - b.start_min; wd int := extract(dow from p_day)::int;
+begin
+  if en > 1440 then raise exception using errcode = 'P0001', message = '밤 12시를 넘기게 돼서 바꿀 수 없어요.'; end if;
+  if d <> p_day and exists (select 1 from public.lesson_attendance a where a.booking_id = b.id and a.lesson_day = d and a.attendance in ('출석', '지각')) then
+    raise exception using errcode = 'P0001', message = '이미 출석을 누른 수업이 있어요 (' || to_char(d, 'FMMM/FMDD') || '). 출석을 먼저 취소하고 바꿔 주세요.';
+  end if;
+  if b.kind <> '정규' then
+    update public.lesson_bookings set room_id = p_room, weekday = wd, first_day = p_day, last_day = p_day, start_min = p_st, end_min = en where id = b.id;
+    return b.id;
+  end if;
+  if p_mode = 'once' then
+    insert into public.lesson_skips (booking_id, day, memo) values (b.id, d, '서로 바꿈') on conflict do nothing;
+    insert into public.lesson_bookings (room_id, member_id, student_name, teacher_id, kind, weekday, first_day, last_day, start_min, end_min, memo, source, moved_from, created_by)
+    values (p_room, b.member_id, b.student_name, b.teacher_id, '보강', wd, p_day, p_day, p_st, en,
+            to_char(d, 'FMMM/FMDD') || ' ' || private.hhmm(b.start_min) || ' 수업과 서로 바꿈', b.source, b.id, p_actor) returning id into nid;
+  else
+    if b.last_day is not null and b.last_day < p_day then
+      raise exception using errcode = 'P0001', message = '곧 끝나는 정규 수업이 있어서 계속 바꿀 수 없어요. 이번 한 번만 바꿔 주세요.';
+    end if;
+    if d <= b.first_day then
+      update public.lesson_bookings set status = '취소', cancelled_at = now(), cancelled_by = p_by || ' (서로 바꿈)' where id = b.id;
+    else
+      update public.lesson_bookings set last_day = d - 1, cancelled_by = p_by || ' (서로 바꿈)' where id = b.id;
+    end if;
+    insert into public.lesson_bookings (room_id, member_id, student_name, teacher_id, kind, weekday, first_day, last_day, start_min, end_min, memo, source, moved_from, created_by)
+    values (p_room, b.member_id, b.student_name, b.teacher_id, '정규', wd, p_day, b.last_day, p_st, en, b.memo, b.source, b.id, p_actor) returning id into nid;
+  end if;
+  if d = p_day then perform private.lesson_att_follow(b.id, nid, d); end if;
+  return nid;
+end $$;
+
+-- 서로 바꾸기 실제로 하기 (안 되면 P0001 오류 → 부른 쪽에서 통째로 되돌림)
+create function private.lesson_swap_do(p_a bigint, p_ad date, p_b bigint, p_bd date, p_mode text, p_by text, p_actor text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare a public.lesson_bookings; b public.lesson_bookings; n public.lesson_bookings; na bigint; nb bigint; i bigint; c text; x record; later int; other boolean;
+begin
+  select * into a from public.lesson_bookings where id = p_a; select * into b from public.lesson_bookings where id = p_b;
+  if a.id is null or b.id is null or a.id = b.id then raise exception using errcode = 'P0001', message = '바꿀 수업 두 개를 골라 주세요.'; end if;
+  for x in select distinct v from unnest(array[a.room_id, b.room_id]) v order by v loop perform pg_advisory_xact_lock(hashtext('lroom:' || x.v)); end loop;
+  for x in select distinct v from unnest(array[a.member_id, b.member_id]) v where v is not null order by v loop perform pg_advisory_xact_lock(hashtext('lmember:' || x.v)); end loop;
+  for x in select distinct v from unnest(array[a.teacher_id, b.teacher_id]) v where v is not null order by v loop perform pg_advisory_xact_lock(hashtext('lteacher:' || x.v)); end loop;
+  perform 1 from public.lesson_bookings where id in (p_a, p_b) order by id for update;
+  i := a.room_id; select * into a from public.lesson_bookings where id = p_a;
+  if a.room_id <> i then raise exception using errcode = 'P0001', message = '방금 다른 사람이 바꿨어요. 새로고침해 주세요.'; end if;
+  i := b.room_id; select * into b from public.lesson_bookings where id = p_b;
+  if b.room_id <> i then raise exception using errcode = 'P0001', message = '방금 다른 사람이 바꿨어요. 새로고침해 주세요.'; end if;
+  c := coalesce(private.lesson_swap_why(a, p_ad), private.lesson_swap_why(b, p_bd));
+  if c is not null then raise exception using errcode = 'P0001', message = c; end if;
+  if p_mode not in ('once', 'from') then raise exception using errcode = 'P0001', message = '이번 한 번인지, 계속인지 골라 주세요.'; end if;
+  if p_mode = 'from' and (a.kind <> '정규' or b.kind <> '정규') then
+    raise exception using errcode = 'P0001', message = '계속 바꾸기는 정규 수업끼리만 돼요. 이번 한 번만 바꿔 주세요.';
+  end if;
+  if p_mode = 'from' and date_trunc('week', p_ad) <> date_trunc('week', p_bd) then
+    raise exception using errcode = 'P0001', message = '계속 바꾸기는 같은 주(월 ~ 일) 수업끼리 골라 주세요.';
+  end if;
+  select count(*) into later from public.lesson_skips s where p_mode = 'from' and ((s.booking_id = a.id and s.day > p_ad) or (s.booking_id = b.id and s.day > p_bd));
+  na := private.lesson_swap_put(a, p_ad, p_mode, b.room_id, p_bd, b.start_min, p_by, p_actor);
+  nb := private.lesson_swap_put(b, p_bd, p_mode, a.room_id, p_ad, a.start_min, p_by, p_actor);
+  foreach i in array array[na, nb] loop
+    select * into n from public.lesson_bookings where id = i;
+    c := private.lesson_clash(n.room_id, n.member_id, n.teacher_id, n.weekday::int, n.first_day, n.last_day, n.start_min, n.end_min, n.id);
+    other := p_actor <> 'admin' and a.teacher_id is distinct from b.teacher_id and p_actor is distinct from 't' || n.teacher_id;   -- 상대 쪽 사정(학생 이름 · 휴무 까닭)은 안 보여 줌
+    if c is not null then raise exception using errcode = 'P0001', message = case when other then '상대 선생님 쪽 다른 수업과 겹쳐서 바꿀 수 없어요.' else '바꾸면 겹치는 예약이 있어요: ' || c end; end if;
+    if p_mode = 'once' and n.kind = '보강' and n.teacher_id is not null then
+      c := private.teacher_off_hit(n.teacher_id, n.first_day, n.start_min, n.end_min);
+      if c is not null then raise exception using errcode = 'P0001', message = case when other then '그 시간은 상대 선생님이 안 되는 시간이에요.' else c end; end if;
+    end if;
+  end loop;
+  return jsonb_build_object('ok', true, 'a', na, 'b', nb, 'skips', later);
+end $$;
+
+create function private.lesson_swap_text(p_a bigint, p_b bigint, p_mode text) returns text
+language sql stable security definer set search_path = '' as $$
+  select string_agg(r.name || ' ' || b.student_name || ' ' || case when p_mode = 'from' then '매주 ' || private.wd_name(b.weekday) else to_char(b.first_day, 'FMMM/FMDD') || '(' || private.wd_name(b.weekday) || ')' end
+                    || ' ' || private.hhmm(b.start_min), ' ↔ ' order by case when b.id = p_a then 0 else 1 end)
+    from public.lesson_bookings b join public.lesson_rooms r on r.id = b.room_id where b.id in (p_a, p_b);
+$$;
+
+-- 서로 바꾸기: 둘 다 내 수업(또는 관리자)이면 바로, 다른 선생님 수업이면 요청
+create function public.lesson_room_swap(p_a bigint, p_a_day text, p_b bigint, p_b_day text, p_mode text, p_memo text default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  adm boolean := public.is_admin(); t public.teachers := private.my_teacher();
+  by_ text := case when adm then '관리자' when t.name = '원장님' then '원장님' else t.name || ' 선생님' end;
+  a public.lesson_bookings; b public.lesson_bookings; ad date; bd date; r jsonb; sid bigint;
+begin
+  if not private.lesson_allowed(adm, t) then return private.fail('선생님 · 관리자만 할 수 있어요.'); end if;
+  begin ad := p_a_day::date; bd := p_b_day::date; exception when others then return private.fail('날짜를 확인해 주세요.'); end;
+  if ad is null or bd is null then return private.fail('날짜를 확인해 주세요.'); end if;
+  if char_length(coalesce(p_memo, '')) > 200 then return private.fail('한마디는 200자까지예요.'); end if;
+  select * into a from public.lesson_bookings where id = p_a; select * into b from public.lesson_bookings where id = p_b;
+  if a.id is null or b.id is null then return private.fail('이미 취소됐거나 없는 예약이에요. 새로고침해 주세요.'); end if;
+  if not adm and a.teacher_id is distinct from t.id then return private.fail('내 수업만 바꿀 수 있어요.'); end if;
+  if adm or b.teacher_id is not distinct from t.id then
+    r := private.lesson_swap_do(a.id, ad, b.id, bd, p_mode, by_, case when adm then 'admin' else 't' || t.id end);
+    perform private.notify('🔁 레슨 서로 바꿈 · ' || replace(by_, ' 선생님', 'T') || ' · ' || private.lesson_swap_text((r ->> 'a')::bigint, (r ->> 'b')::bigint, p_mode));
+    return r || jsonb_build_object('done', true);
+  end if;
+  if b.teacher_id is null then return private.fail('담당 선생님이 없는 예약이라 관리자만 바꿀 수 있어요.'); end if;
+  if (select count(*) from public.lesson_swaps s where s.from_teacher = t.id and s.created_at > now() - interval '1 day') >= 30 then return private.fail('오늘은 요청을 더 보낼 수 없어요.'); end if;
+  -- 미리 해 보고(되돌림) 안 되는 것은 요청도 안 보냄
+  begin
+    perform private.lesson_swap_do(a.id, ad, b.id, bd, p_mode, by_, 't' || t.id);
+    raise exception using errcode = 'PSWAP', message = 'dry';
+  exception when sqlstate 'PSWAP' then null;
+  end;
+  insert into public.lesson_swaps (a_booking, a_day, a_room, a_st, a_en, b_booking, b_day, b_room, b_st, b_en, mode, from_teacher, to_teacher, memo)
+  values (a.id, ad, a.room_id, a.start_min, a.end_min, b.id, bd, b.room_id, b.start_min, b.end_min, p_mode, t.id, b.teacher_id, nullif(trim(p_memo), ''))
+  on conflict do nothing returning id into sid;
+  if sid is null then return private.fail('이미 같은 요청을 보냈어요. 상대 선생님이 수락하면 바뀌어요.'); end if;
+  perform private.notify('🔁 레슨 바꾸기 요청 · ' || replace(by_, ' 선생님', 'T') || ' → ' || (select name || case when name = '원장님' then '' else 'T' end from public.teachers where id = b.teacher_id)
+    || ' · ' || (select name from public.lesson_rooms where id = a.room_id) || ' ' || a.student_name || ' ' || to_char(ad, 'FMMM/FMDD') || ' ' || private.hhmm(a.start_min)
+    || ' ↔ ' || (select name from public.lesson_rooms where id = b.room_id) || ' ' || b.student_name || ' ' || to_char(bd, 'FMMM/FMDD') || ' ' || private.hhmm(b.start_min)
+    || case when p_mode = 'from' then ' · 계속' else ' · 한 번만' end || ' · 수락 기다림');
+  return jsonb_build_object('ok', true, 'done', false, 'request', sid);
+exception when sqlstate 'P0001' then return private.fail(sqlerrm);
+end $$;
+
+-- 요청 수락 · 거절 (받은 선생님 · 관리자 · 원장님) / 취소 (보낸 선생님)
+create function public.lesson_swap_decide(p_id bigint, p_yes boolean) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  adm boolean := public.is_admin(); t public.teachers := private.my_teacher(); s public.lesson_swaps; r jsonb; boss boolean;
+  by_ text := case when adm then '관리자' when t.name = '원장님' then '원장님' else t.name || ' 선생님' end;
+begin
+  if not private.lesson_allowed(adm, t) then return private.fail('선생님 · 관리자만 할 수 있어요.'); end if;
+  select * into s from public.lesson_swaps where id = p_id for update;
+  boss := adm or t.name = '원장님';
+  if s.id is null or not (boss or t.id in (s.from_teacher, s.to_teacher)) then return private.fail('요청을 찾을 수 없어요.'); end if;
+  if s.status <> '대기' then return private.fail('이미 처리된 요청이에요.'); end if;
+  if not coalesce(p_yes, false) then
+    update public.lesson_swaps set status = case when not boss and t.id = s.from_teacher then '취소' when boss and t.id is not distinct from s.from_teacher then '취소' else '거절' end, decided_by = by_, decided_at = now() where id = s.id returning * into s;
+    return jsonb_build_object('ok', true, 'status', s.status);
+  end if;
+  if not boss and t.id <> s.to_teacher then return private.fail('상대 선생님이 수락해야 바뀌어요.'); end if;
+  if not exists (select 1 from public.lesson_bookings b where b.id = s.a_booking and b.status = '확정' and b.room_id = s.a_room and b.start_min = s.a_st and b.end_min = s.a_en and b.teacher_id = s.from_teacher)
+     or not exists (select 1 from public.lesson_bookings b where b.id = s.b_booking and b.status = '확정' and b.room_id = s.b_room and b.start_min = s.b_st and b.end_min = s.b_en and b.teacher_id = s.to_teacher) then
+    return private.fail('요청한 뒤에 수업 시간이 바뀌었어요. 다시 요청해 주세요.');
+  end if;
+  r := private.lesson_swap_do(s.a_booking, s.a_day, s.b_booking, s.b_day, s.mode, by_, case when adm then 'admin' else 't' || t.id end);
+  update public.lesson_swaps set status = '수락', decided_by = by_, decided_at = now() where id = s.id;
+  perform private.notify('🔁 레슨 서로 바꿈 · ' || replace(by_, ' 선생님', 'T') || ' 수락 · ' || private.lesson_swap_text((r ->> 'a')::bigint, (r ->> 'b')::bigint, s.mode));
+  return r || jsonb_build_object('status', '수락');
+exception when sqlstate 'P0001' then return private.fail(sqlerrm);
+end $$;
+
+-- 기다리는 요청 (내가 받은 것 · 보낸 것, 관리자 · 원장님은 전부). 상대 학생 이름은 선생님에게 안 보임. 이미 지난 시간 것은 안 보임
+create function private.lesson_swap_list(adm boolean, t public.teachers) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'mode', s.mode, 'memo', s.memo, 'at', s.created_at,
+      'dir', case when s.to_teacher = t.id then 'in' when s.from_teacher = t.id then 'out' else 'all' end,
+      'from', ft.name, 'to', case when see.boss or s.to_teacher = t.id then tt.name end,
+      'a', jsonb_build_object('room', ra.name, 'day', s.a_day, 'start', private.hhmm(s.a_st), 'end', private.hhmm(s.a_en), 'name', case when see.boss or s.from_teacher = t.id then a.student_name end),
+      'b', jsonb_build_object('room', rb.name, 'day', s.b_day, 'start', private.hhmm(s.b_st), 'end', private.hhmm(s.b_en), 'name', case when see.boss or s.to_teacher = t.id then b.student_name end)) order by s.created_at), '[]'::jsonb)
+    from public.lesson_swaps s
+    cross join (select adm or coalesce(t.name = '원장님', false) boss) see
+    join public.lesson_bookings a on a.id = s.a_booking join public.lesson_bookings b on b.id = s.b_booking
+    join public.lesson_rooms ra on ra.id = s.a_room join public.lesson_rooms rb on rb.id = s.b_room
+    join public.teachers ft on ft.id = s.from_teacher join public.teachers tt on tt.id = s.to_teacher
+   where s.status = '대기' and (see.boss or t.id in (s.from_teacher, s.to_teacher))
+     and s.a_day + make_interval(mins => s.a_st) > private.now_kst() and s.b_day + make_interval(mins => s.b_st) > private.now_kst();
+$$;
+
+-- 담당 학생 페이지 맨 위: 미결제 학생 (회차를 다 채웠는데 결제가 안 된 학생 중, 다음 레슨이 오늘 ~ 3일 뒤) + 나에게 온 바꾸기 요청. 금액 · 결제수단은 안 줌
+create function public.teacher_today() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare t public.teachers := private.my_teacher(); k timestamp := private.now_kst(); today date := k::date; y timestamptz;
+begin
+  if t.id is null then return private.fail('선생님 연결이 필요해요.'); end if;
+  select generated_at into y from private.payment_sync where id = 1;
+  return jsonb_build_object('ok', true, 'at', y, 'stale', coalesce(y < now() - interval '3 hours', true),
+    'unpaid', (select coalesce(jsonb_agg(jsonb_build_object('id', p.member_id, 'name', m.name, 'class', nullif(p.class_label, ''), 'day', n.d, 'left', n.d - today, 'start', private.hhmm(n.st),
+                        'paid_in', '입금 들어옴' = any (p.flags)) order by n.d, n.st, m.name), '[]'::jsonb)
+        from public.payment_student p join public.members m on m.id = p.member_id
+        cross join lateral (select g.d::date d, b.start_min st from generate_series(today, today + 3, interval '1 day') g(d)
+              join public.lesson_bookings b on b.member_id = m.id and b.status = '확정' and b.weekday = extract(dow from g.d)::int and b.first_day <= g.d::date
+                and coalesce(b.last_day, 'infinity'::date) >= g.d::date
+             where not exists (select 1 from public.lesson_skips s where s.booking_id = b.id and s.day = g.d::date)
+               and g.d + make_interval(mins => b.end_min) > k
+             order by 1, 2 limit 1) n
+       where p.pay_state = '결제 요청 필요' and m.status = '재원' and private.teaches(t, m.id)),
+    'swaps', (select count(*) from jsonb_array_elements(private.lesson_swap_list(false, t)) x where x ->> 'dir' = 'in'));
+end $$;
+
+revoke all on function private.lesson_att_follow(bigint, bigint, date), private.lesson_swap_why(public.lesson_bookings, date), private.lesson_swap_put(public.lesson_bookings, date, text, integer, date, integer, text, text),
+  private.lesson_swap_do(bigint, date, bigint, date, text, text, text), private.lesson_swap_text(bigint, bigint, text), private.lesson_swap_list(boolean, public.teachers) from public, anon, authenticated;
+revoke all on function public.lesson_room_swap(bigint, text, bigint, text, text, text), public.lesson_swap_decide(bigint, boolean), public.teacher_today() from public, anon;
+grant execute on function public.lesson_room_swap(bigint, text, bigint, text, text, text), public.lesson_swap_decide(bigint, boolean), public.teacher_today() to authenticated;
+
+CREATE OR REPLACE FUNCTION private.lesson_clash(p_room integer, p_member text, p_teacher integer, p_wd integer, p_first date, p_last date, p_st integer, p_en integer, p_ex bigint)
+ RETURNS text
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select case when b.room_id = p_room then ''
+              when p_member is not null and b.member_id = p_member then '이 학생은 '
+              else '이 선생님은 ' end
+         || r.name || ' · ' || case when b.kind = '촬영' then '' else b.kind || ' · ' end
+         || case when b.member_id = p_member or b.teacher_id = p_teacher then b.student_name || ' · ' when b.kind = '촬영' then '촬영 · ' else '다른 선생님 수업 · ' end
+         || case when b.kind = '정규' then '매주 ' || private.wd_name(b.weekday) || ' ' else to_char(b.first_day, 'FMMM/FMDD') || ' ' end
+         || private.hhmm(b.start_min) || '~' || private.hhmm(b.end_min)
+    from public.lesson_bookings b join public.lesson_rooms r on r.id = b.room_id
+   where b.status = '확정' and b.id <> coalesce(p_ex, 0)
+     and (b.room_id = p_room or (p_member is not null and b.member_id = p_member)
+          or (p_teacher is not null and b.teacher_id = p_teacher))
+     and b.weekday = p_wd
+     and b.start_min < p_en and p_st < b.end_min
+     and b.first_day <= coalesce(p_last, 'infinity'::date)
+     and coalesce(b.last_day, 'infinity'::date) >= p_first
+     and not (p_last is not null and p_first = p_last and exists (select 1 from public.lesson_skips k where k.booking_id = b.id and k.day = p_first))
+   order by (b.room_id = p_room) desc, coalesce(b.member_id = p_member, false) desc, b.start_min
+   limit 1;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.lesson_room_book(p_room text, p_member text, p_kind text, p_date text, p_start text, p_minutes integer, p_until text DEFAULT NULL::text, p_memo text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  adm boolean := public.is_admin();
+  t public.teachers := private.my_teacher();
+  k timestamp := private.now_kst();
+  today date := k::date;
+  now_min int := extract(hour from k)::int * 60 + extract(minute from k)::int;
+  r public.lesson_rooms;
+  m public.members;
+  d date; u date;
+  st int := private.to_min(p_start);
+  en int;
+  tid int;
+  c text;
+  new_id bigint;
+begin
+  if not private.lesson_allowed(adm, t) then
+    return private.fail(case when t.id is null then '선생님 · 관리자만 예약할 수 있어요.' else '레슨실 예약은 아직 준비 중이에요.' end);
+  end if;
+  if p_kind not in ('정규', '보강', '촬영') then return private.fail('정규 수업 · 보강 수업 · 촬영 중에 골라주세요.'); end if;
+  select * into r from public.lesson_rooms where name = p_room and active;
+  if r.id is null then return private.fail('레슨실을 골라주세요.'); end if;
+  if p_kind = '촬영' then p_member := null; end if;   -- 촬영(릴스 등)은 학생 없이 방만 (회차 · 출석 · 급여와 상관없음)
+  if p_kind <> '촬영' then
+  select * into m from public.members where id = p_member;
+  if m.id is null or m.id = 'DEMO' then return private.fail('학생을 골라주세요.'); end if;
+  if m.status not in ('재원', '외부') then return private.fail(m.name || ' 학생은 지금 ' || m.status || ' 상태라 예약할 수 없어요.'); end if;
+  if not adm and not private.teaches(t, m.id) then return private.fail('내 담당 학생만 예약할 수 있어요.'); end if;
+  end if;
+  begin d := p_date::date; exception when others then d := null; end;
+  if d is null then return private.fail('날짜를 골라주세요.'); end if;
+  if d < today then return private.fail('지난 날짜는 예약할 수 없어요.'); end if;
+  if d > today + 365 then return private.fail('1년 안의 날짜만 예약할 수 있어요.'); end if;
+  u := d;
+  if p_kind = '정규' then
+    u := null;
+    if nullif(p_until, '') is not null then
+      begin u := p_until::date; exception when others then return private.fail('마지막 날짜가 올바르지 않아요.'); end;
+      if u < d then return private.fail('마지막 날짜는 첫 수업 날보다 뒤여야 해요.'); end if;
+    end if;
+  end if;
+  if st is null or st % 10 <> 0 or st >= 1440 then return private.fail('시작 시간은 10분 단위로 골라주세요.'); end if;
+  if p_minutes is null or p_minutes < 10 or p_minutes > 120 or p_minutes % 10 <> 0 then
+    return private.fail('시간은 10분 단위로 10분 ~ 2시간 안에서 골라주세요.');
+  end if;
+  en := st + p_minutes;
+  if en > 1440 then return private.fail('밤 12시를 넘기는 수업은 넣을 수 없어요.'); end if;
+  if d = today and st <= now_min then return private.fail('이미 지난 시간은 예약할 수 없어요.'); end if;
+  if p_memo is not null and char_length(p_memo) > 500 then return private.fail('메모는 500자까지예요.'); end if;
+  tid := case when p_kind = '촬영' then t.id when adm and (t.id is null or not private.teaches(t, m.id))
+              then (select x.id from public.teachers x where x.name = substring(m.memo from '담당\s*([^\s·,]+)') limit 1)
+              else t.id end;
+  perform pg_advisory_xact_lock(hashtext('lroom:' || r.id));
+  if m.id is not null then perform pg_advisory_xact_lock(hashtext('lmember:' || m.id)); end if;
+  if tid is not null then perform pg_advisory_xact_lock(hashtext('lteacher:' || tid)); end if;
+  c := private.lesson_clash(r.id, m.id, tid, extract(dow from d)::int, d, u, st, en, null);
+  if c is not null then return private.fail('겹치는 예약이 있어요: ' || c); end if;
+  if p_kind = '보강' and tid is not null then
+    c := private.teacher_off_hit(tid, d, st, en);
+    if c is not null then return private.fail(c); end if;
+  end if;
+  insert into public.lesson_bookings (room_id, member_id, student_name, teacher_id, kind, weekday, first_day, last_day,
+                                      start_min, end_min, memo, created_by)
+  values (r.id, m.id, coalesce(m.name, '촬영'), tid, p_kind, extract(dow from d)::int, d, u, st, en, nullif(trim(p_memo), ''),
+          case when adm then 'admin' else 't' || t.id end)
+  returning id into new_id;
+  perform private.notify(private.lesson_msg(new_id, case when p_kind = '촬영' then '촬영 예약' else '새 예약' end, case when adm then '관리자' when t.name = '원장님' then '원장님' else t.name || ' 선생님' end));
+  return jsonb_build_object('ok', true, 'id', new_id);
+end $function$
+;
+CREATE OR REPLACE FUNCTION public.lesson_room_cancel(p_id bigint, p_mode text DEFAULT 'all'::text, p_on text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  adm boolean := public.is_admin();
+  t public.teachers := private.my_teacher();
+  k timestamp := private.now_kst();
+  today date := k::date;
+  now_min int := extract(hour from k)::int * 60 + extract(minute from k)::int;
+  keep boolean;
+  by_ text := case when adm then '관리자' when t.name = '원장님' then '원장님' else t.name || ' 선생님' end;
+  b public.lesson_bookings;
+  d date;
+begin
+  if not private.lesson_allowed(adm, t) then
+    return private.fail(case when t.id is null then '선생님 · 관리자만 할 수 있어요.' else '레슨실 예약은 아직 준비 중이에요. 바꿀 일은 원장님 · 실장님께 말씀해 주세요.' end);
+  end if;
+  select * into b from public.lesson_bookings where id = p_id and status = '확정';
+  if b.id is null then return private.fail('이미 취소됐거나 없는 예약이에요. 새로고침해 주세요.'); end if;
+  if not adm and b.teacher_id is distinct from t.id then return private.fail('내 예약만 취소할 수 있어요.'); end if;
+  perform pg_advisory_xact_lock(hashtext('lroom:' || b.room_id));
+  if b.kind <> '정규' then
+    if b.first_day < today then return private.fail('지난 ' || b.kind || '은 취소할 수 없어요.'); end if;
+    if b.first_day = today and b.start_min <= now_min then return private.fail('이미 시작한 ' || b.kind || '은 취소할 수 없어요.'); end if;
+    update public.lesson_bookings set status = '취소', cancelled_at = now(), cancelled_by = by_ where id = b.id;
+    perform private.notify(private.lesson_msg(b.id, b.kind || ' 취소', by_));
+    return jsonb_build_object('ok', true, 'done', 'all');
+  end if;
+  -- 오늘 이 정규 수업이 이미 시작했으면 오늘 수업은 기록으로 남김
+  keep := b.weekday = extract(dow from today)::int and b.first_day <= today
+          and coalesce(b.last_day, 'infinity'::date) >= today and b.start_min <= now_min;
+  if p_mode = 'all' then
+    if b.first_day > today or (b.first_day = today and not keep) then
+      update public.lesson_bookings set status = '취소', cancelled_at = now(), cancelled_by = by_ where id = b.id;
+      perform private.notify(private.lesson_msg(b.id, '정규 취소', by_));
+      return jsonb_build_object('ok', true, 'done', 'all');
+    end if;
+    if coalesce(b.last_day, 'infinity'::date) < today then return private.fail('이미 끝난 정규 수업이에요.'); end if;
+    update public.lesson_bookings set last_day = case when keep then today else today - 1 end, cancelled_by = by_ where id = b.id;
+    perform private.notify(private.lesson_msg(b.id, '정규 끝', by_));
+    return jsonb_build_object('ok', true, 'done', 'ended', 'last', case when keep then today else today - 1 end);
+  end if;
+  begin d := p_on::date; exception when others then d := null; end;
+  if d is null then return private.fail('날짜를 골라주세요.'); end if;
+  if d < today then return private.fail('지난 수업은 바꿀 수 없어요.'); end if;
+  if extract(dow from d)::int <> b.weekday or d < b.first_day or d > coalesce(b.last_day, 'infinity'::date) then
+    return private.fail('그날은 이 정규 수업이 있는 날이 아니에요.');
+  end if;
+  if p_mode = 'once' then
+    if d = today and keep then return private.fail('오늘 수업은 이미 시작해서 뺄 수 없어요.'); end if;
+    insert into public.lesson_skips (booking_id, day, memo) values (b.id, d, by_ || ' 뺌') on conflict do nothing;
+    perform private.notify(private.lesson_msg(b.id, '한 번 빼기', by_, to_char(d, 'FMMM/FMDD') || ' 빠짐'));
+    return jsonb_build_object('ok', true, 'done', 'once');
+  elsif p_mode = 'from' then
+    if d = today and keep then d := today + 1; end if;
+    if d <= b.first_day then
+      update public.lesson_bookings set status = '취소', cancelled_at = now(), cancelled_by = by_ where id = b.id;
+    else
+      update public.lesson_bookings set last_day = d - 1, cancelled_by = by_ where id = b.id;
+    end if;
+    perform private.notify(private.lesson_msg(b.id, '정규 끝', by_));
+    return jsonb_build_object('ok', true, 'done', 'from');
+  end if;
+  return private.fail('취소 방법을 골라주세요.');
+end $function$
+;
+CREATE OR REPLACE FUNCTION public.lesson_room_move(p_id bigint, p_mode text, p_on text, p_date text, p_room text, p_start text, p_minutes integer)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  adm boolean := public.is_admin();
+  t public.teachers := private.my_teacher();
+  k timestamp := private.now_kst();
+  today date := k::date;
+  now_min int := extract(hour from k)::int * 60 + extract(minute from k)::int;
+  by_ text := case when adm then '관리자' when t.name = '원장님' then '원장님' else t.name || ' 선생님' end;
+  b public.lesson_bookings;
+  r public.lesson_rooms;
+  d date; o date; cut date;
+  st int := private.to_min(p_start);
+  en int;
+  c text;
+  new_id bigint;
+begin
+  if not private.lesson_allowed(adm, t) then
+    return private.fail(case when t.id is null then '선생님 · 관리자만 할 수 있어요.' else '레슨실 예약은 아직 준비 중이에요. 바꿀 일은 원장님 · 실장님께 말씀해 주세요.' end);
+  end if;
+  select * into b from public.lesson_bookings where id = p_id and status = '확정';
+  if b.id is null then return private.fail('이미 취소됐거나 없는 예약이에요. 새로고침해 주세요.'); end if;
+  if not adm and b.teacher_id is distinct from t.id then return private.fail('내 예약만 옮길 수 있어요.'); end if;
+  select * into r from public.lesson_rooms where name = p_room and active;
+  if r.id is null then return private.fail('레슨실을 골라주세요.'); end if;
+  begin d := p_date::date; exception when others then d := null; end;
+  if d is null then return private.fail('새 날짜를 골라주세요.'); end if;
+  if d < today then return private.fail('지난 날짜로는 옮길 수 없어요.'); end if;
+  if d > today + 365 then return private.fail('새 날짜는 1년 안에서 골라주세요.'); end if;
+  if st is null or st % 10 <> 0 or st >= 1440 then return private.fail('시작 시간은 10분 단위로 골라주세요.'); end if;
+  if p_minutes is null or p_minutes < 10 or p_minutes > 120 or p_minutes % 10 <> 0 then
+    return private.fail('수업 시간은 10분 단위로 10분 ~ 2시간 안에서 골라주세요.');
+  end if;
+  en := st + p_minutes;
+  if en > 1440 then return private.fail('밤 12시를 넘기는 수업은 넣을 수 없어요.'); end if;
+  if d = today and st <= now_min then return private.fail('이미 지난 시간으로는 옮길 수 없어요.'); end if;
+  perform pg_advisory_xact_lock(hashtext('lroom:' || least(b.room_id, r.id)));
+  perform pg_advisory_xact_lock(hashtext('lroom:' || greatest(b.room_id, r.id)));
+  if b.member_id is not null then perform pg_advisory_xact_lock(hashtext('lmember:' || b.member_id)); end if;
+  if b.teacher_id is not null then perform pg_advisory_xact_lock(hashtext('lteacher:' || b.teacher_id)); end if;
+
+  -- 기다리는 사이 다른 사람이 먼저 바꿨으면 그만둠 (같은 수업이 두 번 생기지 않게)
+  if not exists (select 1 from public.lesson_bookings x where x.id = b.id and x.status = '확정' and x.room_id = b.room_id and x.start_min = b.start_min
+                   and x.first_day = b.first_day and x.last_day is not distinct from b.last_day) then
+    return private.fail('방금 다른 사람이 바꿨어요. 새로고침해 주세요.');
+  end if;
+  if b.kind <> '정규' then
+    if b.first_day < today then return private.fail('지난 ' || b.kind || '은 옮길 수 없어요.'); end if;
+    if b.first_day = today and b.start_min <= now_min then return private.fail('이미 시작한 ' || b.kind || '은 옮길 수 없어요.'); end if;
+    c := private.lesson_clash(r.id, b.member_id, b.teacher_id, extract(dow from d)::int, d, d, st, en, b.id);
+    if c is not null then return private.fail('겹치는 예약이 있어요: ' || c); end if;
+    if b.teacher_id is not null and b.kind = '보강' then
+      c := private.teacher_off_hit(b.teacher_id, d, st, en);
+      if c is not null then return private.fail(c); end if;
+    end if;
+    update public.lesson_bookings set room_id = r.id, weekday = extract(dow from d)::int, first_day = d, last_day = d,
+           start_min = st, end_min = en where id = b.id;
+    perform private.notify(private.lesson_msg(b.id, b.kind || ' 옮김', by_, '전 ' || to_char(b.first_day, 'FMMM/FMDD') || ' ' || private.hhmm(b.start_min)));
+    return jsonb_build_object('ok', true, 'id', b.id);
+  end if;
+
+  if p_mode = 'once' then
+    begin o := p_on::date; exception when others then o := null; end;
+    if o is null or extract(dow from o)::int <> b.weekday or o < b.first_day or o > coalesce(b.last_day, 'infinity'::date) then
+      return private.fail('옮길 수업 날짜가 이 정규 수업 날이 아니에요.');
+    end if;
+    if o < today then return private.fail('지난 수업은 옮길 수 없어요.'); end if;
+    if o = today and b.start_min <= now_min then return private.fail('오늘 수업은 이미 시작해서 옮길 수 없어요.'); end if;
+    insert into public.lesson_skips (booking_id, day, memo) values (b.id, o, '보강으로 옮김') on conflict do nothing;
+    if not found then return private.fail('그날 수업은 이미 빼거나 옮겼어요. 새로고침해 주세요.'); end if;
+    c := private.lesson_clash(r.id, b.member_id, b.teacher_id, extract(dow from d)::int, d, d, st, en, null);
+    if c is not null then raise exception using errcode = 'P0001', message = '겹치는 예약이 있어요: ' || c; end if;
+    if b.teacher_id is not null then
+      c := private.teacher_off_hit(b.teacher_id, d, st, en);
+      if c is not null then raise exception using errcode = 'P0001', message = c; end if;
+    end if;
+    insert into public.lesson_bookings (room_id, member_id, student_name, teacher_id, kind, weekday, first_day, last_day,
+                                        start_min, end_min, memo, source, moved_from, created_by)
+    values (r.id, b.member_id, b.student_name, b.teacher_id, '보강', extract(dow from d)::int, d, d, st, en,
+            to_char(o, 'FMMM/FMDD') || ' 정규에서 옮김', b.source, b.id, case when adm then 'admin' else 't' || t.id end)
+    returning id into new_id;
+    if d = o then perform private.lesson_att_follow(b.id, new_id, d); end if;   -- 같은 날 시간만 바꾸면 이미 누른 출석도 따라감
+    perform private.notify(private.lesson_msg(new_id, '보강으로 옮김', by_, to_char(o, 'FMMM/FMDD') || ' 수업 대신'));
+    return jsonb_build_object('ok', true, 'id', new_id);
+  elsif p_mode = 'from' then
+    if b.last_day is not null and b.last_day < d then
+      return private.fail('이 정규 수업은 ' || to_char(b.last_day, 'FMMM/FMDD') || '에 끝나서 그 뒤로는 옮길 수 없어요. 새 예약으로 넣어주세요.');
+    end if;
+    -- 원래 수업은 "이날"(p_on)과 새 첫날 중 빠른 날부터 없앰 (오늘 이미 시작한 수업은 남김)
+    begin o := p_on::date; exception when others then o := null; end;
+    cut := least(coalesce(o, d), d);
+    if cut < today then cut := today; end if;
+    if cut = today and b.start_min <= now_min then cut := today + 1; end if;
+    if cut <= b.first_day then
+      update public.lesson_bookings set status = '취소', cancelled_at = now(), cancelled_by = by_ || ' (시간 바꿈)' where id = b.id;
+    else
+      update public.lesson_bookings set last_day = cut - 1, cancelled_by = by_ || ' (시간 바꿈)'
+       where id = b.id and (last_day is null or last_day >= cut);
+    end if;
+    c := private.lesson_clash(r.id, b.member_id, b.teacher_id, extract(dow from d)::int, d, b.last_day, st, en, b.id);
+    if c is not null then raise exception using errcode = 'P0001', message = '겹치는 예약이 있어요: ' || c; end if;
+    insert into public.lesson_bookings (room_id, member_id, student_name, teacher_id, kind, weekday, first_day, last_day,
+                                        start_min, end_min, memo, source, moved_from, created_by)
+    values (r.id, b.member_id, b.student_name, b.teacher_id, '정규', extract(dow from d)::int, d,
+            case when b.last_day is not null and b.last_day >= d then b.last_day end, st, en, b.memo, b.source, b.id,
+            case when adm then 'admin' else 't' || t.id end)
+    returning id into new_id;
+    perform private.notify(private.lesson_msg(new_id, '시간 바꿈', by_, '전 ' || (array['일','월','화','수','목','금','토'])[b.weekday + 1] || ' ' || private.hhmm(b.start_min)));
+    return jsonb_build_object('ok', true, 'id', new_id);
+  end if;
+  return private.fail('옮기는 방법을 골라주세요.');
+exception when sqlstate 'P0001' then
+  return private.fail(sqlerrm);
+end $function$
+;
+CREATE OR REPLACE FUNCTION public.lesson_room_view(p_from text DEFAULT NULL::text, p_days integer DEFAULT 7)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  adm boolean := public.is_admin();
+  t public.teachers := private.my_teacher();
+  dir boolean;
+  can boolean;
+  today date := private.now_kst()::date;
+  d0 date;
+  n int := least(greatest(coalesce(p_days, 7), 1), 14);
+begin
+  can := private.lesson_allowed(adm, t);
+  if not can and not (t.id is not null and coalesce((select s.lesson_rooms_view from public.settings s where s.id = 1), false)) then
+    return private.fail(case when t.id is null then '선생님 · 관리자만 볼 수 있어요.' else '레슨실 예약은 아직 준비 중이에요.' end);
+  end if;
+  dir := adm or coalesce(t.name = '원장님', false);
+  begin d0 := coalesce(nullif(p_from, '')::date, today); exception when others then d0 := today; end;
+  return jsonb_build_object('ok', true, 'today', today, 'from', d0, 'days', n,
+    'admin', adm, 'director', dir, 'me', t.name,
+    'open', coalesce((select s.lesson_rooms_open from public.settings s where s.id = 1), false),
+    'can_edit', can,
+    'swaps', case when can then private.lesson_swap_list(adm, t) else '[]'::jsonb end,
+    'rooms', (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'name', r.name) order by r.sort, r.id), '[]'::jsonb)
+                from public.lesson_rooms r where r.active),
+    'items', (select coalesce(jsonb_agg(jsonb_build_object(
+                'id', b.id, 'room', r.name, 'kind', b.kind, 'date', g.d,
+                'start', private.hhmm(b.start_min), 'end', private.hhmm(b.end_min), 'st', b.start_min, 'en', b.end_min,
+                'mine', coalesce(t.id is not null and b.teacher_id = t.id, false),
+                'edit', coalesce(can and (adm or (t.id is not null and b.teacher_id = t.id)), false),
+                'name', case when dir or b.teacher_id = t.id then b.student_name end,
+                'member', case when dir or b.teacher_id = t.id then b.member_id end,
+                'teacher', case when dir or b.teacher_id = t.id then tt.name end,
+                'memo', case when dir or b.teacher_id = t.id then b.memo end,
+                'first', b.first_day, 'last', b.last_day, 'source', b.source)
+                order by g.d, r.sort, b.start_min), '[]'::jsonb)
+                from (select gs::date as d from generate_series(d0, d0 + n - 1, interval '1 day') gs) g
+                join public.lesson_bookings b on b.status = '확정' and b.weekday = extract(dow from g.d)::int
+                  and b.first_day <= g.d and coalesce(b.last_day, 'infinity'::date) >= g.d
+                  and not exists (select 1 from public.lesson_skips k where k.booking_id = b.id and k.day = g.d)
+                join public.lesson_rooms r on r.id = b.room_id
+                left join public.teachers tt on tt.id = b.teacher_id),
+    'students', case when not can then '[]'::jsonb else (select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'name', m.name,
+                   'teacher', substring(m.memo from '담당\s*([^\s·,]+)')) order by m.name, m.id), '[]'::jsonb)
+                   from public.members m
+                  where m.status in ('재원', '외부') and m.id <> 'DEMO'
+                    and (adm or private.teaches(t, m.id))) end,
+    -- 정규 레슨실 예약이 없는 재원생 (선생님 = 내 담당만, 관리자 · 원장님 = 전부)
+    'missing', (select coalesce(jsonb_agg(jsonb_build_object('id', x.member_id, 'name', x.name, 'teacher', x.teacher,
+                  'makeup', x.makeup, 'ended', x.ended) order by x.teacher, x.name), '[]'::jsonb)
+                  from private.lesson_missing() x
+                 where dir or (t.id is not null and private.teaches(t, x.member_id))),
+    -- 최근 30일 자동으로 끝난 예약 (관리자 · 원장님만)
+    'auto_ends', case when not dir then '[]'::jsonb else (select coalesce(jsonb_agg(jsonb_build_object('id', e.id, 'at', e.at, 'member', e.member_id,
+                  'name', e.student_name, 'teacher', tt2.name, 'room', e.room, 'kind', e.kind, 'weekday', e.weekday,
+                  'start', private.hhmm(e.start_min), 'end', private.hhmm(e.end_min), 'first', e.first_day,
+                  'action', e.action, 'old_last', e.old_last, 'new_last', e.new_last, 'reason', e.reason,
+                  'status', (select mm.status from public.members mm where mm.id = e.member_id)) order by e.at desc, e.id), '[]'::jsonb)
+                  from (select * from public.lesson_auto_ends where at > now() - interval '30 days' order by at desc limit 200) e
+                  left join public.teachers tt2 on tt2.id = e.teacher_id) end,
+    -- 알림에서 뺀 학생 (관리자 · 원장님만 봄)
+    'skipped', case when not dir then '[]'::jsonb else (select coalesce(jsonb_agg(jsonb_build_object('id', s.member_id, 'name', mm.name,
+                  'teacher', substring(mm.memo from '담당\s*([^\s·,]+)'), 'memo', s.memo, 'status', mm.status) order by mm.name), '[]'::jsonb)
+                  from public.lesson_missing_skip s join public.members mm on mm.id = s.member_id) end);
+end $function$
+;

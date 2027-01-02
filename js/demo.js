@@ -13,7 +13,7 @@
   cfg.lessonRooms = true; // 레슨실 (실제와 같이 선생님은 보기만, 관리자 "선생님 예약 열기"를 누르면 체험에서도 열림)
   cfg.demoImages = true; // 내 폴더 shows the sample report pages even without a (fake) Kakao sign-in
   var KEY = "leesh_demo_db";
-  var VERSION = 43; // bump when the demo defaults change
+  var VERSION = 44; // bump when the demo defaults change
   var demoTg = { bot: null, chats: 0, bookings: false }; // 텔레그램 알림 (체험 모드, 새로고침하면 처음으로)
   var WD = ["일", "월", "화", "수", "목", "금", "토"];
 
@@ -2117,6 +2117,43 @@
       return { ok: true, edit: profEditJson(e), reason_only: !Object.keys(ch).length };
     },
     admin_attendance_ping: function () { return { ok: true }; },
+    // 담당 학생 맨 위: 미결제 학생 (3일 안 레슨) + 받은 바꾸기 요청 (2027-01-02, 체험용 값)
+    teacher_today: function (a, uid) {
+      lrSeed();
+      var t = myTeacher(uid), today = nowKst().today;
+      if (!t) return fail("선생님 연결이 필요해요.");
+      var mine = db.members.filter(function (m) { return m.status === "재원" && teaches(t, m.id); }).slice(0, 3), left = [0, 1, 3], cls = ["오디션반", "입시반", "취미반"], tm = ["18:10", "17:00", "16:30"];
+      return { ok: true, at: new Date().toISOString(), stale: false, swaps: lrSwaps({ t: t, adm: false, dir: false }).filter(function (x) { return x.dir === "in"; }).length,
+        unpaid: mine.map(function (m, i) { return { id: m.id, name: m.name, "class": cls[i], day: addDays(today, left[i]), left: left[i], start: tm[i], paid_in: i === 1 }; }) };
+    },
+    lesson_room_swap: function (a, uid) {
+      lrSeed();
+      var who = lrActor(uid);
+      if (who.err || !(who.adm || who.dir || db.lr.open)) return fail("선생님 · 관리자만 할 수 있어요.");
+      var get = function (id) { return db.lr.bookings.filter(function (x) { return x.id === id && x.status === "확정"; })[0]; }, x = get(a.p_a), y = get(a.p_b);
+      if (!x || !y || x === y) return fail("이미 취소됐거나 없는 예약이에요. 새로고침해 주세요.");
+      if (!who.adm && x.teacher !== who.t.id) return fail("내 수업만 바꿀 수 있어요.");
+      var direct = who.adm || y.teacher === who.t.id, keep = JSON.stringify(db.lr);
+      var r = lrSwapDo(x, a.p_a_day, y, a.p_b_day, a.p_mode);
+      if (r.err) { db.lr = JSON.parse(keep); return fail(r.err); }
+      if (direct) { save(); return { ok: true, done: true, a: r.a, b: r.b, skips: 0 }; }
+      db.lr = JSON.parse(keep); db.lr.swaps = db.lr.swaps || [];
+      db.lr.swaps.push({ id: db.lr.next++, a: x.id, ad: a.p_a_day, b: y.id, bd: a.p_b_day, mode: a.p_mode, from: x.teacher, to: y.teacher, memo: a.p_memo || null, state: "대기" });
+      save();
+      return { ok: true, done: false, request: db.lr.next - 1 };
+    },
+    lesson_swap_decide: function (a, uid) {
+      lrSeed();
+      var who = lrActor(uid), r = (db.lr.swaps || []).filter(function (x) { return x.id === a.p_id && x.state === "대기"; })[0];
+      if (who.err || !r) return fail("이미 처리된 요청이에요.");
+      if (!a.p_yes) { r.state = "거절"; save(); return { ok: true, status: "거절" }; }
+      if (!who.dir && who.t.id !== r.to) return fail("상대 선생님이 수락해야 바뀌어요.");
+      var get = function (id) { return db.lr.bookings.filter(function (x) { return x.id === id && x.status === "확정"; })[0]; }, keep = JSON.stringify(db.lr);
+      var z = get(r.a) && get(r.b) ? lrSwapDo(get(r.a), r.ad, get(r.b), r.bd, r.mode) : { err: "요청한 뒤에 수업 시간이 바뀌었어요. 다시 요청해 주세요." };
+      if (z.err) { db.lr = JSON.parse(keep); return fail(z.err); }
+      r.state = "수락"; save();
+      return { ok: true, status: "수락" };
+    },
     lesson_room_view: function (a, uid) {
       lrSeed();
       var who = lrActor(uid);
@@ -2134,7 +2171,7 @@
         });
       }
       items.sort(function (x, y) { return x.date === y.date ? (x.room === y.room ? x.st - y.st : x.room < y.room ? -1 : 1) : x.date < y.date ? -1 : 1; });
-      return { ok: true, today: today, from: from, days: n, admin: who.adm, director: who.dir, me: who.t ? who.t.name : null, open: !!db.lr.open, can_edit: can,
+      return { ok: true, today: today, from: from, days: n, admin: who.adm, director: who.dir, me: who.t ? who.t.name : null, open: !!db.lr.open, can_edit: can, swaps: can ? lrSwaps(who) : [],
         rooms: LR_ROOMS.map(function (r, i) { return { id: i + 1, name: r }; }), items: items,
         students: !can ? [] : db.members.filter(function (m) { return (m.status === "재원" || m.status === "외부") && (who.adm || teaches(who.t, m.id)); })
           .map(function (m) { var d = /담당\s*([^\s·,]+)/.exec(m.memo || ""); return { id: m.id, name: m.name, teacher: d ? d[1] : null }; }),
@@ -2260,12 +2297,12 @@
       var who = lrActor(uid);
       if (who.err) return fail("선생님 · 관리자만 예약할 수 있어요.");
       if (!(who.adm || who.dir || db.lr.open)) return fail("레슨실 예약은 아직 준비 중이에요.");
-      if (a.p_kind !== "정규" && a.p_kind !== "보강") return fail("정규 수업인지 보강 수업인지 골라주세요.");
+      if (["정규", "보강", "촬영"].indexOf(a.p_kind) < 0) return fail("정규 수업 · 보강 수업 · 촬영 중에 골라주세요.");
       if (LR_ROOMS.indexOf(a.p_room) < 0) return fail("레슨실을 골라주세요.");
-      var m = db.members.filter(function (x) { return x.id === a.p_member; })[0];
+      var shot = a.p_kind === "촬영", m = shot ? { id: null, name: "촬영", status: "재원", memo: "" } : db.members.filter(function (x) { return x.id === a.p_member; })[0];
       if (!m) return fail("학생을 골라주세요.");
       if (m.status !== "재원" && m.status !== "외부") return fail(m.name + " 학생은 지금 " + m.status + " 상태라 예약할 수 없어요.");
-      if (!who.adm && !teaches(who.t, m.id)) return fail("내 담당 학생만 예약할 수 있어요.");
+      if (!shot && !who.adm && !teaches(who.t, m.id)) return fail("내 담당 학생만 예약할 수 있어요.");
       var d = lrDate(a.p_date), today = nowKst().today;
       if (!d) return fail("날짜를 골라주세요.");
       if (d < today) return fail("지난 날짜는 예약할 수 없어요.");
@@ -2277,7 +2314,7 @@
       if (d === today && tm.st <= nowKst().min) return fail("이미 지난 시간은 예약할 수 없어요.");
       if (a.p_memo && a.p_memo.length > 500) return fail("메모는 500자까지예요.");
       var dm = /담당\s*([^\s·,]+)/.exec(m.memo || ""), tt = dm && db.teachers.filter(function (x) { return x.name === dm[1]; })[0];
-      var tid = who.t && teaches(who.t, m.id) ? who.t.id : tt ? tt.id : null;
+      var tid = who.t && (shot || teaches(who.t, m.id)) ? who.t.id : tt ? tt.id : null;
       var c = lrClash(a.p_room, m.id, tid, wdOf(d), d, u, tm.st, tm.en, null, who);
       if (c) return fail("겹치는 예약이 있어요: " + c);
       if (a.p_kind === "보강" && tid) { var oh = lrOffHit(tid, d, tm.st, tm.en); if (oh) return fail(oh); }
@@ -2296,7 +2333,7 @@
       if (!b) return fail("이미 취소됐거나 없는 예약이에요. 새로고침해 주세요.");
       if (!who.adm && !(who.t && b.teacher === who.t.id)) return fail("내 예약만 취소할 수 있어요.");
       var nk = nowKst(), today = nk.today;
-      if (b.kind === "보강") {
+      if (b.kind !== "정규") {
         if (b.first < today) return fail("지난 보강은 취소할 수 없어요.");
         if (b.first === today && b.st <= nk.min) return fail("이미 시작한 보강은 취소할 수 없어요.");
         b.status = "취소"; save(); return { ok: true, done: "all" };
@@ -2333,7 +2370,7 @@
       if (tm.err) return fail(tm.err);
       if (d === now.today && tm.st <= now.min) return fail("이미 지난 시간으로는 옮길 수 없어요.");
       var c, id;
-      if (b.kind === "보강") {
+      if (b.kind !== "정규") {
         if (b.first < now.today) return fail("지난 보강은 옮길 수 없어요.");
         if (b.first === now.today && b.st <= now.min) return fail("이미 시작한 보강은 옮길 수 없어요.");
         c = lrClash(a.p_room, b.member, b.teacher, wdOf(d), d, d, tm.st, tm.en, b.id, who);
@@ -2616,11 +2653,11 @@
   var LR_ROOMS = ["A1", "A2", "A3", "A4"];
   function wdOf(d) { return new Date(d + "T00:00:00Z").getUTCDay(); }
   function lrSeed() {
-    if (db.lr && db.lr.v === 1) return;
+    if (db.lr && db.lr.v === 2) return;
     var base = addDays(nowKst().today, -35);
     function on(w) { var d = base; while (wdOf(d) !== w) d = addDays(d, 1); return d; }
     function tid(n) { return (db.teachers.filter(function (x) { return x.name === n; })[0] || {}).id; }
-    db.lr = { v: 1, next: 1, bookings: [], skips: [] };
+    db.lr = { v: 2, next: 1, open: true, bookings: [], skips: [] };
     // [방, 수강 ID, 이름, 담당, 요일, 시작(분), 길이]
     [["A2", "S002", "이하늘", "안유정", 1, 1090, 50], ["A2", "S004", "정다온", "안유정", 3, 1020, 50], ["A1", "S001", "김시우", "원장님", 2, 900, 50],
      ["A3", null, "박서진", "이수빈", 4, 1140, 50], ["A3", null, "윤하린", "이수빈", 4, 1200, 50], ["A4", null, "최유나", "최홍주", 5, 960, 50],
@@ -2628,6 +2665,12 @@
       db.lr.bookings.push({ id: db.lr.next++, room: r[0], member: r[1], name: r[2], teacher: tid(r[3]), kind: "정규", weekday: r[4], first: on(r[4]), last: null,
         st: r[5], en: r[5] + r[6], status: "확정", memo: null, source: "site" });
     });
+    // 다른 선생님(이수빈)이 안유정 선생님께 보낸 바꾸기 요청 하나
+    (function () {
+      var hy = db.lr.bookings.filter(function (b) { return b.name === "정다온"; })[0], ps = db.lr.bookings.filter(function (b) { return b.name === "박서진"; })[0];
+      var nx = function (b) { var d = addDays(nowKst().today, 7); while (wdOf(d) !== b.weekday) d = addDays(d, 1); return d; };
+      db.lr.swaps = [{ id: db.lr.next++, a: ps.id, ad: nx(ps), b: hy.id, bd: nx(hy), mode: "once", from: ps.teacher, to: hy.teacher, memo: "학생이 그날만 수요일이 된대요. 부탁드려요!", state: "대기" }];
+    })();
     var fri = addDays(nowKst().today, (5 - wdOf(nowKst().today) + 7) % 7);
     db.lr.bookings.push({ id: db.lr.next++, room: "A1", member: "S002", name: "이하늘", teacher: tid("안유정"), kind: "보강", weekday: 5, first: fri, last: fri,
       st: 840, en: 890, status: "확정", memo: "체험 보강", source: "site" });
@@ -2694,6 +2737,32 @@
     return (hit.room === room ? "" : member && hit.member === member ? "이 학생은 " : "이 선생님은 ") + hit.room + " · " + hit.kind + " · "
       + (hit.member === member || (teacher && hit.teacher === teacher) ? hit.name + " · " : "다른 선생님 수업 · ")
       + (hit.kind === "정규" ? "매주 " + WD[hit.weekday] + " " : Number(hit.first.slice(5, 7)) + "/" + Number(hit.first.slice(8)) + " ") + hhmm(hit.st) + "~" + hhmm(hit.en);
+  }
+  // 서로 바꾸기 (체험): 서버 private.lesson_swap_do 와 같은 규칙
+  function lrSwapDo(x, xd, y, yd, mode) {
+    var n = nowKst(), from = { x: { room: x.room, st: x.st }, y: { room: y.room, st: y.st } };
+    function dead(b, d) { return d < n.today || (d === n.today && b.st <= n.min); }
+    if (dead(x, xd) || dead(y, yd)) return { err: "이미 시작했거나 지난 수업은 바꿀 수 없어요." };
+    if (mode === "from" && (x.kind !== "정규" || y.kind !== "정규")) return { err: "계속 바꾸기는 정규 수업끼리만 돼요. 이번 한 번만 바꿔 주세요." };
+    function put(b, d, slot, nd) {
+      var len = b.en - b.st;
+      if (b.kind !== "정규") { b.room = slot.room; b.weekday = wdOf(nd); b.first = b.last = nd; b.st = slot.st; b.en = slot.st + len; return b; }
+      if (mode === "once") db.lr.skips.push({ id: b.id, day: d }); else if (d <= b.first) b.status = "취소"; else b.last = addDays(d, -1);
+      var z = { id: db.lr.next++, room: slot.room, member: b.member, name: b.name, teacher: b.teacher, kind: mode === "once" ? "보강" : "정규", weekday: wdOf(nd), first: nd, last: mode === "once" ? nd : null,
+        st: slot.st, en: slot.st + len, status: "확정", memo: mode === "once" ? "서로 바꿈" : b.memo, source: "site" };
+      db.lr.bookings.push(z); return z;
+    }
+    var p = put(x, xd, from.y, yd), q = put(y, yd, from.x, xd);
+    var c = [p, q].map(function (b) { return lrClash(b.room, b.member, b.teacher, b.weekday, b.first, b.last, b.st, b.en, b.id); }).filter(Boolean)[0];
+    return c ? { err: "바꾸면 겹치는 예약이 있어요: " + c } : { a: p.id, b: q.id };
+  }
+  function lrSwaps(who) {
+    return (db.lr.swaps || []).filter(function (r) { return r.state === "대기" && (who.dir || (who.t && (r.from === who.t.id || r.to === who.t.id))); }).map(function (r) {
+      var nm = function (id) { return (db.teachers.filter(function (x) { return x.id === id; })[0] || {}).name || null; }, me = who.t && who.t.id;
+      var side = function (id, d, see) { var b = db.lr.bookings.filter(function (x) { return x.id === id; })[0] || {}; return { room: b.room, day: d, start: hhmm(b.st), end: hhmm(b.en), name: see ? b.name : null }; };
+      return { id: r.id, mode: r.mode, memo: r.memo, dir: r.to === me ? "in" : r.from === me ? "out" : "all", from: nm(r.from), to: who.dir || r.to === me ? nm(r.to) : null,
+        a: side(r.a, r.ad, who.dir || r.from === me), b: side(r.b, r.bd, who.dir || r.to === me) };
+    });
   }
   function lrTime(p_start, p_minutes) {
     var st = toMin(p_start), n = Number(p_minutes);

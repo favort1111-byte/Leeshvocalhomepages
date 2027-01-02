@@ -24,13 +24,13 @@ insert into bad(kind, info) select 'baseline_clash', pg_temp.clashes() where pg_
 do $$
 declare
   i int; adm boolean; tid int; tt public.teachers; op text; r jsonb; b public.lesson_bookings; nb public.lesson_bookings;
-  m text; d date; o date; st int; mins int; room text; k timestamp; today date; nowm int; t0 timestamptz; c jsonb; kind text; base date;
+  m text; b2 public.lesson_bookings; o2 date; n0 int; md text; d date; o date; st int; mins int; room text; k timestamp; today date; nowm int; t0 timestamptz; c jsonb; kind text; base date;
 begin
   for i in 1..__N__ loop
     k := private.now_kst(); today := k::date; nowm := extract(hour from k)::int * 60 + extract(minute from k)::int;
     if random() < 0.3 then adm := true; tid := null; tt := null; perform pg_temp.as_admin();
     else adm := false; tid := (array[1,3,5,6,7,8])[1 + floor(random() * 6)::int]; select * into tt from public.teachers where id = tid; perform pg_temp.as_t(tid); end if;
-    op := (array['book','book','book','book','once','from','all','mvonce','mvfrom','mvonce'])[1 + floor(random() * 10)::int];
+    op := (array['book','book','book','book','once','from','all','mvonce','mvfrom','mvonce','swap','swap','swap','swap','shoot'])[1 + floor(random() * 15)::int];
     room := 'A' || (1 + floor(random() * 4))::int;
     d := today + (floor(random() * 75) - 5)::int;
     st := floor(random() * 144)::int * 10;
@@ -38,7 +38,29 @@ begin
     mins := (1 + floor(random() * 13))::int * 10;                                  -- 10~130분 (130은 막혀야 함)
     begin
       t0 := clock_timestamp();
-      if op = 'book' then
+      if op = 'shoot' then      -- 촬영 (2027-01-02): 학생 없이 방만
+        r := public.lesson_room_book(room, null, '촬영', d::text, private.hhmm(st), mins, null, '릴스');
+        insert into lg(op, who, ok, msg, ms) values (op, case when adm then 'admin' else 't' end, (r->>'ok')::boolean, r->>'error', extract(epoch from clock_timestamp() - t0) * 1000);
+      elsif op = 'swap' then    -- 서로 바꾸기 (2027-01-02): 내 것끼리 · 관리자 = 바로, 다른 선생님 것 = 요청 → 상대가 수락
+        select * into b from public.lesson_bookings where status = '확정' and (adm or teacher_id = tid) and coalesce(last_day, 'infinity'::date) >= today order by random() limit 1;
+        select * into b2 from public.lesson_bookings where status = '확정' and id <> b.id and coalesce(last_day, 'infinity'::date) >= today and (i % 2 = 0 or teacher_id = b.teacher_id) order by random() limit 1;
+        base := greatest(b.first_day, today); o := base + ((b.weekday - extract(dow from base)::int + 7) % 7) + 7 * floor(random() * 3)::int; if b.kind <> '정규' then o := b.first_day; end if;
+        base := greatest(b2.first_day, today); o2 := base + ((b2.weekday - extract(dow from base)::int + 7) % 7) + 7 * floor(random() * 3)::int; if b2.kind <> '정규' then o2 := b2.first_day; end if;
+        md := case when random() < 0.6 then 'once' else 'from' end;
+        if md = 'from' and random() < 0.9 then o2 := date_trunc('week', o)::date + (b2.weekday + 6) % 7; end if;
+        select count(*) into n0 from pg_temp.occ() oo where oo.d between today and today + 100;
+        r := public.lesson_room_swap(b.id, o::text, b2.id, o2::text, md);
+        if (r->>'ok')::boolean and not (r->>'done')::boolean then
+          if b2.teacher_id = b.teacher_id or adm then insert into bad(kind, info) values ('swap_request_wrong', r); end if;
+          if (select count(*) from public.lesson_bookings x where x.id in (b.id, b2.id) and x.status = '확정' and x.start_min in (b.start_min, b2.start_min)) <> 2 then insert into bad(kind, info) values ('swap_changed_before_accept', r); end if;
+          op := 'swapreq'; perform pg_temp.as_t(b2.teacher_id); r := public.lesson_swap_decide((r->>'request')::bigint, true);
+        elsif (r->>'ok')::boolean and not adm and b2.teacher_id is distinct from tid then insert into bad(kind, info) values ('swap_without_consent', r); end if;
+        insert into lg(op, who, ok, msg, ms) values (op || '_' || md, case when adm then 'admin' else 't' end, (r->>'ok')::boolean, r->>'error', extract(epoch from clock_timestamp() - t0) * 1000);
+        if (r->>'ok')::boolean and md = 'once' and n0 <> (select count(*) from pg_temp.occ() oo where oo.d between today and today + 100) then
+          insert into bad(kind, info) values ('swap_count', jsonb_build_object('a', to_jsonb(b), 'o', o, 'b', to_jsonb(b2), 'o2', o2, 'md', md)); end if;
+        if (r->>'ok')::boolean and ((select (x.start_min, x.room_id)::text from public.lesson_bookings x where x.id = (r->>'a')::bigint) <> (b2.start_min, b2.room_id)::text
+             or (select (x.start_min, x.room_id)::text from public.lesson_bookings x where x.id = (r->>'b')::bigint) <> (b.start_min, b.room_id)::text) then insert into bad(kind, info) values ('swap_place', r); end if;
+      elsif op = 'book' then
         if adm or random() < 0.15 then
           select id into m from public.members where status in ('재원','외부') and id <> 'DEMO' order by random() limit 1;
         else
@@ -60,7 +82,7 @@ begin
          order by (not adm and random() < 0.6 and teacher_id = tid) desc, (coalesce(last_day, 'infinity'::date) >= today) desc, random() limit 1;
         base := greatest(b.first_day, today - 7);
         o := base + ((b.weekday - extract(dow from base)::int + 7) % 7) + 7 * floor(random() * 6)::int;
-        if b.kind = '보강' then o := b.first_day; end if;
+        if b.kind <> '정규' then o := b.first_day; end if;
         if op in ('once','from','all') then
           r := public.lesson_room_cancel(b.id, op, o::text);
         else

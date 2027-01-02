@@ -183,6 +183,14 @@
       lr.addEventListener("click", lessonPage);
       side.appendChild(lr);
     }
+    // 학원 메시지 (2027-01-02): 담당 학생 맨 위 자리는 미결제 학생에게 내주고 머리 메뉴로. 새 메시지는 빨간 숫자
+    var mb = button("✉ 학원 메시지", "sys-link");
+    mb.addEventListener("click", messagesPage);
+    side.appendChild(mb);
+    LeeshAPI.rpc("teacher_messages", {}).then(function (r) {
+      var n = r && r.ok ? (r.items || []).filter(function (x) { return !x.read; }).length : 0;
+      if (n) mb.appendChild(el("span", "tch__badge", String(n)));
+    }, function () {});
     var out = button("로그아웃", "sys-link");
     out.addEventListener("click", signOut);
     side.appendChild(out);
@@ -269,12 +277,51 @@
     });
   }
 
+  function messagesPage() {
+    clear();
+    app.appendChild(header("학원(원장님 · 실장님)과 주고받는 메시지"));
+    var back = button("← 담당 학생", "sys-link tch__back");
+    back.addEventListener("click", list);
+    app.appendChild(back);
+    var holder = el("div");
+    app.appendChild(holder);
+    messages(holder, true);
+  }
+  /* 담당 학생 맨 위 (2027-01-02 선생님 의견): 미결제 학생(다음 레슨이 오늘 ~ 3일 뒤일 때만) + 나에게 온 시간 바꾸기 요청.
+     결제 상태는 학생관리 시트 값(5분마다 옴), 금액 · 결제수단은 서버가 안 줌 */
+  function todayBox(holder) {
+    LeeshAPI.rpc("teacher_today", {}).then(function (r) {
+      holder.textContent = "";
+      if (!r || !r.ok) return;
+      if (r.swaps && window.LeeshLessonRoom) {
+        var sw = button("🔁 레슨 시간을 바꾸자는 요청이 " + r.swaps + "개 있어요 · 보러 가기", "tch__swapnote");
+        sw.addEventListener("click", lessonPage);
+        holder.appendChild(sw);
+      }
+      var box = el("section", "tch__unpaid");
+      box.appendChild(el("h3", "tch__unpaid-h", "💳 미결제 학생" + (r.unpaid.length ? " " + r.unpaid.length + "명" : "")));
+      if (r.stale) box.appendChild(el("p", "sys-note", "⚠️ 결제 자료가 오래돼서 지금과 다를 수 있어요."));
+      if (!r.unpaid.length) box.appendChild(el("p", "sys-note", "3일 안에 레슨이 있는 미결제 학생이 없어요."));
+      var ul = el("ul", "tch__unpaid-list");
+      r.unpaid.forEach(function (x) {
+        var li = el("li", x.left === 0 ? "is-today" : ""), b = button("", "tch__unpaid-row");
+        b.appendChild(el("b", null, x.name + (x["class"] ? "(" + x["class"] + ")" : "")));
+        b.appendChild(el("span", null, " - " + (x.left === 0 ? "오늘 레슨" : "레슨 " + x.left + "일 전") + " 미결제"));
+        b.appendChild(el("small", null, dayLabel(x.day) + " " + x.start + (x.paid_in ? " · 입금 확인 중" : "")));
+        b.addEventListener("click", function () { open(x.id); });
+        li.appendChild(b); ul.appendChild(li);
+      });
+      if (r.unpaid.length) box.appendChild(ul);
+      holder.appendChild(box);
+    }, function () {});
+  }
+
   function list() {
     clear();
     app.appendChild(header("담당 학생 " + students.length + "명 · 학생을 누르면 레슨 일지를 써요."));
-    var msgHolder = el("div");
-    app.appendChild(msgHolder);
-    messages(msgHolder);
+    var topHolder = el("div");
+    app.appendChild(topHolder);
+    todayBox(topHolder);
     if (!students.length) {
       app.appendChild(el("p", "book__empty", "담당 학생이 아직 없어요. 수강생 메모의 \"담당 " + me + "\"으로 나눠져요. 원장님께 말씀해주세요."));
       return;

@@ -65,6 +65,8 @@
     miss.hidden = true;
     var autoBox = el("details", "lr__auto");
     autoBox.hidden = true;
+    var swapBox = el("div", "lr__swaps");
+    swapBox.hidden = true;
     var nav = el("div", "lr__nav");
     var prev = btn("◀ 지난주", "sys-btn sys-btn--ghost lr__step");
     var week = el("b", "lr__week-label");
@@ -77,18 +79,19 @@
     var mDay = btn("하루 보기", "lr__mode"), mWeek = btn("주간 표", "lr__mode"), mFree = btn("⏰ 빈 시간", "lr__mode");
     modes.appendChild(mDay); modes.appendChild(mWeek); modes.appendChild(mFree);
     var add = btn("+ 새 예약", "sys-btn lr__add");
+    var shoot = btn("🎬 촬영 예약", "sys-btn sys-btn--ghost lr__shootbtn"); // 릴스 등 촬영 (2027-01-02): 학생 없이 방만
     // 관리자 · 원장님: 선생님 고르기 (고른 선생님 수업만 진하게, 나머지는 흐리게 — 빈 시간 계산은 그대로)
     var who_ = el("select", "lr__tfilter");
     who_.setAttribute("aria-label", "선생님 고르기");
     who_.hidden = true;
     who_.addEventListener("change", function () { st.tf = who_.value; drawDays(); if (st.mode === "day") drawDay(); else drawWeek(); });
-    [prev, week, next, today, pick, modes, who_, add].forEach(function (n) { nav.appendChild(n); });
+    [prev, week, next, today, pick, modes, who_, add, shoot].forEach(function (n) { nav.appendChild(n); });
     var days = el("div", "lr__days");
     var panel = el("div", "lr__panel");
     panel.hidden = true;
     var body = el("div", "lr__body");
     var toast = el("p", "sys-msg lr__toast");
-    [note, miss, autoBox, nav, days, toast, panel, body].forEach(function (n) { box.appendChild(n); });
+    [swapBox, note, miss, autoBox, nav, days, toast, panel, body].forEach(function (n) { box.appendChild(n); });
 
     function load() {
       body.textContent = "";
@@ -99,11 +102,13 @@
         st.data = d;
         st.can = d.can_edit !== false;
         if (st.day < st.from || st.day > addDays(st.from, 6)) st.day = st.from;
+        drawSwaps(d);
         drawNote(d);
         drawMiss(d);
         drawAuto(d);
         drawFilter(d);
         add.hidden = !st.can;
+        shoot.hidden = !st.can;
         week.textContent = md(st.from) + " ~ " + md(addDays(st.from, 6));
         pick.value = st.day;
         mDay.classList.toggle("is-on", st.mode === "day");
@@ -114,6 +119,42 @@
         who_.hidden = !d.director || st.mode === "free";
         drawDays();
         if (st.mode === "day") drawDay(); else if (st.mode === "week") drawWeek(); else loadFree();
+      });
+    }
+    // 🔁 서로 바꾸기 요청 (2027-01-02): 받은 것 = 수락 · 거절, 보낸 것 = 기다리는 중 · 취소, 관리자 · 원장님 = 모두
+    function slotText(x) { return md(x.day) + " " + x.start + "~" + x.end + " " + x.room + (x.name ? " " + x.name : ""); }
+    function drawSwaps(d) {
+      var list = d.swaps || [];
+      swapBox.textContent = "";
+      swapBox.hidden = !list.length;
+      if (!list.length) return;
+      swapBox.appendChild(el("b", null, "🔁 레슨 시간 바꾸기 요청 " + list.length + "개"));
+      list.forEach(function (r) {
+        var c = el("div", "lr__swap" + (r.dir === "out" ? " is-out" : "")), once = r.mode === "once" ? "이번 한 번만" : "앞으로 계속";
+        if (r.dir === "out") c.appendChild(el("p", null, "내가 보낸 요청 · " + once + " · 상대 선생님의 수락을 기다리고 있어요."));
+        else c.appendChild(el("p", null, tname(r.from) + (r.dir === "all" && r.to ? " → " + tname(r.to) : "") + "의 요청 · " + once));
+        var mineFirst = r.dir === "in" ? [r.b, r.a] : [r.a, r.b];
+        c.appendChild(el("p", "lr__swap-slots", slotText(mineFirst[0]) + "  ↔  " + slotText(mineFirst[1]) + (r.dir === "in" ? " (" + tname(r.from) + " 수업)" : "")));
+        if (r.memo) c.appendChild(el("p", "sys-note", "💬 " + r.memo));
+        var row = el("div", "lr__acts"), m = el("p", "sys-msg");
+        function decide(yes, ok) {
+          row.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
+          say(m, "처리하는 중…");
+          call("lesson_swap_decide", { p_id: r.id, p_yes: yes }).then(function (x) {
+            if (!x || !x.ok) { row.querySelectorAll("button").forEach(function (b) { b.disabled = false; }); say(m, (x && x.error) || "하지 못했어요.", "error"); return; }
+            done(ok);
+          });
+        }
+        if (r.dir !== "out" || d.director) {
+          var yes = btn("수락 · 서로 바꾸기");
+          arm(yes, "한 번 더 누르면 바로 바뀌어요", function () { decide(true, "서로 바꿨어요."); });
+          row.appendChild(yes);
+        }
+        var no = btn(r.dir === "out" ? "요청 취소" : "거절", "sys-link lr__danger");
+        arm(no, r.dir === "out" ? "한 번 더 누르면 취소돼요" : "한 번 더 누르면 거절해요", function () { decide(false, r.dir === "out" ? "요청을 취소했어요." : "요청을 거절했어요. 수업은 그대로예요."); });
+        row.appendChild(no);
+        c.appendChild(row); c.appendChild(m);
+        swapBox.appendChild(c);
       });
     }
     // 맨 위 안내: 선생님은 보기만(예약 시작 전) / 관리자는 열기 · 닫기 스위치
@@ -258,7 +299,7 @@
         })(addDays(st.from, i));
       }
     }
-    function who(it) { return it.name || (it.teacher ? it.teacher + " 선생님" : "예약됨"); }
+    function who(it) { return it.kind === "촬영" ? "🎬 촬영" : it.name || (it.teacher ? it.teacher + " 선생님" : "예약됨"); }
     function drawDay() {
       body.textContent = "";
       var rooms = st.data.rooms || [], list = itemsOn(st.day);
@@ -287,7 +328,7 @@
         });
         list.filter(function (i) { return i.room === r.name; }).forEach(function (it) {
           first = first == null ? it.st : Math.min(first, it.st);
-          var b = btn("", "lr__blk lr__blk--" + (it.kind === "정규" ? "reg" : "once") + (it.edit || mine(it) ? " is-mine" : " is-other") + (dim(it) ? " is-dim" : ""));
+          var b = btn("", "lr__blk lr__blk--" + (it.kind === "정규" ? "reg" : it.kind === "촬영" ? "shoot" : "once") + (it.edit || mine(it) ? " is-mine" : " is-other") + (dim(it) ? " is-dim" : ""));
           b.style.top = it.st / 10 * ROW + "px";
           b.style.height = Math.max(ROW, (it.en - it.st) / 10 * ROW) - 2 + "px";
           b.appendChild(el("b", null, it.start + "~" + it.end));
@@ -376,7 +417,7 @@
               return;
             }
             var it = x.it, my = it.edit || mine(it);
-            var b = btn(it.start + "~" + it.end + " · " + (st.data.director && it.teacher ? it.teacher + " · " : "") + who(it) + (it.kind === "보강" ? " (보강)" : ""), "lr__wkitem" + (my && !st.data.director ? " is-mine" : "") + (!st.data.director && !my ? " is-other" : "") + (it.kind === "보강" ? " is-once" : "") + (dim(it) ? " is-dim" : ""));
+            var b = btn(it.start + "~" + it.end + " · " + (st.data.director && it.teacher ? it.teacher + " · " : "") + who(it) + (it.kind === "보강" ? " (보강)" : ""), "lr__wkitem" + (my && !st.data.director ? " is-mine" : "") + (!st.data.director && !my ? " is-other" : "") + (it.kind === "보강" ? " is-once" : it.kind === "촬영" ? " is-shoot" : "") + (dim(it) ? " is-dim" : ""));
             b.addEventListener("click", function () { openDetail(it); });
             td.appendChild(b);
           });
@@ -391,14 +432,14 @@
 
     // 관리자 · 원장님: 이번 주 한눈에 (전체 · 정규 · 보강 · 선생님별 · 방별)
     function weekSum() {
-      var items = st.data.items || [], by = {}, room = {}, reg = 0;
+      var items = st.data.items || [], by = {}, room = {}, reg = 0, shots = items.filter(function (i) { return i.kind === "촬영"; }).length;
       items.forEach(function (i) {
         if (i.kind === "정규") reg++;
-        var k = i.teacher || "(선생님 없음)"; by[k] = (by[k] || 0) + 1;
+        var k = i.teacher || (i.kind === "촬영" ? "🎬 촬영 (학원)" : "(선생님 없음)"); by[k] = (by[k] || 0) + 1;
         room[i.room] = (room[i.room] || 0) + 1;
       });
       var box = el("div", "lr__sum");
-      box.appendChild(el("b", null, "이번 주 수업 " + items.length + "건 · 정규 " + reg + " · 보강 " + (items.length - reg)));
+      box.appendChild(el("b", null, "이번 주 수업 " + (items.length - shots) + "건 · 정규 " + reg + " · 보강 " + (items.length - reg - shots) + (shots ? " · 🎬 촬영 " + shots : "")));
       var t = el("div", "lr__sum-row");
       Object.keys(by).sort(function (a, b) { return by[b] - by[a]; }).forEach(function (n) {
         var c = btn(n + " " + by[n], "lr__sum-chip" + (st.tf === n ? " is-on" : ""));
@@ -415,7 +456,7 @@
     function myTable() {
       var my = (st.data.items || []).filter(mine).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.st - b.st; });
       var box = el("div", "lr__sum lr__my");
-      box.appendChild(el("b", null, "📌 이번 주 내 수업 " + my.length + "건"));
+      box.appendChild(el("b", null, "📌 이번 주 내 수업 " + my.filter(function (i) { return i.kind !== "촬영"; }).length + "건"));
       if (!my.length) { box.appendChild(el("span", "sys-note", "이번 주에 잡힌 내 수업이 없어요.")); return box; }
       var wrap = el("div", "lr__mywrap"), t = el("table", "lr__mytbl"), h = el("tr");
       ["날짜", "시간", "방", "학생", "구분"].forEach(function (x) { h.appendChild(el("th", null, x)); });
@@ -423,7 +464,7 @@
       var tb = el("tbody");
       my.forEach(function (it) {
         var tr = el("tr", it.date < st.data.today ? "is-past" : it.date === st.data.today ? "is-today" : "");
-        [md(it.date), it.start + "~" + it.end, it.room, it.name || "", it.kind].forEach(function (x) { tr.appendChild(el("td", null, x)); });
+        [md(it.date), it.start + "~" + it.end, it.room, who(it), it.kind].forEach(function (x) { tr.appendChild(el("td", null, x)); });
         tr.addEventListener("click", function () { openDetail(it); });
         tb.appendChild(tr);
       });
@@ -680,11 +721,11 @@
     // 새 예약
     function openForm(pre) {
       pre = pre || {};
-      show("새 예약");
-      var kind = "정규";
+      show(pre.kind === "촬영" ? "🎬 촬영 예약" : "새 예약");
+      var kind = pre.kind || "정규";
       var kinds = el("div", "lr__kinds");
-      var kReg = btn("정규 수업 (매주)", "lr__kind is-on"), kOnce = btn("보강 수업 (한 번)", "lr__kind");
-      kinds.appendChild(kReg); kinds.appendChild(kOnce);
+      var kReg = btn("정규 수업 (매주)", "lr__kind is-on"), kOnce = btn("보강 수업 (한 번)", "lr__kind"), kShoot = btn("🎬 촬영 (한 번)", "lr__kind");
+      kinds.appendChild(kReg); kinds.appendChild(kOnce); kinds.appendChild(kShoot);
       panel.appendChild(kinds);
       var stu = studentSelect(pre.member);
       var date = el("input"); date.type = "date"; date.min = st.data.today; date.value = (pre.date || st.day) < st.data.today ? st.data.today : (pre.date || st.day);
@@ -695,7 +736,8 @@
       var until = el("input"); until.type = "date";
       var memo = el("input"); memo.maxLength = 500; memo.placeholder = "예) 입시반 · 다음 달부터 화요일로";
       var grid = el("div", "lr__fgrid");
-      grid.appendChild(field("학생", stu));
+      var sField = field("학생", stu);
+      grid.appendChild(sField);
       grid.appendChild(field("레슨실", room));
       var dField = field("첫 수업 날짜", date, dHint);
       grid.appendChild(dField);
@@ -705,30 +747,35 @@
       grid.appendChild(uField);
       grid.appendChild(field("메모 (선택)", memo));
       panel.appendChild(grid);
+      var shootNote = el("p", "sys-note", "릴스 등 촬영할 때 방만 잡는 칸이에요. 학생 회차 · 출석 · 급여에는 들어가지 않아요. 한 번에 2시간까지, 더 필요하면 이어서 한 번 더 예약하세요.");
+      panel.appendChild(shootNote);
       function hint() {
-        dField.querySelector("span").textContent = kind === "정규" ? "첫 수업 날짜" : "보강 날짜";
+        kReg.classList.toggle("is-on", kind === "정규"); kOnce.classList.toggle("is-on", kind === "보강"); kShoot.classList.toggle("is-on", kind === "촬영");
+        sField.hidden = kind === "촬영"; shootNote.hidden = kind !== "촬영";
+        memo.placeholder = kind === "촬영" ? "예) 릴스 촬영 · 누가" : "예) 입시반 · 다음 달부터 화요일로";
+        dField.querySelector("span").textContent = kind === "정규" ? "첫 수업 날짜" : kind + " 날짜";
         dHint.textContent = date.value ? (kind === "정규" ? "매주 " + WD[wdOf(date.value)] + "요일 · " + md(date.value) + "부터" : md(date.value) + " 한 번") : "";
         uField.hidden = kind !== "정규";
       }
       date.addEventListener("change", hint);
-      [[kReg, "정규"], [kOnce, "보강"]].forEach(function (p) {
-        p[0].addEventListener("click", function () { kind = p[1]; kReg.classList.toggle("is-on", kind === "정규"); kOnce.classList.toggle("is-on", kind === "보강"); hint(); });
+      [[kReg, "정규"], [kOnce, "보강"], [kShoot, "촬영"]].forEach(function (p) {
+        p[0].addEventListener("click", function () { kind = p[1]; hint(); });
       });
       hint();
       var go = btn("예약하기");
       var m = el("p", "sys-msg");
       go.addEventListener("click", function () {
-        if (!stu.value) { say(m, "학생을 골라주세요.", "error"); return; }
+        if (kind !== "촬영" && !stu.value) { say(m, "학생을 골라주세요.", "error"); return; }
         if (!date.value) { say(m, "날짜를 골라주세요.", "error"); return; }
         go.disabled = true;
         say(m, "예약하는 중…");
-        call("lesson_room_book", { p_room: room.value, p_member: stu.value, p_kind: kind, p_date: date.value, p_start: time.value(),
+        call("lesson_room_book", { p_room: room.value, p_member: kind === "촬영" ? null : stu.value, p_kind: kind, p_date: date.value, p_start: time.value(),
           p_minutes: Number(mins.value), p_until: kind === "정규" && until.value ? until.value : null, p_memo: memo.value.trim() || null }).then(function (r) {
           go.disabled = false;
           if (!r || !r.ok) { say(m, (r && r.error) || "예약하지 못했어요.", "error"); return; }
           if (date.value < st.from || date.value > addDays(st.from, 6)) st.from = monday(date.value);
           st.day = date.value;
-          done("예약했어요 · " + (stu.selectedOptions[0] || {}).textContent + " · " + room.value + " · " + (kind === "정규" ? "매주 " + WD[wdOf(date.value)] + " " : md(date.value) + " ") + time.value());
+          done("예약했어요 · " + (kind === "촬영" ? "🎬 촬영" : (stu.selectedOptions[0] || {}).textContent) + " · " + room.value + " · " + (kind === "정규" ? "매주 " + WD[wdOf(date.value)] + " " : md(date.value) + " ") + time.value());
         });
       });
       panel.appendChild(go);
@@ -737,14 +784,22 @@
 
     // 예약 자세히 + 빼기 · 옮기기 · 취소
     function openDetail(it) {
-      show((it.kind === "정규" ? "정규 수업" : "보강 수업") + " · " + who(it));
+      show(it.kind === "촬영" ? "🎬 촬영" : (it.kind === "정규" ? "정규 수업" : "보강 수업") + " · " + who(it));
       var info = el("div", "lr__info");
       info.appendChild(el("p", null, it.room + "번방 · " + (it.kind === "정규" ? "매주 " + WD[wdOf(it.first)] + " " : md(it.date) + " ") + it.start + "~" + it.end));
       if (it.kind === "정규") info.appendChild(el("p", "sys-note", md(it.first) + "부터 · " + (it.last ? md(it.last) + "까지" : "퇴원 · 휴원할 때까지") + " · 지금 고른 날 " + md(it.date)));
-      if (it.teacher) info.appendChild(el("p", "sys-note", "담당 " + it.teacher + " 선생님"));
+      if (it.teacher) info.appendChild(el("p", "sys-note", (it.kind === "촬영" ? "예약한 사람 " : "담당 ") + it.teacher + (it.teacher === "원장님" ? "" : " 선생님")));
       if (it.memo) info.appendChild(el("p", "sys-note", "메모 · " + it.memo));
       if (it.source && it.source !== "site") info.appendChild(el("p", "sys-note", it.source === "sheet" ? "시트에서 옮겨 온 예약" : "시뮬레이션 예약"));
       panel.appendChild(info);
+      if (!it.edit && st.can && !over(it) && it.kind !== "촬영") {
+        // 다른 선생님 수업: 내 수업과 바꾸자고 요청
+        panel.appendChild(el("p", "sys-note", "다른 선생님 수업이에요. 이 시간이 필요하면 내 수업과 바꾸자고 요청할 수 있어요."));
+        var ask = btn("🔁 내 수업과 바꾸기 요청", "sys-btn sys-btn--ghost");
+        ask.addEventListener("click", function () { swapForm(null, it); });
+        panel.appendChild(ask);
+        return;
+      }
       if (!it.edit) { panel.appendChild(el("p", "sys-note", !st.can && it.mine ? "지금은 보기만 할 수 있어요. 바꿀 일은 원장님 · 실장님께 말씀해 주세요." : "다른 선생님 수업이에요 (보기만).")); return; }
       var nowMin = nowMinKst();
       var past = it.date < st.data.today, started = it.first < st.data.today;
@@ -760,8 +815,8 @@
         var endNow = btn("오늘부터 이 정규 수업 끝내기", "sys-link lr__danger");
         arm(endNow, "한 번 더 누르면 오늘부터 안 열려요 (지난 수업은 남아요)", function () { run("lesson_room_cancel", { p_id: it.id, p_mode: "all" }, function (r) { return (r.last ? md(r.last) + "까지로" : "") + " 정규 수업을 끝냈어요. 지난 수업 기록은 남아 있어요."; }); });
         acts.appendChild(endNow);
-      } else if (it.kind === "보강" && (past || begun)) {
-        panel.appendChild(el("p", "sys-note", past ? "지난 보강이라 바꿀 수 없어요." : "이미 시작한 보강이라 바꿀 수 없어요."));
+      } else if (it.kind !== "정규" && (past || begun)) {
+        panel.appendChild(el("p", "sys-note", past ? "지난 " + it.kind + "이라 바꿀 수 없어요." : "이미 시작한 " + it.kind + "이라 바꿀 수 없어요."));
       } else if (it.kind === "정규" && begun) {
         panel.appendChild(el("p", "sys-note", "오늘 수업은 이미 시작해서 빼거나 옮길 수 없어요 (기록으로 남아요). 다음 수업부터는 바꿀 수 있어요."));
         var fromB = btn("다음 수업부터 시간 바꾸기 (정규 변경)", "sys-btn sys-btn--ghost");
@@ -770,6 +825,7 @@
         arm(endB, "한 번 더 누르면 다음 수업부터 안 열려요 (오늘 수업은 남아요)", function () { run("lesson_room_cancel", { p_id: it.id, p_mode: "from", p_on: it.date }, "오늘 수업까지 하고 정규 수업을 끝냈어요."); });
         acts.appendChild(fromB); acts.appendChild(endB);
       } else if (it.kind === "정규") {
+        acts.appendChild(quickBtn(it)); acts.appendChild(swapBtn(it));
         var skip = btn(md(it.date) + " 한 번만 빼기", "sys-btn sys-btn--ghost");
         arm(skip, "한 번 더 누르면 " + md(it.date) + " 수업만 빠져요", function () { run("lesson_room_cancel", { p_id: it.id, p_mode: "once", p_on: it.date }, md(it.date) + " 수업을 뺐어요. 그 시간은 다른 예약에 열려요."); });
         var once = btn(md(it.date) + " 한 번만 다른 시간으로 (보강)", "sys-btn sys-btn--ghost");
@@ -784,19 +840,127 @@
         });
         [skip, once, from, end, all].forEach(function (b) { acts.appendChild(b); });
       } else {
+        acts.appendChild(quickBtn(it)); acts.appendChild(swapBtn(it));
         var mv = btn("날짜 · 시간 바꾸기", "sys-btn sys-btn--ghost");
         mv.addEventListener("click", function () { moveForm(it, "once"); });
-        var cx = btn("보강 취소", "sys-link lr__danger");
-        arm(cx, "한 번 더 누르면 취소돼요", function () { run("lesson_room_cancel", { p_id: it.id, p_mode: "all" }, "보강 수업을 취소했어요."); });
+        var cx = btn(it.kind + " 취소", "sys-link lr__danger");
+        arm(cx, "한 번 더 누르면 취소돼요", function () { run("lesson_room_cancel", { p_id: it.id, p_mode: "all" }, (it.kind === "촬영" ? "촬영 예약을" : "보강 수업을") + " 취소했어요."); });
         acts.appendChild(mv); acts.appendChild(cx);
       }
       panel.appendChild(acts);
       panel.appendChild(m);
     }
+    function over(it) { return it.date < st.data.today || (it.date === st.data.today && it.st <= nowMinKst()); }
+    function quickBtn(it) {
+      var b = btn("⏱ 이날 시간만 바꾸기", "sys-btn");
+      b.addEventListener("click", function () { quickForm(it); });
+      return b;
+    }
+    function swapBtn(it) {
+      var b = btn("🔁 다른 수업과 서로 바꾸기", "sys-btn");
+      b.addEventListener("click", function () { swapForm(it, null); });
+      return b;
+    }
+    // ⏱ 그날 안에서 시간만 바로 바꾸기 (2027-01-02): 시간을 고르면 그때 비어 있는 방을 보여 주고, 지금 방이 차 있으면 빈 방으로
+    function quickForm(it) {
+      show(md(it.date) + " 시간만 바꾸기 · " + who(it));
+      panel.appendChild(el("p", "sys-note", "지금 " + it.start + "~" + it.end + " · " + it.room + "번방. 이날만 바뀌고" + (it.kind === "정규" ? " 다음 주부터는 원래 시간 그대로예요." : " 날짜는 그대로예요.")));
+      var time = timeSelects(it.st), len = it.en - it.st, room = it.room, rooms = el("div", "lr__rooms"), m = el("p", "sys-msg"), go = btn("바로 바꾸기");
+      panel.appendChild(field("새 시작 시간", time.node));
+      panel.appendChild(rooms); panel.appendChild(go); panel.appendChild(m);
+      function start() { var v = time.value().split(":"); return Number(v[0]) * 60 + Number(v[1]); }
+      function draw(keep) {
+        var s0 = start(), busy = {};
+        itemsOn(it.date).forEach(function (x) { if (x.id !== it.id && x.st < s0 + len && s0 < x.en) busy[x.room] = 1; });
+        var free = (st.data.rooms || []).filter(function (r) { return !busy[r.name]; }).map(function (r) { return r.name; });
+        if (!keep || free.indexOf(room) < 0) room = free.indexOf(it.room) >= 0 ? it.room : free[0] || null;
+        rooms.textContent = "";
+        rooms.appendChild(el("span", "lr__rooms-t", hhmm(s0) + "~" + hhmm(s0 + len) + (free.length ? " 비어 있는 방" : " 에는 빈 방이 없어요")));
+        free.forEach(function (n) {
+          var c = btn(n, "lr__kind" + (n === room ? " is-on" : ""));
+          c.addEventListener("click", function () { room = n; draw(true); });
+          rooms.appendChild(c);
+        });
+        if (!free.length) {
+          var sw = btn("🔁 그 시간 수업과 서로 바꾸기", "sys-btn sys-btn--ghost");
+          sw.addEventListener("click", function () { swapForm(it, null, s0); });
+          rooms.appendChild(sw);
+        }
+        go.disabled = !room || (s0 === it.st && room === it.room) || s0 + len > 1440;
+        go.textContent = room && !go.disabled ? hhmm(s0) + " · " + room + "번방으로 바로 바꾸기" : "바로 바꾸기";
+      }
+      time.node.addEventListener("change", function () { say(m, ""); draw(false); });
+      draw(false);
+      go.addEventListener("click", function () {
+        go.disabled = true; say(m, "바꾸는 중…");
+        call("lesson_room_move", { p_id: it.id, p_mode: "once", p_on: it.date, p_date: it.date, p_room: room, p_start: time.value(), p_minutes: len }).then(function (r) {
+          go.disabled = false;
+          if (!r || !r.ok) { say(m, (r && r.error) || "바꾸지 못했어요.", "error"); return; }
+          done("바꿨어요 · " + who(it) + " · " + md(it.date) + " " + time.value() + " · " + room + "번방");
+        });
+      });
+    }
+    // 🔁 두 수업의 시간 · 방을 서로 바꾸기 (2027-01-02). 내 수업끼리(관리자는 아무거나)는 바로, 다른 선생님 수업은 그 선생님이 수락하면
+    function swapForm(mine0, other0, near) {
+      var base = mine0 || other0;
+      show("🔁 서로 바꾸기" + (mine0 ? " · " + who(mine0) : ""));
+      panel.appendChild(el("p", "sys-note", "두 수업이 시간과 방을 서로 바꿔요. 방이 비어 있지 않아도 돼요."));
+      var hold = el("div"); panel.appendChild(hold);
+      hold.appendChild(el("p", "sys-note", "불러오는 중…"));
+      call("lesson_room_view", { p_from: monday(base.date), p_days: 14 }).then(function (d) {
+        hold.textContent = "";
+        if (!d || !d.ok) { hold.appendChild(el("p", "sys-msg sys-msg--error", (d && d.error) || "불러오지 못했어요.")); return; }
+        function text(x) { return x.start + "~" + x.end + " · " + x.room + " · " + (x.edit ? (d.director && x.teacher ? tname(x.teacher) + " " : "") + who(x) : d.director && x.teacher ? tname(x.teacher) + " " + who(x) : "다른 선생님 수업") + (x.kind === "보강" ? " (보강)" : ""); }
+        var list = d.items.filter(function (x) { return !over(x) && !(x.id === base.id) && (x.kind !== "촬영" || x.edit) && (mine0 ? true : x.edit); });
+        var sel = el("select"), first = el("option", null, mine0 ? "바꿀 수업 고르기" : "내 수업 고르기"); first.value = ""; sel.appendChild(first);
+        var g = null, gd = "";
+        list.forEach(function (x, i) {
+          if (x.date !== gd) { gd = x.date; g = el("optgroup"); g.label = md(gd) + (gd === base.date ? " · 같은 날" : ""); sel.appendChild(g); }
+          var o = el("option", null, text(x)); o.value = i; g.appendChild(o);
+        });
+        if (near != null) { var hit = list.findIndex(function (x) { return x.date === base.date && x.st <= near && near < x.en; }); if (hit >= 0) sel.value = hit; }
+        if (!list.length) hold.appendChild(el("p", "sys-note", "바꿀 수 있는 수업이 없어요."));
+        hold.appendChild(field(mine0 ? "어느 수업과 바꿀까요? (2주 안)" : "내 어느 수업과 바꿀까요? (2주 안)", sel));
+        var kinds = el("div", "lr__kinds"), mode = "once", kO = btn("이번 한 번만", "lr__kind is-on"), kF = btn("앞으로 계속 (매주)", "lr__kind");
+        kinds.appendChild(kO); kinds.appendChild(kF); hold.appendChild(kinds);
+        var prev = el("div", "lr__swap-prev"), memo = el("input"); memo.maxLength = 200; memo.placeholder = "예) 학생이 학원 시간이 바뀌어서 부탁드려요";
+        var mf = field("상대 선생님께 한마디 (선택)", memo), go = btn("서로 바꾸기"), m = el("p", "sys-msg");
+        [prev, mf, go, m].forEach(function (n) { hold.appendChild(n); });
+        function pair() { var o = sel.value === "" ? null : list[Number(sel.value)]; return o && (mine0 ? [mine0, o] : [o, other0]); }
+        function draw() {
+          var p = pair(), direct = p && (d.admin || (p[0].edit && p[1].edit));
+          var canF = p && p[0].kind === "정규" && p[1].kind === "정규" && monday(p[0].date) === monday(p[1].date);
+          if (!canF) mode = "once";
+          kF.disabled = !canF; kO.classList.toggle("is-on", mode === "once"); kF.classList.toggle("is-on", mode === "from");
+          prev.textContent = ""; mf.hidden = !p || direct; go.disabled = !p;
+          go.textContent = !p || direct ? "바로 서로 바꾸기" : "바꾸기 요청 보내기";
+          if (!p) return;
+          function after(x, y) { var e = y.st + x.en - x.st; return (x.edit || d.director ? who(x) : "다른 선생님 수업") + " → " + (mode === "from" ? "매주 " + WD[wdOf(y.date)] : md(y.date)) + " " + y.start + "~" + hhmm(e) + " · " + y.room + "번방"; }
+          prev.appendChild(el("b", null, "이렇게 바뀌어요"));
+          prev.appendChild(el("p", null, after(p[0], p[1]))); prev.appendChild(el("p", null, after(p[1], p[0])));
+          prev.appendChild(el("p", "sys-note", mode === "from" ? "고른 주부터 매주 바뀐 시간으로 열려요." : "이번만 바뀌고 그다음부터는 원래 시간 그대로예요."));
+          if (!canF) prev.appendChild(el("p", "sys-note", "'앞으로 계속'은 같은 주의 정규 수업끼리만 돼요."));
+          if (!direct) prev.appendChild(el("p", "sys-note", "다른 선생님 수업이라 그 선생님(또는 관리자)이 수락하면 바뀌어요. 급하면 직접 말씀해 주세요."));
+        }
+        sel.addEventListener("change", function () { say(m, ""); draw(); });
+        kO.addEventListener("click", function () { mode = "once"; draw(); });
+        kF.addEventListener("click", function () { mode = "from"; draw(); });
+        draw();
+        go.addEventListener("click", function () {
+          var p = pair(); if (!p) return;
+          go.disabled = true; say(m, "처리하는 중…");
+          call("lesson_room_swap", { p_a: p[0].id, p_a_day: p[0].date, p_b: p[1].id, p_b_day: p[1].date, p_mode: mode, p_memo: mf.hidden ? null : memo.value.trim() || null }).then(function (r) {
+            go.disabled = false;
+            if (!r || !r.ok) { say(m, (r && r.error) || "바꾸지 못했어요.", "error"); return; }
+            done(r.done ? "서로 바꿨어요." + (r.skips ? " ⚠️ 앞으로 빼 두었던 날이 " + r.skips + "번 있어요. 새 시간에서 다시 확인해 주세요." : "") : "요청을 보냈어요. 상대 선생님이 수락하면 바뀌어요.");
+          });
+        });
+      });
+    }
     function moveForm(it, mode) {
-      var title = it.kind === "보강" ? "보강 옮기기" : mode === "once" ? md(it.date) + " 한 번만 다른 시간으로" : "정규 변경 (이날부터 새 시간)";
+      var title = it.kind !== "정규" ? it.kind + " 옮기기" : mode === "once" ? md(it.date) + " 한 번만 다른 시간으로" : "정규 변경 (이날부터 새 시간)";
       show(title + " · " + who(it));
-      panel.appendChild(el("p", "sys-note", it.kind === "보강" ? "새 날짜 · 시간 · 방을 고르세요."
+      panel.appendChild(el("p", "sys-note", it.kind !== "정규" ? "새 날짜 · 시간 · 방을 고르세요."
         : mode === "once" ? md(it.date) + " 정규 수업은 빠지고, 고른 날짜에 보강으로 들어가요."
         : "고른 날짜부터 새 요일 · 시간 · 방으로 매주 열려요. 원래 시간 수업은 " + md(it.date) + (it.date === st.data.today && it.st <= nowMinKst() ? " 다음 수업" : "") + "부터 없어지고, 그 전 수업은 그대로예요."));
       var date = el("input"); date.type = "date"; date.min = st.data.today; date.value = it.date < st.data.today ? st.data.today : it.date;
@@ -844,6 +1008,7 @@
     mWeek.addEventListener("click", function () { st.mode = "week"; load(); });
     mFree.addEventListener("click", function () { st.mode = "free"; load(); });
     add.addEventListener("click", function () { if (st.data) openForm({ date: st.day }); });
+    shoot.addEventListener("click", function () { if (st.data) openForm({ date: st.day, kind: "촬영", minutes: 60 }); });
     load();
   }
 
